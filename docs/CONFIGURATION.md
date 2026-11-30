@@ -166,7 +166,7 @@ ignored. Use `npm run admin:bootstrap` or `npm run admin:recover` instead.
 | `security.body-limit` | Optional; default `10mb` | Upper JSON-body ceiling. Sensitive routes impose smaller route-specific limits. |
 | `security.cors.allow-all-origins` | Optional; default `false` | Explicitly permits every browser origin. Avoid in normal deployments. Override with `APP_CORS_ALLOW_ALL_ORIGINS`. |
 | `security.cors.allowed-origins` | Optional; defaults to the application origin | Browser origins accepted by Express and Socket.IO. Override with comma-separated `APP_CORS_ALLOWED_ORIGINS`. |
-| `security.admin.allowed-networks` | Optional; defaults to loopback CIDRs | IPv4/IPv6 CIDRs permitted to reach admin APIs. An explicitly empty or malformed list fails startup. Override with comma-separated `APP_ADMIN_ALLOWED_NETWORKS`. |
+| `security.admin.allowed-networks` | Optional; defaults to loopback CIDRs | IPv4/IPv6 CIDRs permitted to reach admin APIs. An explicitly empty or malformed list fails startup. Override with comma-separated `APP_ADMIN_ALLOWED_NETWORKS`. The shell stamps `X-Sheet-Delver-Client-Address` from the TCP peer that connected to Next.js. Core uses that header for proxied admin requests and ignores client-supplied `X-Forwarded-For`. If a local reverse proxy (for example HAProxy on the same host) terminates TLS in front of the shell, configure it to overwrite `X-Real-IP` with the connecting client; Core consults `X-Real-IP` only when the shell's observed peer is loopback. |
 
 ### Module Policy
 

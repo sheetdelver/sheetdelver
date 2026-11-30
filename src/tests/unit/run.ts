@@ -23,6 +23,7 @@ import { run as runExternalSecret } from './security/external-secret.test';
 import { run as runModulePathSecurity } from './security/module-path-security.test';
 import { run as runRequestSecurity } from './security/request-security.test';
 import { run as runSocketConnectionPolicy } from './security/socket-connection-policy.test';
+import { run as runAdminClientAddress } from './security/admin-client-address.test';
 import { run as runCiWorkflowSecurity } from './security/ci-workflow-security.test';
 import { run as runCiDataFixture } from './security/ci-data-fixture.test';
 import { run as runRollFormulaSecurity } from './security/roll-formula-security.test';
@@ -204,6 +205,7 @@ async function runAllUnitTests() {
     runModulePathSecurity();
     await runRequestSecurity();
     runSocketConnectionPolicy();
+    runAdminClientAddress();
     runCiWorkflowSecurity();
     runCiDataFixture();
     await runRollFormulaSecurity();
