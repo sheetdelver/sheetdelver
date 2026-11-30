@@ -7,6 +7,7 @@ import {
     createSystemRouteFoundryClient,
 } from '@server/shared/utils/createRouteFoundryClient';
 import { readBearerToken, readRequestSessionCredential } from '@server/security/playerSessionCookie';
+import { isMatchingServiceToken } from '@server/security/serviceToken';
 
 export function createTryAuthenticateSession(
     foundryUserConnections: Pick<FoundryUserConnectionServiceLike, 'getOrRestoreSession'>,
@@ -17,7 +18,7 @@ export function createTryAuthenticateSession(
         if (!token) return next();
 
         // 1. Check for System Service Account using dedicated app service token
-        if (readBearerToken(req) && config.security.serviceToken && token === config.security.serviceToken) {
+        if (readBearerToken(req) && isMatchingServiceToken(token, config.security.serviceToken)) {
             req.foundryClient = createSystemRouteFoundryClient(systemService.getSystemClient());
             req.isSystem = true;
             return next();

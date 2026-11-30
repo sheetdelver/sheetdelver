@@ -24,6 +24,7 @@ import { run as runModulePathSecurity } from './security/module-path-security.te
 import { run as runRequestSecurity } from './security/request-security.test';
 import { run as runSocketConnectionPolicy } from './security/socket-connection-policy.test';
 import { run as runAdminClientAddress } from './security/admin-client-address.test';
+import { run as runAuthenticateSession } from './security/authenticate-session.test';
 import { run as runCiWorkflowSecurity } from './security/ci-workflow-security.test';
 import { run as runCiDataFixture } from './security/ci-data-fixture.test';
 import { run as runRollFormulaSecurity } from './security/roll-formula-security.test';
@@ -206,6 +207,7 @@ async function runAllUnitTests() {
     await runRequestSecurity();
     runSocketConnectionPolicy();
     runAdminClientAddress();
+    await runAuthenticateSession();
     runCiWorkflowSecurity();
     runCiDataFixture();
     await runRollFormulaSecurity();
