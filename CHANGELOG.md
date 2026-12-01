@@ -1,6 +1,6 @@
 # Releases
 
-## Unreleased
+## 0.22.5
 - Close API authentication bypass
 - Enforce explicit Admin proxy trust
 - Preserve sessions after failed login
