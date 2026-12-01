@@ -26,6 +26,10 @@ client presentation, not a REST endpoint or serialized callback contract. See
 
 ## Authentication
 
+Every protected `/api` request requires a valid player session or configured
+service bearer token, regardless of URL/query contents. Socket.IO uses its own
+authenticated gateway at `/socket.io`; it is not an API authentication exception.
+
 Player login throttling counts failed requests per IP, not successful logins.
 It is bypassed only in explicit development mode. The default window is one
 minute with five failures; a 429 response includes `Retry-After`. Explicit
@@ -833,6 +837,12 @@ Browser login/setup sets the opaque `sheet-delver-admin-session` HttpOnly,
 SameSite=Strict cookie scoped to `/api/admin`. Response JSON contains the CSRF
 token but never the session credential. Trusted allowed-network CLI clients may
 present an opaque active session through `Authorization: Bearer`.
+
+Admin client-network policy uses the shell-observed peer, with explicit trusted
+proxy configuration when a reverse proxy supplies the visitor address. Missing
+shell stamps on loopback Core requests and invalid configured proxy assertions
+are denied. Local HTTP callers should use the shell's `/api/admin/...` route.
+See [proxy configuration](CONFIGURATION.md#admin-client-addresses-behind-a-proxy).
 
 ### `GET /admin/auth/status`
 

@@ -73,9 +73,15 @@ optional port. CIDRs are validated during startup and an empty list is rejected.
 The shell serves `/admin` and proxies `/api/admin` only when the request `Host`
 matches the configured origin. Other local or external hostnames receive `404`.
 Core also checks browser `Origin`/`Referer` and the effective client address.
-The reverse proxy must preserve `Host`, overwrite rather than trust a
-client-supplied `X-Forwarded-For`, and keep the application listener off the
-public network. Do not publish the local admin hostname through an external
+The reverse proxy must preserve `Host`, keep the application listener off the
+public network, and overwrite the single visitor-IP header selected under
+`security.admin.proxy`. Configure its exact trusted peer CIDRs separately from
+allowed client networks; missing or invalid visitor addresses from a configured
+proxy are denied. Without proxy configuration, the allowlist checks the shell's
+TCP peer, not the original visitor. `X-Forwarded-For` is not used for Admin.
+See [proxy configuration and verification](CONFIGURATION.md#admin-client-addresses-behind-a-proxy).
+Loopback Core Admin HTTP calls must go through the shell's `/api/admin` route;
+local bootstrap/recovery tools still operate offline. Do not publish the local admin hostname through an external
 tunnel. Host matching is routing policy; the CIDR/firewall rule is the network
 security boundary.
 

@@ -36,17 +36,21 @@ not under the `/api` router, so the exemption was unnecessary.
 
 ## Decision
 
-Do not use client-supplied `X-Forwarded-For` for admin CIDR checks. The
-shell stamps `X-Sheet-Delver-Client-Address` from the TCP peer that
-connected to Next.js, via a Node `instrumentation.ts` `register()` hook that
-overwrites the header on every `request` and `upgrade`. Core uses that
-header only when the Core socket is loopback (the rewrite proxy or a local
-CLI). A non-loopback Core socket is treated as a direct caller and uses the
-peer address only. `X-Real-IP` is consulted only when the shell itself also
-observed a loopback peer, which covers a same-host TLS terminator that
-overwrites that single header. `X-Forwarded-For` is never an input to the
-allowlist decision, because a rightmost-hop rule is not viable when the
-trusted proxy does not append a hop.
+Do not use client-supplied `X-Forwarded-For` for Admin CIDR checks. The
+shell overwrites `X-Sheet-Delver-Client-Address` from its TCP peer using the Node
+instrumentation hook before rewrites. Core requires a valid stamp on loopback
+Admin requests; direct non-loopback Core callers use their socket address only.
+Local HTTP administration goes through the shell, while offline bootstrap and
+recovery commands are unchanged.
+
+December 1 review replaces the initial implicit loopback/X-Real-IP trust with
+explicit `security.admin.proxy` configuration: exact trusted proxy CIDRs and a
+selected `x-real-ip` or `cf-connecting-ip` header. A configured proxy must overwrite
+that header with one verified visitor address. Missing or malformed assertions
+are denied, never replaced with loopback. Other peers use their observed address
+and cannot assert a visitor IP. Without proxy configuration, the TCP peer is the
+client; a deployment behind a proxy must configure it to filter original visitors.
+All Node-dependent parsing lives under server/security.
 
 Remove the `req.url.includes('socket.io')` exemption from
 `authenticateSession`. Session and service-token checks apply to every
@@ -62,18 +66,14 @@ low-severity `===` comparison noted in the audit.
 
 ## Consequences
 
-- Admin allowlist decisions no longer follow a client-controlled forwarding
-  header. The default loopback list still permits local CLI access to Core
-  on loopback when no shell stamp is present.
-- The admin fix depends on the Next.js Node instrumentation hook running
-  before the server handles requests. Next.js documents that `register()`
-  completes first. If the hook did not run, Core cannot distinguish the
-  rewrite proxy from a local CLI, and the default loopback allowlist would
-  still allow the proxied request.
-- A TLS terminator on the same host as the shell still appears as
-  `127.0.0.1` unless it overwrites `X-Real-IP`. That passes the default
-  allowlist; a LAN-only list that drops loopback would deny the request
-  until `X-Real-IP` is set.
+- Admin no longer derives network authority from caller-controlled XFF.
+- A missing shell hook/stamp denies loopback Core Admin traffic instead of
+  treating it as a local CLI. Use the shell for local HTTP administration.
+- Proxy trust and allowed visitor networks are separate. Operators must configure
+  their actual reverse-proxy peer and overwrite the selected visitor header;
+  no code can recover an original address that the deployment does not provide.
+- Direct deployments need no proxy configuration. Configured proxies with absent
+  or invalid assertions are denied even if the proxy itself is in an allowed CIDR.
 - Express `trust proxy` remains `loopback`, so `req.ip` elsewhere can still
   follow client `X-Forwarded-For`. `requireAdminNetwork` no longer uses
   `req.ip` or that header. The Socket.IO connection rate limiter still
@@ -105,7 +105,7 @@ publication.
 
 - Admin CIDR checks use `resolveProxiedAdminClientAddress` and the
   shell-stamped `X-Sheet-Delver-Client-Address` header
-  (`src/shared/security/shellClientAddress.ts`,
+  (`src/server/security/shellClientAddress.ts`,
   `src/server/security/shellClientAddressStamp.ts`,
   `src/instrumentation.ts`, `src/server/security/policies.ts`).
 - API session middleware no longer skips authentication based on a
@@ -148,3 +148,40 @@ publication.
 A concrete new failure, or a decision to take up one of the follow-ups,
 should be tracked in a new issue or ADR rather than by reopening this
 record after merge.
+
+## Review corrections — December 1, 2026
+
+Authorized read-only production checks reproduced both original defects on the
+running 0.22.3 deployment: `/api/system` returned 401 while the same request with
+`?x=socket.io` returned 200 without credentials. On the private Admin hostname,
+a caller-selected disallowed XFF produced 403; changing only XFF to loopback
+reached authentication (401). This establishes caller-controlled network
+decisions, not successful Admin password bypass or an off-network acceptance
+test. The public hostname continued to hide Admin with 404. No world mutations,
+character reads, logins, configuration changes or deployment occurred.
+
+Review also found malformed proxy assertions falling back to allowed loopback,
+implicit proxy trust, a missing-stamp fallback, and a Node import in shared code.
+The current decision above supersedes those initial behaviors. The new real-HTTP
+regression checks plain/query variants, invalid credentials and valid player
+cookies through Express without Foundry. Address tests cover direct peers,
+missing instrumentation, trusted loopback/LAN proxies, untrusted header spoofing,
+missing/invalid visitor assertions, both supported header configurations and
+actual CIDR decisions.
+
+The operator confirmed the private HAProxy connection's source address using a
+VM packet capture. Deployment instructions now specify that exact peer and an
+HAProxy rule overwriting X-Real-IP. Application of the proxy rule and verification
+of the deployed branch remain operator acceptance steps; local tests do not
+establish production acceptance. Application metadata and SDK/API versions are
+unchanged. PR/merge and release remain pending.
+
+Validation after review corrections: the full Core unit suite, full TypeScript
+check, ADR metadata check and changed-document relative links pass. Type checking
+also identified and corrected the original hook's overly broad `emit` signature.
+Isolated Next16.4.6 webpack development and production fixtures pass five real
+request cases: trusted proxy/allowed visitor; denied visitor with forged XFF;
+missing visitor header; malformed visitor header; and an untrusted socket peer
+forging visitor and internal shell headers. The production fixture build passed;
+this is not a full application build or deployed-branch acceptance. All temporary
+listeners were stopped after validation; operator configuration was untouched.

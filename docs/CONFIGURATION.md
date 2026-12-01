@@ -166,7 +166,56 @@ ignored. Use `npm run admin:bootstrap` or `npm run admin:recover` instead.
 | `security.body-limit` | Optional; default `10mb` | Upper JSON-body ceiling. Sensitive routes impose smaller route-specific limits. |
 | `security.cors.allow-all-origins` | Optional; default `false` | Explicitly permits every browser origin. Avoid in normal deployments. Override with `APP_CORS_ALLOW_ALL_ORIGINS`. |
 | `security.cors.allowed-origins` | Optional; defaults to the application origin | Browser origins accepted by Express and Socket.IO. Override with comma-separated `APP_CORS_ALLOWED_ORIGINS`. |
-| `security.admin.allowed-networks` | Optional; defaults to loopback CIDRs | IPv4/IPv6 CIDRs permitted to reach admin APIs. An explicitly empty or malformed list fails startup. Override with comma-separated `APP_ADMIN_ALLOWED_NETWORKS`. The shell stamps `X-Sheet-Delver-Client-Address` from the TCP peer that connected to Next.js. Core uses that header for proxied admin requests and ignores client-supplied `X-Forwarded-For`. If a local reverse proxy (for example HAProxy on the same host) terminates TLS in front of the shell, configure it to overwrite `X-Real-IP` with the connecting client; Core consults `X-Real-IP` only when the shell's observed peer is loopback. |
+| `security.admin.allowed-networks` | Optional; defaults to loopback CIDRs | IPv4/IPv6 client CIDRs permitted to reach Admin APIs. An empty or malformed list fails startup. Override with comma-separated `APP_ADMIN_ALLOWED_NETWORKS`. See the proxy requirements below. |
+| `security.admin.proxy.trusted-networks` | Required when `security.admin.proxy` is present | Non-empty CIDR list of reverse-proxy peers **as seen by the Next.js shell**. Prefer exact `/32` or `/128` addresses. Separate from allowed visitor networks. |
+| `security.admin.proxy.client-ip-header` | Required when `security.admin.proxy` is present | `x-real-ip` or `cf-connecting-ip`. The configured proxy must overwrite this header with one verified visitor IP. No automatic header selection or forwarding-chain fallback. |
+
+#### Admin client addresses behind a proxy
+
+Without `security.admin.proxy`, Admin uses the TCP peer observed by the shell
+and ignores all visitor-IP headers. This is for direct connections. A reverse
+proxy requires explicit configuration to enforce the allowlist against visitors
+rather than the proxy itself; allowing the proxy's subnet is not a substitute.
+
+Example for a reverse proxy on the same host that overwrites `X-Real-IP`:
+
+```yaml
+security:
+    admin:
+        allowed-networks:
+            - 192.168.1.0/24
+        proxy:
+            trusted-networks:
+                - 127.0.0.1/32
+                - ::1/128
+            client-ip-header: x-real-ip
+```
+
+Use the proxy's actual LAN address instead when it connects from another host.
+For a deliberately configured Cloudflare origin path, `cf-connecting-ip` is
+available; only trust the actual connector peer, prevent untrusted direct access
+to that trusted path, and review [Cloudflare's header semantics](https://developers.cloudflare.com/fundamentals/reference/http-headers/).
+A public player tunnel does not require exposing the private Admin hostname.
+
+The shell overwrites `X-Sheet-Delver-Client-Address` from its TCP socket before
+rewriting to Core. Loopback Core requests without a valid shell stamp are denied;
+use the shell's `/api/admin/...` route for local HTTP administration. Offline
+bootstrap/recovery commands remain unchanged. Direct non-loopback Core requests
+use their TCP peer and cannot assert a shell or visitor address.
+
+Only a configured trusted proxy may supply the selected visitor header. If that
+header is missing, malformed, duplicated or contains multiple IPs, Admin denies
+access rather than falling back to an allowed proxy/loopback address. Requests
+from other peers use the observed peer and ignore visitor headers. Admin never
+uses `X-Forwarded-For`. The proxy must **replace**, not append to or preserve,
+the selected header supplied by a caller.
+
+After configuring the actual deployment, test `/api/admin/auth/me` without a
+cookie from allowed and disallowed networks: expect `401` (authentication needed)
+and `403` with the network-denial message respectively. Forged forwarding headers
+must not admit a disallowed caller. `404` on the public player hostname verifies
+host isolation, not the private Admin network check.
+
 
 ### Module Policy
 

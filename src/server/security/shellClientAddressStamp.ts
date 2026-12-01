@@ -1,6 +1,6 @@
 import http from 'node:http';
 import https from 'node:https';
-import { applyShellClientAddressHeader } from '@shared/security/shellClientAddress';
+import { applyShellClientAddressHeader } from '@server/security/shellClientAddress';
 
 const INSTALLED = Symbol.for('sheet-delver.shell-client-address-stamp');
 
@@ -8,9 +8,9 @@ function stamp(req: http.IncomingMessage): void {
     applyShellClientAddressHeader(req.headers, req.socket?.remoteAddress);
 }
 
-function wrapEmit(prototype: { emit: (...args: unknown[]) => boolean }): void {
+function wrapEmit(prototype: { emit: (event: string, ...args: unknown[]) => boolean }): void {
     const original = prototype.emit;
-    prototype.emit = function wrappedServerEmit(this: unknown, event: unknown, ...args: unknown[]) {
+    prototype.emit = function wrappedServerEmit(this: unknown, event: string, ...args: unknown[]) {
         if (event === 'request' || event === 'upgrade') {
             const req = args[0];
             if (req && typeof req === 'object' && 'headers' in req && 'socket' in req) {

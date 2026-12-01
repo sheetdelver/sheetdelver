@@ -523,6 +523,15 @@ dependencies.
 
 ## Module world context and maintenance
 
+Admin address parsing and proxy trust live under `src/server/security`, not the
+browser-safe shared layer. Next's Node instrumentation overwrites the internal
+peer header before rewrites. Core requires that stamp on loopback Admin traffic;
+only explicitly configured proxy peers can assert a visitor IP through the
+configured single-IP header. Missing/invalid proxy assertions fail closed.
+Without proxy configuration the peer is treated as the direct client; deployment
+must configure proxy trust to filter original visitors. See
+[Admin proxy configuration](CONFIGURATION.md#admin-client-addresses-behind-a-proxy).
+
 ### Administrator migration evidence
 
 CR64-22 adds an internal, admin-only status projection (`migrationAttention`),

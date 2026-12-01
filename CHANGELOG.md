@@ -1,5 +1,9 @@
 # Releases
 
+## Unreleased
+- Close API authentication bypass
+- Enforce explicit Admin proxy trust
+
 ## 0.22.4
 - Explain native compatibility recovery
 - Support Foundry login origin validation

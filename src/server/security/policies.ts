@@ -6,30 +6,34 @@ import {
     SHELL_CLIENT_ADDRESS_HEADER,
     normalizeSocketAddress,
     resolveProxiedAdminClientAddress,
-} from '@shared/security/shellClientAddress';
+} from '@server/security/shellClientAddress';
 
 function readSingleHeader(req: Request, name: string): string | undefined {
     const value = req.headers[name];
-    return typeof value === 'string' ? value : undefined;
+    // Preserve malformed/duplicate headers as invalid, rather than treating
+    // them as absent and falling back to the local socket address.
+    return typeof value === 'string' ? value : value === undefined ? undefined : '';
 }
 
 /**
  * Enforce the configured client CIDRs.
  *
  * Direct Core callers are identified by a non-loopback socket and use that
- * peer only. Loopback callers are the Next.js shell rewrite (or a local
- * CLI). For those, use the shell-stamped address header, not
+ * peer only. Loopback callers must carry the Next.js shell stamp. Use that
+ * peer and any explicitly configured proxy assertion, not
  * X-Forwarded-For: Next 16.4.6's httpxy rewrite does not enable `xfwd`, so
  * a client-supplied X-Forwarded-For is forwarded unchanged.
  */
 export function requireAdminNetwork(req: Request, res: Response, next: NextFunction): void {
+    const { adminAllowedNetworks, adminProxy } = getConfig().security;
     const effectiveAddress = resolveProxiedAdminClientAddress({
         socketAddress: normalizeSocketAddress(req.socket.remoteAddress),
         shellClientAddress: readSingleHeader(req, SHELL_CLIENT_ADDRESS_HEADER),
-        realIp: readSingleHeader(req, 'x-real-ip'),
+        forwardedAddress: adminProxy ? readSingleHeader(req, adminProxy.clientIpHeader) : undefined,
+        proxy: adminProxy,
     });
 
-    if (!isAdminClientAddressAllowed(effectiveAddress, getConfig().security.adminAllowedNetworks)) {
+    if (!isAdminClientAddressAllowed(effectiveAddress, adminAllowedNetworks)) {
         logger.warn(`Core Service | Blocked Admin API request from disallowed network address ${effectiveAddress}`);
         res.status(403).json({ error: 'Admin access restricted to configured networks' });
         return;

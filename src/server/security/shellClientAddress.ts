@@ -1,4 +1,6 @@
 import { isIP } from 'node:net';
+import type { AdminProxyConfig } from '@shared/interfaces';
+import { isAdminClientAddressAllowed } from './adminNetwork';
 
 /**
  * Address of the TCP peer that connected to the application shell.
@@ -43,34 +45,28 @@ function parseSingleIp(value: string | undefined): string | undefined {
  *
  * - A non-loopback socket peer is used as-is. That is a direct Core caller,
  *   so forwarded headers are ignored.
- * - A loopback peer is the application shell (or a local CLI). Use the
- *   shell-stamped header when present.
- * - If the stamped peer is also loopback, a local TLS terminator (for
- *   example HAProxy on the same host) sat in front of the shell. Trust
- *   only a single X-Real-IP value, which that proxy should overwrite.
- *   X-Forwarded-For is never used: it remains client-controllable when a
- *   proxy appends rather than replaces it.
+ * - A loopback Core peer must carry the shell stamp. Missing instrumentation
+ *   must not become allowed loopback access. Local Admin calls use the shell.
+ * - Only explicitly configured proxy peers may assert a visitor address, using
+ *   the configured single-IP header. Missing/invalid assertions fail closed.
+ *   Without a proxy configuration the shell's TCP peer is the client.
  */
 export function resolveProxiedAdminClientAddress(input: {
     socketAddress: string | undefined;
     shellClientAddress: string | undefined;
-    realIp?: string | undefined;
+    forwardedAddress?: string;
+    proxy?: AdminProxyConfig;
 }): string | undefined {
     const socketAddress = parseSingleIp(input.socketAddress);
     if (!socketAddress) return undefined;
     if (!isLoopbackAddress(socketAddress)) return socketAddress;
 
     const shellClientAddress = parseSingleIp(input.shellClientAddress);
-    if (shellClientAddress && !isLoopbackAddress(shellClientAddress)) {
-        return shellClientAddress;
+    if (!shellClientAddress) return undefined;
+    if (input.proxy && isAdminClientAddressAllowed(shellClientAddress, input.proxy.trustedNetworks)) {
+        return parseSingleIp(input.forwardedAddress);
     }
-
-    const realIp = parseSingleIp(input.realIp);
-    if (shellClientAddress && isLoopbackAddress(shellClientAddress) && realIp) {
-        return realIp;
-    }
-
-    return shellClientAddress || socketAddress;
+    return shellClientAddress;
 }
 
 /** Always overwrite the stamped header with the observed TCP peer. */
