@@ -106,6 +106,12 @@ export interface SystemConfig {
     [key: string]: any;
 }
 
+/** Server configuration only; not a module SDK capability. */
+export interface AdminProxyConfig {
+    trustedNetworks: string[];
+    clientIpHeader: 'x-real-ip' | 'cf-connecting-ip';
+}
+
 export interface AppConfig {
     app: {
         host: string;
@@ -147,6 +153,9 @@ export interface AppConfig {
         foundrySessionKey?: string;
         foundrySessionPreviousKey?: string;
         adminAllowedNetworks: string[];
+        adminProxy?: AdminProxyConfig;
+        clientProxies?: AdminProxyConfig[];
+        playerCookieSecure?: boolean;
         modulePolicy: {
             minimumTrustTier: 'first-party' | 'verified-third-party' | 'unverified';
             allowUnverifiedInDevelopment: boolean;

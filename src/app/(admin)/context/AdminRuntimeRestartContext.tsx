@@ -31,6 +31,12 @@ export function AdminRuntimeRestartProvider({ children }: { children: React.Reac
         const poll = async () => {
             try {
                 const status = await fetchAdminStatus();
+                // A replacement process may require reauthentication. Reload into
+                // the normal login/network-denied flow instead of polling forever.
+                if (active && (status.sessionExpired || status.status === 403)) {
+                    window.location.reload();
+                    return;
+                }
                 // Admin must be usable while an approved job holds player readiness.
                 // Reloading the isolated admin shell is not world activation.
                 if (active && status.ok && status.data && (isRuntimeRestartReady(status.data) || status.data.maintenance && status.data.maintenance.phase !== 'entering')) {

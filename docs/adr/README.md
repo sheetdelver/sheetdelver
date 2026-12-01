@@ -36,3 +36,4 @@ cache shortcut. Deferred follow-up dice timing, W1/W2 bootstrap proposals and th
 parked D&D experiment are not implementation tasks created by this cleanup.
 
 - [ADR-0077: Native system admission and recovery guidance](0077-native-system-admission-and-recovery.md) — completed with automated and operator production verification; Core publication pending.
+- [ADR-0078: Core authentication and admin network hardening](0078-core-authentication-and-admin-network-hardening.md) — implemented on `fix/security-auth-hardening`; pull request review and merge pending.

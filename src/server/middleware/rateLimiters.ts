@@ -3,6 +3,7 @@ import type { AppConfig } from '@shared/interfaces';
 
 export function createLoginLimiter(config: AppConfig) {
     return rateLimit({
+        keyGenerator: req => req.clientAddress ?? 'unresolved',
         windowMs: config.security.rateLimit.windowMinutes * 60 * 1000,
         max: config.security.rateLimit.maxAttempts,
         skipSuccessfulRequests: true,
@@ -19,6 +20,7 @@ export function createAdminLoginLimiter(config: AppConfig) {
     const { windowMinutes, maxAttempts } = getAdminLoginRateLimitSettings(config);
 
     return rateLimit({
+        keyGenerator: req => req.clientAddress ?? 'unresolved',
         windowMs: windowMinutes * 60 * 1000,
         max: maxAttempts,
         message: {
@@ -34,6 +36,7 @@ export function createAdminLoginLimiter(config: AppConfig) {
 
 export function createCspReportLimiter(config: AppConfig) {
     return rateLimit({
+        keyGenerator: req => req.clientAddress ?? 'unresolved',
         windowMs: 60 * 1000,
         max: 60,
         message: { error: 'Too many CSP reports.' },

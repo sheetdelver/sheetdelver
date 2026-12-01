@@ -8,7 +8,7 @@ import { logger } from '@shared/utils/logger';
 import { getModulesDataDir, getLocalModulesDataDir } from '@core/paths';
 import { isSdkError } from '@shared/sdk/errors';
 import { rewriteImportsForBrowser } from './rewriteModuleImports';
-import { getModuleLifecycleState, recordModuleRuntimeFailure } from '@modules/registry/server';
+import { getModuleLifecycleState, recordModuleUiDiagnostic } from '@modules/registry/server';
 import { parseModuleId } from '@shared/security/moduleId';
 import {
     ModuleUiHealthRateLimiter,
@@ -51,7 +51,7 @@ function getEnabledModuleAssetSource(moduleId: string): ModuleSourceCategory | u
 function recordModuleUiFailure(moduleId: string, message: string, source?: string): void {
     const sourceLabel = source ? ` (${source})` : '';
     const lifecycleMessage = `UI load failure${sourceLabel}: ${message}`;
-    const recorded = recordModuleRuntimeFailure(moduleId, lifecycleMessage);
+    const recorded = recordModuleUiDiagnostic(moduleId, lifecycleMessage);
     logger.warn(`Registry | ${lifecycleMessage} for module "${moduleId}"${recorded ? '' : ' (no lifecycle record found)'}`);
 }
 
@@ -130,7 +130,7 @@ export function createModuleRouter(deps: ModuleRouterDeps) {
         }
 
         if (!uiFile) {
-            recordModuleUiFailure(moduleId, 'No UI artifact found');
+            logger.warn(`Registry | No managed UI artifact found for ${moduleId}`);
             return res.status(404).json({ error: `No UI artifact found for module "${moduleId}"` });
         }
 
@@ -146,7 +146,7 @@ export function createModuleRouter(deps: ModuleRouterDeps) {
             res.setHeader('Cache-Control', 'no-store'); // always serve fresh after install/upgrade
             res.send(rewritten);
         } catch (err) {
-            recordModuleUiFailure(moduleId, getErrorMessage(err));
+
             logger.error(`[Registry] Failed to serve UI for module "${moduleId}":`, err);
             res.status(500).json({ error: getErrorMessage(err) });
         }

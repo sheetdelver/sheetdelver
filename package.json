@@ -97,6 +97,9 @@
   "overrides": {
     "@dice-roller/rpg-dice-roller": {
       "mathjs": "15.2.0"
+    },
+    "engine.io-client": {
+      "ws": "^8.23.1"
     }
   }
 }

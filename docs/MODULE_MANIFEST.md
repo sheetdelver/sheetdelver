@@ -1025,8 +1025,10 @@ back to the generic manifest so the platform remains usable.
 
 Client-side UI import or evaluation failures are reported back through
 `POST /api/modules/:id/ui-error` so lifecycle health can record the runtime
-failure for admin review. Server-side artifact read/rewrite failures are recorded
-by the UI-serving route itself.
+failure for admin review. These untrusted reports never change managed or local
+module enablement/status. Artifact read/rewrite GET failures are logged without
+changing lifecycle state; operator actions and independently verified server
+runtime failures remain separate.
 
 ### Server-Side Hot Reload
 

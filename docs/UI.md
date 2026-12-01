@@ -129,7 +129,9 @@ The browser resolves a module UI manifest with `getUIModule(systemId)`.
    rewrites bare SDK/React imports to host-provided browser globals.
 4. If a module cannot be resolved or throws during import/evaluation, the host
    falls back to the generic actor page/sheet and records the failure for
-   lifecycle/admin visibility.
+   lifecycle/admin visibility. Browser reports are diagnostic-only; they cannot
+   disable a managed or local module. UI-serving GET failures are logged without
+   lifecycle changes.
 
 Managed artifacts are intentionally not bundled into the Next build. A stale or
 broken installed artifact can fail at runtime without breaking `next dev` or

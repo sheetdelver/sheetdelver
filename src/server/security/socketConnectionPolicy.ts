@@ -1,3 +1,5 @@
+import type { AdminProxyConfig } from '@shared/interfaces';
+import { resolveClientAddress } from './clientAddress';
 import type { Socket } from 'socket.io';
 import { logger } from '@shared/utils/logger';
 
@@ -27,30 +29,19 @@ interface ConnectionWindow {
     attempts: number;
 }
 
-function normalizeAddress(address: string | undefined): string | undefined {
-    if (!address) return undefined;
-    return address.startsWith('::ffff:') ? address.slice(7) : address;
-}
-
-function readForwardedAddress(value: string | string[] | undefined): string | undefined {
-    const header = Array.isArray(value) ? value[0] : value;
-    return normalizeAddress(header?.split(',')[0]?.trim());
-}
-
-/** Trust forwarding only from the loopback shell proxy, matching Admin HTTP policy. */
-export function resolveSocketClientAddress(socket: SocketAddressLike): string {
-    const peer = normalizeAddress(socket.conn?.remoteAddress || socket.handshake?.address);
-    const peerIsLoopback = peer === '127.0.0.1' || peer === '::1';
-    const forwarded = peerIsLoopback
-        ? readForwardedAddress(socket.handshake?.headers?.['x-forwarded-for'])
-        : undefined;
-    return forwarded || peer || 'unknown';
+export function resolveSocketClientAddress(socket: SocketAddressLike, proxies: readonly AdminProxyConfig[] = []): string {
+    return resolveClientAddress({
+        socket: { remoteAddress: socket.conn?.remoteAddress || socket.handshake?.address },
+        headers: socket.handshake?.headers ?? {},
+    }, proxies) ?? 'unresolved';
 }
 
 interface SocketConnectionLimiterOptions {
     windowMs?: number;
     maxAttempts?: number;
     now?: () => number;
+    proxies?: readonly AdminProxyConfig[];
+    maxBuckets?: number;
 }
 
 /**
@@ -66,12 +57,23 @@ export function createSocketConnectionLimiter(options: SocketConnectionLimiterOp
 
     return (socket: Socket, next: (error?: Error) => void): void => {
         const timestamp = now();
-        const address = resolveSocketClientAddress(socket);
+        const address = resolveSocketClientAddress(socket, options.proxies);
         const current = windows.get(address);
         const active = current && timestamp - current.startedAt < windowMs
             ? current
             : { startedAt: timestamp, attempts: 0 };
         active.attempts += 1;
+        // New asserted visitors cannot grow the map without bound within a window.
+        const maxBuckets = options.maxBuckets ?? 10_000;
+        if (!current && windows.size >= maxBuckets) {
+            for (const [key, entry] of windows) {
+                if (timestamp - entry.startedAt >= windowMs) windows.delete(key);
+            }
+            if (windows.size >= maxBuckets) {
+                next(new Error('Socket admission capacity reached'));
+                return;
+            }
+        }
         windows.set(address, active);
 
         // Periodic expiration keeps the process-local map bounded without a timer.

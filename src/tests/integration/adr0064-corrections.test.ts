@@ -871,9 +871,12 @@ cases['host-composition'] = async root => {
     const server = app.listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve));
     const address = server.address() as { port: number }; const url = `http://127.0.0.1:${address.port}`;
     const claims = createAdminSessionClaims('test-admin', 60_000); const token = adminSessionManager.storeSession(claims);
-    const headers = { Authorization: `Bearer ${token}`, Origin: 'http://127.0.0.1:31990', 'Content-Type': 'application/json' };
+    // Direct fixture requests model the shell's verified loopback peer stamp.
+    const peerHeaders = { 'X-Sheet-Delver-Client-Address': '127.0.0.1' };
+    const headers = { ...peerHeaders, Authorization: `Bearer ${token}`, Origin: 'http://127.0.0.1:31990', 'Content-Type': 'application/json' };
     try {
-        assert.equal((await fetch(`${url}/module-upgrades`)).status, 401);
+        assert.equal((await fetch(`${url}/module-upgrades`)).status, 403, 'missing shell stamp fails closed');
+        assert.equal((await fetch(`${url}/module-upgrades`, { headers: peerHeaders })).status, 401);
         const status = await fetch(`${url}/module-upgrades`, { headers }); assert.equal(status.status, 200);
         assert.equal((await status.json()).compatibilityDiagnostic.phase, 'discovery');
         assert.equal((await fetch(`${url}/module-upgrades/retry-context`, { method: 'POST', headers })).status, 403);

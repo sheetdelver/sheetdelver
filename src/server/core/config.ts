@@ -3,6 +3,9 @@ const getFs = async () => (typeof window === 'undefined' ? (await import('node:f
 const getPath = async () => (typeof window === 'undefined' ? await import('node:path') : null);
 const getYaml = async () => (typeof window === 'undefined' ? await import('js-yaml') : null);
 
+import { parseClientProxies } from '@server/security/clientAddress';
+import { resolvePlayerCookieSecure } from '@server/security/playerSessionCookie';
+
 import { AppConfig } from '@shared/interfaces';
 import { logger, normalizeFileLogLevel } from '@shared/utils/logger';
 import { getConfigFilePath, getDataDir } from '@core/paths';
@@ -11,6 +14,7 @@ import { resolveExternalSecret } from '@server/security/externalSecret';
 import {
     DEFAULT_ADMIN_ALLOWED_NETWORKS,
     validateAdminAllowedNetworks,
+    parseAdminProxyConfig,
 } from '@server/security/adminNetwork';
 
 let _cachedConfig: AppConfig | null = null;
@@ -229,6 +233,7 @@ export async function loadConfig(): Promise<AppConfig | null> {
                 ?? configuredAdminNetworks
                 ?? [...DEFAULT_ADMIN_ALLOWED_NETWORKS],
             );
+            const adminProxy = parseAdminProxyConfig(adminSecurity.proxy);
             const configuredAllowedOrigins = Array.isArray(corsConfig['allowed-origins'])
                 ? corsConfig['allowed-origins'].map((origin: unknown) => String(origin).trim()).filter(Boolean)
                 : undefined;
@@ -283,6 +288,9 @@ export async function loadConfig(): Promise<AppConfig | null> {
                     foundrySessionKey: resolvedSessionKey,
                     foundrySessionPreviousKey: resolvedPreviousSessionKey,
                     adminAllowedNetworks,
+                    adminProxy,
+                    clientProxies: parseClientProxies(security['client-proxies']),
+                    playerCookieSecure: resolvePlayerCookieSecure(security['player-cookie-secure'], appProtocol),
                     modulePolicy,
                     sourceGovernance: {
                         hostAllowlist

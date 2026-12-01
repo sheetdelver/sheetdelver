@@ -1,37 +1,25 @@
 import type { Request, Response, NextFunction } from 'express';
 import { logger } from '@shared/utils/logger';
 import { getConfig } from '@server/core/config';
+import { resolveHttpClientAddress } from './clientAddress';
 import { isAdminClientAddressAllowed } from '@server/security/adminNetwork';
-
-function normalizeAddress(address: string | undefined): string | undefined {
-    if (!address) {
-        return undefined;
-    }
-
-    return address.startsWith('::ffff:') ? address.slice(7) : address;
-}
-
-function getForwardedClientAddress(req: Request): string | undefined {
-    const forwardedFor = req.headers['x-forwarded-for'];
-    if (typeof forwardedFor !== 'string') {
-        return undefined;
-    }
-
-    const [firstHop] = forwardedFor.split(',');
-    return normalizeAddress(firstHop?.trim());
-}
-
 /**
- * Enforce the configured client CIDRs. Forwarded addresses are trusted only
- * from the loopback Next.js proxy; direct Core callers use their socket peer.
+ * Enforce the configured client CIDRs.
+ *
+ * Direct Core callers are identified by a non-loopback socket and use that
+ * peer only. Loopback callers must carry the Next.js shell stamp. Use that
+ * peer and any explicitly configured proxy assertion, not
+ * X-Forwarded-For: Next 16.4.6's httpxy rewrite does not enable `xfwd`, so
+ * a client-supplied X-Forwarded-For is forwarded unchanged.
  */
 export function requireAdminNetwork(req: Request, res: Response, next: NextFunction): void {
-    const socketAddress = normalizeAddress(req.socket.remoteAddress);
-    const socketIsLoopback = socketAddress === '127.0.0.1' || socketAddress === '::1';
-    const forwardedClientAddress = socketIsLoopback ? getForwardedClientAddress(req) : undefined;
-    const effectiveAddress = forwardedClientAddress || socketAddress;
+    const config = getConfig();
+    const { adminAllowedNetworks } = config.security;
+    // Resolve explicitly here too: the guard must remain safe when mounted alone.
+    const effectiveAddress = resolveHttpClientAddress({ headers: req.headers, socket: req.socket, path: '/admin' }, config);
+    req.clientAddress = effectiveAddress;
 
-    if (!isAdminClientAddressAllowed(effectiveAddress, getConfig().security.adminAllowedNetworks)) {
+    if (!isAdminClientAddressAllowed(effectiveAddress, adminAllowedNetworks)) {
         logger.warn(`Core Service | Blocked Admin API request from disallowed network address ${effectiveAddress}`);
         res.status(403).json({ error: 'Admin access restricted to configured networks' });
         return;

@@ -1,5 +1,14 @@
 # Releases
 
+## Unreleased
+- Close API authentication bypass
+- Enforce explicit Admin proxy trust
+- Preserve sessions after failed login
+- Isolate module failure reports
+- Harden throttles, cookies, Admin reads
+- Patch transport and process dependencies
+- Patch remaining WebSocket dependencies
+
 ## 0.22.4
 - Explain native compatibility recovery
 - Support Foundry login origin validation

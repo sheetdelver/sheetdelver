@@ -26,10 +26,16 @@ client presentation, not a REST endpoint or serialized callback contract. See
 
 ## Authentication
 
+Every protected `/api` request requires a valid player session or configured
+service bearer token, regardless of URL/query contents. Socket.IO uses its own
+authenticated gateway at `/socket.io`; it is not an API authentication exception.
+
 Player login throttling counts failed requests per IP, not successful logins.
 It is bypassed only in explicit development mode. The default window is one
 minute with five failures; a 429 response includes `Retry-After`. Explicit
-configuration values remain authoritative. See [Configuration](CONFIGURATION.md).
+configuration values remain authoritative. HTTP/socket limits use verified
+peer identity and explicit proxy policies, never caller XFF. Without a configured
+public proxy, visitors share its observed address bucket. See [Configuration](CONFIGURATION.md#public-client-addresses-and-player-cookies).
 
 Shared UI themes are a client SDK surface, not a REST payload. SDK 1.5.0 /
 `ui-extension-api` 1.3.0 loads `theme` and `componentStyles` from the UI manifest
@@ -41,6 +47,10 @@ not a REST response. Module-owned pages and dialogs retain their own styling.
 
 Browser login sets the `sheet-delver-session` HttpOnly, SameSite=Strict cookie;
 the reusable session credential is never returned to browser JavaScript.
+Production cookies default to Secure regardless of an internal HTTP proxy hop;
+intentional HTTP deployments use the documented `security.player-cookie-secure`
+setting. Failed login attempts preserve the existing player session. A successful
+replacement is authenticated and persisted before the old connection is revoked.
 Trusted non-browser callers can instead present:
 
 ```http
@@ -711,7 +721,8 @@ Auth: valid player session.
 
 Records a browser-side module UI import/evaluation failure into lifecycle health.
 This is an operational health signal so the admin can see why a module fell back
-to the generic UI.
+to the generic UI. Reports never change module enablement or executable status,
+for either managed or local sources. UI-serving GET failures only log diagnostics.
 
 ```json
 {
@@ -834,6 +845,12 @@ SameSite=Strict cookie scoped to `/api/admin`. Response JSON contains the CSRF
 token but never the session credential. Trusted allowed-network CLI clients may
 present an opaque active session through `Authorization: Bearer`.
 
+Admin client-network policy uses the shell-observed peer, with explicit trusted
+proxy configuration when a reverse proxy supplies the visitor address. Missing
+shell stamps on loopback Core requests and invalid configured proxy assertions
+are denied. Local HTTP callers should use the shell's `/api/admin/...` route.
+See [proxy configuration](CONFIGURATION.md#admin-client-addresses-behind-a-proxy).
+
 ### `GET /admin/auth/status`
 
 Returns whether an admin account exists.
@@ -871,7 +888,19 @@ returns the opaque session credential.
 
 ### `GET /admin/status`
 
-Returns Core Service and world status for the admin UI.
+Requires an authenticated Admin session, as well as the Admin network/origin
+gates. Returns Core Service and world status with `Cache-Control: no-store`.
+
+### `GET /admin/worlds`
+
+Requires an authenticated Admin session. Returns available worlds; `no-store`.
+
+### `GET /admin/cache`
+
+Requires an authenticated Admin session. Returns cache diagnostics; `no-store`.
+
+Availability for login/setup remains on `/admin/auth/status`, not these
+operational endpoints.
 
 ### `POST /admin/world/launch`
 

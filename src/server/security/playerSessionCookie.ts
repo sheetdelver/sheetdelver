@@ -39,6 +39,13 @@ export function readRequestSessionCredential(req: Pick<Request, 'headers'>): str
     return readBearerToken(req) || readPlayerSessionCookie(req.headers.cookie);
 }
 
+/** HTTPS at the browser is independent of the internal HTTP proxy hop. */
+export function resolvePlayerCookieSecure(value: unknown, protocol: string, environment = process.env.NODE_ENV): boolean {
+    if (value !== undefined && typeof value !== 'boolean') throw new Error('security.player-cookie-secure must be a boolean');
+    if (typeof value === 'boolean') return value;
+    return protocol === 'https' || environment !== 'development';
+}
+
 export function setPlayerSessionCookie(res: Response, sessionId: string, secure: boolean): void {
     res.cookie(PLAYER_SESSION_COOKIE_NAME, sessionId, {
         httpOnly: true,

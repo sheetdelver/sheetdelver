@@ -99,7 +99,10 @@ export function createAdminRouter(deps: AdminRouterDeps) {
     registerAdminMaintenanceRoutes(adminRouter, requireAdminAccountExists, requestServerRestart);
     registerAdminUpgradeRoutes(adminRouter, requireAdminAccountExists, requestServerRestart);
     if (deps.maintenance) {
-        adminRouter.get('/status', requireAdminAccountExists, requireAdminAuth, async (_req, res) => res.json(await deps.getSystemStatusPayload()));
+        adminRouter.get('/status', requireAdminAccountExists, requireAdminAuth, async (_req, res) => {
+            res.setHeader('Cache-Control', 'no-store');
+            res.json(await deps.getSystemStatusPayload());
+        });
         return adminRouter;
     }
 

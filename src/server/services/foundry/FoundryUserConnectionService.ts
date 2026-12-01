@@ -53,6 +53,7 @@ export class FoundryUserConnectionService {
     private readonly RESTORE_RETRY_BASE_DELAY_MS = 300;
     private readonly RESTORE_RETRY_MAX_DELAY_MS = 2000;
     private authorityEpoch = 0;
+    private readonly pendingLogins = new Set<string>();
     private suspended = false;
     public suspendForMaintenance(): void {
         this.suspended = true; this.authorityEpoch += 1;
@@ -99,15 +100,19 @@ export class FoundryUserConnectionService {
     public async createSession(username: string, password?: string): Promise<{ sessionId: string; userId: string }> {
         if (this.suspended || maintenanceOnly()) throw new Error('World unavailable — maintenance required');
         logger.info(`FoundryUserConnectionService | Creating Foundry user connection for: ${username}`);
-        const authorityEpoch = this.authorityEpoch;
-
-        for (const [id, connection] of this.connections.entries()) {
-            if (connection.username === username) {
-                logger.info(`FoundryUserConnectionService | Found existing connection for ${username} (${id}). Destroying...`);
-                await this.destroySession(id, 'replaced');
-            }
+        const loginKey = username.trim();
+        if (this.pendingLogins.has(loginKey)) throw new Error('Login already in progress for this user');
+        this.pendingLogins.add(loginKey);
+        try {
+            return await this.createAuthenticatedSession(loginKey, password);
+        } finally {
+            this.pendingLogins.delete(loginKey);
         }
+    }
 
+    private async createAuthenticatedSession(username: string, password?: string): Promise<{ sessionId: string; userId: string }> {
+        const authorityEpoch = this.authorityEpoch;
+        let createdSessionId: string | undefined;
         const client = new ClientSocket({ ...this.config, username, password });
         client.setOperationGuard(dispatchWorldWork);
 
@@ -129,10 +134,12 @@ export class FoundryUserConnectionService {
             const authorizationRole = userStore.getRole(userId);
             client.userId = userId;
             await client.login(username, password);
+            if (client.userId !== userId) throw new Error('Foundry login identity did not match the requested user');
             if (authorityEpoch !== this.authorityEpoch || this.deletedUserIds.has(userId)) {
                 throw new Error('World session authority changed while login was in progress');
             }
             const sessionId = randomUUID();
+            createdSessionId = sessionId;
             const connection = {
                 id: sessionId,
                 client,
@@ -147,7 +154,7 @@ export class FoundryUserConnectionService {
             this.connections.set(sessionId, connection);
             this.attachConnectionIngress(connection);
 
-            await this.saveSession(sessionId, client, username);
+            await this.saveSession(sessionId, client, username, true);
             if (authorityEpoch !== this.authorityEpoch || !this.connections.has(sessionId)) {
                 // A setup transition can retire authority while the protected
                 // session write is queued; never report that login as valid.
@@ -159,10 +166,24 @@ export class FoundryUserConnectionService {
                 throw new Error('Foundry authorization refresh retired the new session');
             }
 
+            // Authenticate and persist the new connection before retiring old authority.
+            // Incorrect credentials must never log an existing player out.
+            for (const [id, existing] of this.connections) {
+                if (id !== sessionId && existing.userId === userId) {
+                    await this.destroySession(id, 'replaced');
+                }
+            }
+            if (authorityEpoch !== this.authorityEpoch || !this.connections.has(sessionId)) {
+                throw new Error('World session authority changed while replacing the session');
+            }
             logger.info(`FoundryUserConnectionService | Connection created: ${sessionId} (User: ${username}, ID: ${userId})`);
             return { sessionId, userId };
         } catch (error: unknown) {
             logger.error(`FoundryUserConnectionService | Failed to create connection: ${getErrorMessage(error)}`);
+            if (createdSessionId) {
+                try { await this.destroySession(createdSessionId); }
+                catch { logger.warn('FoundryUserConnectionService | Failed to clear unsuccessful login persistence'); }
+            }
             client.disconnect();
             throw error;
         }
@@ -587,11 +608,11 @@ export class FoundryUserConnectionService {
         };
     }
 
-    private async saveSession(key: string, client: ClientSocket, foundryUsername?: string): Promise<void> {
+    private async saveSession(key: string, client: ClientSocket, foundryUsername?: string, required = false): Promise<void> {
         while (this.isSaving) await new Promise(r => setTimeout(r, 50));
         this.isSaving = true;
         try {
-            const sessions = (await this.loadSessions()) || {};
+            const sessions = required ? await this.sessionStore.load() : (await this.loadSessions()) || {};
 
             sessions[key] = {
                 username: foundryUsername || key,
@@ -607,6 +628,7 @@ export class FoundryUserConnectionService {
             }
         } catch (e) {
             logger.warn(`FoundryUserConnectionService | Failed to save session: ${e}`);
+            if (required) throw e;
         } finally {
             this.isSaving = false;
         }

@@ -73,9 +73,15 @@ optional port. CIDRs are validated during startup and an empty list is rejected.
 The shell serves `/admin` and proxies `/api/admin` only when the request `Host`
 matches the configured origin. Other local or external hostnames receive `404`.
 Core also checks browser `Origin`/`Referer` and the effective client address.
-The reverse proxy must preserve `Host`, overwrite rather than trust a
-client-supplied `X-Forwarded-For`, and keep the application listener off the
-public network. Do not publish the local admin hostname through an external
+The reverse proxy must preserve `Host`, keep the application listener off the
+public network, and overwrite the single visitor-IP header selected under
+`security.admin.proxy`. Configure its exact trusted peer CIDRs separately from
+allowed client networks; missing or invalid visitor addresses from a configured
+proxy are denied. Without proxy configuration, the allowlist checks the shell's
+TCP peer, not the original visitor. `X-Forwarded-For` is not used for Admin.
+See [proxy configuration and verification](CONFIGURATION.md#admin-client-addresses-behind-a-proxy).
+Loopback Core Admin HTTP calls must go through the shell's `/api/admin` route;
+local bootstrap/recovery tools still operate offline. Do not publish the local admin hostname through an external
 tunnel. Host matching is routing policy; the CIDR/firewall rule is the network
 security boundary.
 
@@ -216,15 +222,35 @@ Credential and telemetry requests use smaller JSON limits than document
 mutation routes: player login is 8 KiB, admin setup/login/recovery is 16 KiB,
 and module UI-health is 4 KiB. A rejection at these boundaries occurs before
 the route invokes Foundry session creation, admin credential verification, or
-module lifecycle mutation.
+module diagnostic recording. Matching is case-insensitive, including trailing
+slashes, just like the protected Express routes.
 
 Guest Socket.IO clients receive only the public status projection. Authenticated
 clients receive the private projection after server-side session restoration.
 Socket payloads are limited to 256 KiB and connection attempts to 30 per
-effective client address per minute. Core trusts a forwarded socket address
-only when the immediate peer is the loopback shell proxy. Repeated
-`App Socket | Connection rate limit exceeded` warnings therefore identify the
-effective client address selected by that policy.
+effective client address per minute, with at most 10,000 tracked addresses.
+HTTP limits, socket admission and audit attribution share a verified address
+resolver. Caller `X-Forwarded-For` never selects an identity. Public ingress
+uses `security.client-proxies`; private Admin uses only `security.admin.proxy`.
+Without public proxy configuration visitors share the observed proxy's bucket.
+Missing/invalid assertions share an unresolved bucket, not a caller-chosen one.
+See [client address configuration](CONFIGURATION.md#public-client-addresses-and-player-cookies).
+
+Admin operational reads (`status`, `worlds`, `cache`) require an Admin session,
+in addition to network/origin checks, and use `Cache-Control: no-store`.
+Authentication bootstrap remains on `/admin/auth/status`. If a restart expires
+the session, the Admin restart screen returns to the normal login flow.
+
+Player login authenticates and saves the new session before replacing an existing
+connection. Failed passwords or failed persistence do not revoke that connection;
+same-user concurrent login attempts are serialized. World-authority changes
+still reject in-flight logins. Production player cookies default to Secure even
+with an internal HTTP hop; see the explicit HTTP exception in configuration.
+
+Browser module UI-error reports are bounded, untrusted diagnostics for Admin
+review. They never disable either managed or local modules. UI-serving GET
+failures are logged without changing lifecycle state. Administrative actions
+and independently detected server runtime failures retain their lifecycle rules.
 
 ## Dependency Security Maintenance
 
@@ -259,3 +285,21 @@ Foundry connection. Production login recovery still requires operator verificati
 For deployment, follow the [PM2 install/build/restart sequence](GETTING_STARTED.md#running-locally).
 An upgrade prompt is not a completed production build. Keep the process stopped
 until installation and build finish successfully.
+
+The December 1, 2026 follow-up updates Engine.IO 6.6.11 → 6.6.13 and
+cross-spawn 7.0.6 → 7.1.2, including Engine.IO's ws dependency. These address
+[GHSA-v775-f652-7rv6](https://github.com/advisories/GHSA-v775-f652-7rv6) and
+[GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m).
+The cross-spawn advisory concerns Windows command execution; this is not evidence
+of a Linux application RCE. Re-run both audits when deploying: advisory results
+are time-dependent, not a permanent security guarantee.
+
+A subsequent December 1 production-install report exposed four high findings
+from one additional [ws advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr).
+The lock still used ws8.21.3 beneath engine.io-client and socket.io-adapter, even
+though the earlier audit response reported zero. The corrected graph uses
+ws8.23.1 throughout, with socket.io-adapter2.5.9. Socket.IO remains4.8.4.
+A scoped `engine.io-client` override permits patched ws8 releases because that
+client's declared `~8.21.0` range excludes the fix. Remove the override once an
+upstream client accepts a patched range, and verify every resolved ws copy.
+Do not use `npm audit fix --force` to apply its suggested Socket.IO4.2.0 downgrade.

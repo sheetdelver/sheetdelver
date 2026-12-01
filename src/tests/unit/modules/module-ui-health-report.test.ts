@@ -23,9 +23,9 @@ function writeJson(filePath: string, value: unknown): void {
     fs.writeFileSync(filePath, JSON.stringify(value, null, 2), 'utf8');
 }
 
-function getRouteHandler(router: any, routePath: string): RequestHandler {
-    const layer = router.stack.find((entry: any) => entry.route?.path === routePath && entry.route?.methods?.post);
-    assert.ok(layer, `expected POST ${routePath}`);
+function getRouteHandler(router: any, routePath: string, method = 'post'): RequestHandler {
+    const layer = router.stack.find((entry: any) => entry.route?.path === routePath && entry.route?.methods?.[method]);
+    assert.ok(layer, `expected ${method} ${routePath}`);
     return layer.route.stack.at(-1).handle;
 }
 
@@ -115,14 +115,33 @@ export async function run(): Promise<void> {
 
         const record = getModuleLifecycleState().find(entry => entry.moduleId === 'uihealth');
         assert.ok(record);
-        assert.equal(record?.status, 'errored');
-        assert.equal(record?.enabled, false);
+        assert.equal(record?.status, 'validated');
+        assert.equal(record?.enabled, true);
+        assert.equal(record?.managedEnabled, true);
         assert.equal(record?.health?.errorCount, 1);
         assert.equal(record?.health?.lastError, 'UI load failure (managed): SyntaxError: forged log tail');
         assert.equal(record?.sourceStates?.managed?.health?.lastError, 'UI load failure (managed): SyntaxError: forged log tail');
 
+        // Repeated telemetry stays bounded and never gains lifecycle authority.
+        for (let attempt = 2; attempt <= 6; attempt++) {
+            const response = createResponseStub();
+            await report({ params: { id: 'uihealth' }, body: { source: 'managed' },
+                userSession: { id: 'session-1', userId: 'user-1' } } as any, response, (() => undefined) as any);
+            assert.equal(response.statusCode, attempt <= 5 ? 200 : 429);
+        }
+        const afterReports = getModuleLifecycleState().find(entry => entry.moduleId === 'uihealth')!;
+        assert.equal(afterReports.enabled, true);
+        assert.equal(afterReports.managedEnabled, true);
+        assert.equal(afterReports.health?.errorCount, 5);
+        // An unauthenticated artifact read must not turn a missing file into disablement.
+        fs.unlinkSync(path.join(moduleDir, 'dist', 'ui.js'));
+        const missingUi = createResponseStub();
+        await getRouteHandler(router, '/:id/ui', 'get')({ params: { id: 'uihealth' } } as any, missingUi, (() => undefined) as any);
+        assert.equal(missingUi.statusCode, 404);
+        assert.deepEqual(getModuleLifecycleState().find(entry => entry.moduleId === 'uihealth'), afterReports);
+
         // The same browser report remains diagnostic-only for every local dev
-        // module, while managed artifacts retain their fail-closed behavior above.
+        // module and for managed artifacts; browser diagnostics never disable either.
         const localResponse = createResponseStub();
         await report({
             params: { id: 'localhealth' },

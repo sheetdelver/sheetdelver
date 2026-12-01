@@ -22,12 +22,14 @@ export function registerAdminStatusRoutes(opts: RegisterAdminStatusRoutesOptions
         res.json({ diagnostic: serviceAccountAuthority.getDiagnostic() });
     });
 
-    adminRouter.get('/status', async (req, res) => {
+    adminRouter.get('/status', requireAdminAccountExists, requireAdminAuth, async (req, res) => {
+        res.setHeader('Cache-Control', 'no-store');
         const payload = await adminService.getStatus();
         res.json(payload);
     });
 
-    adminRouter.get('/worlds', async (req, res) => {
+    adminRouter.get('/worlds', requireAdminAccountExists, requireAdminAuth, async (req, res) => {
+        res.setHeader('Cache-Control', 'no-store');
         try {
             const payload = await adminService.listWorlds();
             res.json(payload);
@@ -39,7 +41,8 @@ export function registerAdminStatusRoutes(opts: RegisterAdminStatusRoutesOptions
 
 
 
-    adminRouter.get('/cache', async (req, res) => {
+    adminRouter.get('/cache', requireAdminAccountExists, requireAdminAuth, async (req, res) => {
+        res.setHeader('Cache-Control', 'no-store');
         try {
             const payload = await adminService.getCache();
             res.json(payload);
