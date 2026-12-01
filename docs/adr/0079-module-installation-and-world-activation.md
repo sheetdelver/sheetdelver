@@ -1,0 +1,78 @@
+# ADR-0079: Module installation and world activation
+
+**Status:** Accepted — implementation in progress
+**Date:** 2026-12-01
+
+---
+
+## Problem
+
+Package management, discovery, enabled intent and world readiness currently share
+mutable state and a global refresh/restart path. Installing an unrelated module
+can interrupt a ready world; packages declaring migrations require a matching
+world even when only being installed. Removed development directories leave stale
+Admin records. Invalid persistence can silently reset disabled intent, and a
+registry refresh does not invalidate Node's imported module graph.
+
+## Decision
+
+Separate the following responsibilities within the existing Core architecture:
+
+| State | Owner | Meaning |
+| --- | --- | --- |
+| Observed sources | Registry discovery | Present, missing, invalid or changed source |
+| Installed packages | Package operations | Verified files and installation metadata |
+| Desired selection | Lifecycle store | Selected source and enabled intent |
+| Serving generation | World bootstrap | Module code used by the current world |
+| World admission | Migration coordinator | Compatibility, exact approval and readiness |
+| Admin presentation | Admin API/UI | Projection of these states and recovery actions |
+
+An installation validates archive confinement, identity, integrity, trust,
+permissions, contracts and migration history. It does not require a ready world.
+World checks and migration execution belong to activation of the relevant source.
+A disconnected world is still relevant until its runtime is affirmatively retired.
+Aliases participate in the same module identity resolution as primary system IDs.
+
+Operations on unrelated modules, or an inactive source beside the serving source,
+run without resetting the world or restarting services. Changes affecting the
+current world retain coordinated restart and migration approval. Later activation
+must load the installed revision, including its dependency graph; a registry cache
+clear alone is insufficient. This narrows ADR-0036's global restart policy without
+introducing general-purpose adapter hot reload. It separates package-only work
+from ADR-0064's activation path without weakening its write evidence or approval.
+
+Persistence must use atomic replacement and preserve corrupt evidence rather than
+resetting user intent. Package changes must report truthful recovery outcomes;
+metadata and filesystem compensation must be coordinated. Missing sources stay
+visible with explicit recovery actions. Admin can rescan and forget unavailable
+local records without deleting files, installed siblings or migration history.
+Rescan must preserve unrelated serving adapters and browser styles.
+
+## Implementation checkpoints
+
+- [x] Record state ownership, scope and acceptance.
+- [ ] Persistence integrity and local-source recovery.
+- [ ] Separate package preparation from world admission.
+- [ ] Scope runtime changes and ensure fresh later activation.
+- [ ] Admin recovery controls and public documentation.
+- [ ] Isolated lifecycle scenarios and operator service review.
+
+Each checkpoint records actual evidence and remaining limitations here. No release
+or SDK compatibility change is implied by this decision.
+
+## Acceptance
+
+Verify missing/renamed local sources, corrupt state, failed package changes,
+managed/local siblings, aliases, inactive and active systems, no world and retained
+disconnected worlds. Unrelated operations must preserve adapter identity and world
+readiness. Active changes must retain approval and supervised restart. Later world
+activation must use new code, not an old import cache. Admin recovery must preserve
+files and migration history. Use disposable local fixtures; running user services
+and configuration are outside automated verification.
+
+## Exclusions
+
+Automatic recovery of Next development compilation after deleting a source
+folder is excluded; the operator may restart development. Native browser runtime
+bridges and deferred SDK features remain separate. This work does not change
+system rules, install module dependencies into Core, or bypass package security.
