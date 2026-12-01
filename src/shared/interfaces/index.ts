@@ -154,6 +154,8 @@ export interface AppConfig {
         foundrySessionPreviousKey?: string;
         adminAllowedNetworks: string[];
         adminProxy?: AdminProxyConfig;
+        clientProxies?: AdminProxyConfig[];
+        playerCookieSecure?: boolean;
         modulePolicy: {
             minimumTrustTier: 'first-party' | 'verified-third-party' | 'unverified';
             allowUnverifiedInDevelopment: boolean;

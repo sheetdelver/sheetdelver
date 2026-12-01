@@ -21,6 +21,8 @@ import { run as runBrowserSecurity } from './security/browser-security.test';
 import { run as runFoundrySessionStore } from './security/foundry-session-store.test';
 import { run as runExternalSecret } from './security/external-secret.test';
 import { run as runModulePathSecurity } from './security/module-path-security.test';
+import { run as runLoginSecurity } from './session/session-manager-login.test';
+import { run as runAdminStatusAuth } from './admin/admin-status-auth.test';
 import { run as runRequestSecurity } from './security/request-security.test';
 import { run as runSocketConnectionPolicy } from './security/socket-connection-policy.test';
 import { run as runAdminClientAddress } from './security/admin-client-address.test';
@@ -205,6 +207,8 @@ async function runAllUnitTests() {
     runExternalSecret();
     runModulePathSecurity();
     await runRequestSecurity();
+    await runAdminStatusAuth();
+    await runLoginSecurity();
     runSocketConnectionPolicy();
     runAdminClientAddress();
     await runAuthenticateSession();

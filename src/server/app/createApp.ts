@@ -1,4 +1,5 @@
 import express from 'express';
+import { resolveHttpClientAddress } from '@server/security/clientAddress';
 import cors from 'cors';
 import { createServer, type Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
@@ -20,9 +21,12 @@ export function createApp(config: AppConfig): AppRuntime {
     const corsOriginPolicy = config.security.cors.allowAllOrigins ? true : config.security.cors.allowedOrigins;
 
     const app = express();
-    // Trust proxy headers (safe if always behind a trusted proxy)
-    // Trust loopback proxy (e.g. NGINX/Caddy on same host) to securely handle X-Forwarded-For headers
-    app.set('trust proxy', 'loopback');
+    // Forwarding headers never directly determine Express authority.
+    app.set('trust proxy', false);
+    app.use((req, _res, next) => {
+        req.clientAddress = resolveHttpClientAddress(req, config);
+        next();
+    });
     app.use(requestSecurityContext);
     app.use(createJsonBodyParser(config.security.bodyLimit));
     app.use(cors({ origin: corsOriginPolicy, credentials: true }));
@@ -38,7 +42,7 @@ export function createApp(config: AppConfig): AppRuntime {
     });
 
     // Transport abuse is rejected before the gateway restores any user session.
-    io.use(createSocketConnectionLimiter());
+    io.use(createSocketConnectionLimiter({ proxies: config.security.clientProxies }));
 
     return { app, httpServer, io };
 }

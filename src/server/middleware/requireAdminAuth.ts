@@ -67,7 +67,7 @@ export function auditAdminAction(req: Request, res: Response, next: NextFunction
         const adminId = req.adminSession.adminId;
         const method = req.method;
         const requestPath = req.path;
-        const ip = req.ip || 'unknown';
+        const ip = req.clientAddress || 'unknown';
         const userAgent = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined;
 
         res.once('finish', () => {

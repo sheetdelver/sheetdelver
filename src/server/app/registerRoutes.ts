@@ -22,7 +22,7 @@ import { createModuleRouter } from '@server/routes/modules/createModuleRouter';
 import { createAdminRouter } from '@server/routes/admin/createAdminRouter';
 import { createActorNormalizationService } from '@server/services/actors/ActorNormalizationService';
 import { getErrorMessage } from '@server/shared/utils/getErrorMessage';
-import { readRequestSessionCredential } from '@server/security/playerSessionCookie';
+import { readRequestSessionCredential, resolvePlayerCookieSecure } from '@server/security/playerSessionCookie';
 import { logger } from '@shared/utils/logger';
 import { SystemStatusPayload } from '@/shared/contracts/status';
 import { projectPublicStatus } from '@server/services/status/StatusService';
@@ -110,7 +110,7 @@ export function registerRoutes(deps: RegisterRoutesDeps): void {
         loginLimiter,
         createSession: (username, password) => deps.foundryUserConnections.createSession(username, password),
         destroySession: (token) => deps.foundryUserConnections.destroySession(token),
-        securePlayerCookie: deps.config.app.protocol === 'https',
+        securePlayerCookie: resolvePlayerCookieSecure(deps.config.security.playerCookieSecure, deps.config.app.protocol),
     });
 
     // Preserve existing guard and auth order: init gate first, then protected route auth.

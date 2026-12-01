@@ -39,19 +39,19 @@ export function validateAdminAllowedNetworks(values: readonly string[]): string[
 }
 
 /** Proxy trust is opt-in and separate from the networks allowed to administer. */
-export function parseAdminProxyConfig(value: unknown): AdminProxyConfig | undefined {
+export function parseAdminProxyConfig(value: unknown, setting = 'security.admin.proxy'): AdminProxyConfig | undefined {
     if (value === undefined) return undefined;
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
-        throw new Error('security.admin.proxy must contain trusted-networks and client-ip-header');
+        throw new Error(`${setting} must contain trusted-networks and client-ip-header`);
     }
     const proxy = value as Record<string, unknown>;
     const networks = proxy['trusted-networks'];
     const header = proxy['client-ip-header'];
     if (!Array.isArray(networks) || networks.length === 0 || networks.some(network => typeof network !== 'string')) {
-        throw new Error('security.admin.proxy.trusted-networks must be a non-empty CIDR list');
+        throw new Error(`${setting}.trusted-networks must be a non-empty CIDR list`);
     }
     if (header !== 'x-real-ip' && header !== 'cf-connecting-ip') {
-        throw new Error('security.admin.proxy.client-ip-header must be x-real-ip or cf-connecting-ip');
+        throw new Error(`${setting}.client-ip-header must be x-real-ip or cf-connecting-ip`);
     }
     return { trustedNetworks: validateAdminAllowedNetworks(networks), clientIpHeader: header };
 }

@@ -1,6 +1,6 @@
 # ADR-0078: Core authentication and admin network hardening
 
-**Status:** Implemented — high-severity fixes landed on `fix/security-auth-hardening`; pull request review and merge pending
+**Status:** Implemented — expanded security corrections on `fix/security-auth-hardening`; review, merge and publication pending
 **Date:** 2026-11-30
 **Related:** ADR-0001, ADR-0033
 
@@ -14,7 +14,9 @@ and Foundry integration. Dependencies had no known vulnerabilities at the
 time of the audit. Two high-severity authentication issues were selected for
 immediate repair on this branch. Medium and low findings, and SDK or
 integration improvements, are recorded below as follow-ups rather than as
-work in this change.
+work in the initial change. The December 1 expanded audit and user-approved
+repair scope are recorded below; their decisions supersede the stated initial
+exclusions where noted.
 
 **High: the admin IP allowlist can be bypassed through the Next.js proxy.**
 `requireAdminNetwork` in `src/server/security/policies.ts` trusted the first
@@ -74,10 +76,8 @@ low-severity `===` comparison noted in the audit.
   no code can recover an original address that the deployment does not provide.
 - Direct deployments need no proxy configuration. Configured proxies with absent
   or invalid assertions are denied even if the proxy itself is in an allowed CIDR.
-- Express `trust proxy` remains `loopback`, so `req.ip` elsewhere can still
-  follow client `X-Forwarded-For`. `requireAdminNetwork` no longer uses
-  `req.ip` or that header. The Socket.IO connection rate limiter still
-  reads `X-Forwarded-For`; that path was left out of scope.
+- The initial correction left Express/socket forwarding trust unchanged.
+  The expanded December 1 correction below replaces that remaining trust.
 - Unauthenticated `/api` URLs that mention `socket.io` now receive 401.
   Player socket logins are unchanged because they do not pass through this
   middleware.
@@ -137,8 +137,8 @@ publication.
   in CI where practical.
 - Low: return fixed public error codes from API failures, including login,
   and keep detailed `Error.message` values on the server.
-- Out of scope on this branch: Socket.IO connection rate limiting still
-  consults `X-Forwarded-For`.
+- Initially deferred: Socket.IO forwarding trust. Selected and corrected in
+  the December 1 expansion below.
 - SDK and integration improvements from the audit, including typed actor
   and item data, adding or removing `getConfig()`, publishing the SDK as a
   versioned npm package, a CI check so authoring docs cannot lag the host
@@ -171,8 +171,7 @@ actual CIDR decisions.
 
 The operator confirmed the private HAProxy connection's source address using a
 VM packet capture. Deployment instructions now specify that exact peer and an
-HAProxy rule overwriting X-Real-IP. Application of the proxy rule and verification
-of the deployed branch remain operator acceptance steps; local tests do not
+HAProxy rule overwriting X-Real-IP. Subsequent operator acceptance is recorded below; local tests alone did not
 establish production acceptance. Application metadata and SDK/API versions are
 unchanged. PR/merge and release remain pending.
 
@@ -185,3 +184,73 @@ missing visitor header; malformed visitor header; and an untrusted socket peer
 forging visitor and internal shell headers. The production fixture build passed;
 this is not a full application build or deployed-branch acceptance. All temporary
 listeners were stopped after validation; operator configuration was untouched.
+
+## Deployed branch smoke verification — December 1, 2026
+
+The operator reported adding the proxy settings and reloading production with
+the branch. Authorized unauthenticated, read-only checks then observed:
+
+- Public status reports0.22.4, connected and initialized.
+- Both plain `/api/system` and the former `?x=socket.io` bypass return401.
+- The public player hostname still hides `/api/admin/auth/me` with404.
+- The private Admin endpoint returns401 (authentication required) for baseline,
+  forged outside/loopback XFF and forged visitor/internal shell-address headers.
+  Unlike the earlier deployment, these headers no longer change the observed
+  network decision from this allowed test location.
+
+These checks establish deployed smoke acceptance of the URL fix, public-host
+isolation and header-spoof resistance from the tested location. The operator then excluded their client network from the application allowlist:
+plain and forged XFF/X-Real-IP loopback requests both returned403. After restoring
+the allowlist both returned401. This verifies application denial and restoration
+through the deployed private proxy; no firewall rule changes were required.
+Transient500s cleared, but their cause was not log-confirmed. Running process Git
+SHA and authenticated Admin actions were not independently checked. Missing or
+malformed proxy assertions were verified in isolated policy/Next tests. The
+agent did not change production data or configuration.
+
+## Expanded security correction — December 1, 2026
+
+The user selected all six additional application findings and both dependency
+advisories from the broader audit for repair on this branch. No module or SDK
+feature work is included; application/SDK/API versions remain unchanged.
+
+| Finding | Correction | Regression evidence |
+| --- | --- | --- |
+| SEC-01: wrong passwords destroyed an existing player connection | Authenticate and persist replacement first; serialize same-name login attempts and check identity/world authority | Mocked actual service verifies failed passwords/storage, successful replacement, concurrent attempts, identity mismatch and world transition |
+| SEC-02: any player UI-error report could disable a managed module | Separate bounded browser diagnostics from executable lifecycle authority; UI-serving GET failures only log | Managed/local report tests preserve enablement and status |
+| SEC-03: Engine.IO advisory | Lock 6.6.11 → 6.6.13, with its compatible ws dependency | Installed lock graph and production audit |
+| SEC-04: throttles/socket limits/audits still trusted XFF | Disable Express proxy trust; use one verified address resolver, separate public proxy policies, bounded socket map | Actual HTTP limits resist forged-header rotation; socket/address tests cover trusted, missing, invalid and ambiguous policies |
+| SEC-05: Admin status/worlds/cache lacked session checks | Require account and Admin session, no-store responses; restart UI handles expired sessions | Actual registrar returns401 without valid credentials and200 with synthetic Admin session |
+| SEC-06: internal HTTP disabled Secure player cookies behind TLS | Production Secure default, explicit HTTP override, consistent creation/deletion | Captured synthetic Set-Cookie for both actions and policy validation |
+| SEC-07: case variants bypassed small request-body caps | Match Express case-insensitive routing | Actual HTTP case/trailing-slash variants return413 |
+| SEC-08: Windows cross-spawn advisory | Lock 7.0.6 → 7.1.2 | Full graph audit; no claim of Linux application RCE |
+
+Public ingress trust is opt-in via `security.client-proxies`, independent of the
+Admin allowlist and its proxy policy. Without it, visitors behind a proxy share
+its observed-address bucket. Invalid or ambiguous assertions share an unresolved
+bucket, never a caller-selected identity. Operators must verify the public
+connector path before configuring per-visitor limits. `security.player-cookie-secure`
+defaults true outside explicit HTTP development; intentional HTTP production must
+opt out. These additions are documented configuration, not SDK contract changes.
+
+Validation: full Core unit suite (including client suites), standalone client
+suite, full integration suite, lint, TypeScript, ADR metadata, changed-document
+relative file links and `git diff --check` pass. The final isolated production
+build passes using generated CI settings without the root `.env` or user data.
+Both complete and production-only npm audits report zero known advisories on
+December 1. A real local Engine.IO/WebSocket fixture verifies the same address
+bucket survives forged-XFF rotation and rejects the 31st connection attempt.
+Two preexisting integration fixtures now supply the required shell stamp while
+explicitly asserting denial without it; no security gate was weakened.
+
+New regressions cover storage failure and authority changes during both login
+and persistence. Maintenance intentionally closes live sockets; the race test
+verifies only the preexisting encrypted record survives, not the rejected new
+login. The restart recovery UI has type/build coverage but no new browser
+acceptance run. Public guides updated: API, configuration, security operations,
+module manifest, UI and architecture. Module authoring/contract exports, README,
+release procedure and screenshots require no changes for these corrections.
+
+The new fixes have not been exercised against production credentials or a live
+Foundry world. No production disruption, configuration change or world mutation
+was part of this implementation.

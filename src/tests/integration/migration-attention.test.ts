@@ -210,10 +210,13 @@ cases['http-authorization-exact-review-and-retirement'] = async root => {
     const server = app.listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.once('listening', resolve));
     const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     const claims = createAdminSessionClaims('attention-admin', 60000); const token = adminSessionManager.storeSession(claims);
-    const headers = { Authorization: `Bearer ${token}`, Origin: 'http://127.0.0.1:31990', 'Content-Type': 'application/json', 'X-Admin-Csrf-Token': claims.csrfToken };
+    // Direct fixture requests model the shell's verified loopback peer stamp.
+    const peerHeaders = { 'X-Sheet-Delver-Client-Address': '127.0.0.1' };
+    const headers = { ...peerHeaders, Authorization: `Bearer ${token}`, Origin: 'http://127.0.0.1:31990', 'Content-Type': 'application/json', 'X-Admin-Csrf-Token': claims.csrfToken };
     try {
-        assert.equal((await fetch(base + '/module-migrations')).status, 401);
-        assert.equal((await fetch(base + '/module-migrations', { headers: { Authorization: 'Bearer player-session' } })).status, 401);
+        assert.equal((await fetch(base + '/module-migrations')).status, 403, 'missing shell stamp fails closed');
+        assert.equal((await fetch(base + '/module-migrations', { headers: peerHeaders })).status, 401);
+        assert.equal((await fetch(base + '/module-migrations', { headers: { ...peerHeaders, Authorization: 'Bearer player-session' } })).status, 401);
         const before = await fetch(base + '/module-migrations', { headers }); assert.equal(before.status, 200); assert.equal(before.headers.get('cache-control'), 'no-store');
         const status = (await before.json()).active;
         const checked = await fetch(base + '/module-upgrades/source/fixture/preview', { method: 'POST', headers, body: JSON.stringify({ source: 'local', scopeKey: status.scopeKey }) });

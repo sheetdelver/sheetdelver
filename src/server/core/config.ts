@@ -3,6 +3,9 @@ const getFs = async () => (typeof window === 'undefined' ? (await import('node:f
 const getPath = async () => (typeof window === 'undefined' ? await import('node:path') : null);
 const getYaml = async () => (typeof window === 'undefined' ? await import('js-yaml') : null);
 
+import { parseClientProxies } from '@server/security/clientAddress';
+import { resolvePlayerCookieSecure } from '@server/security/playerSessionCookie';
+
 import { AppConfig } from '@shared/interfaces';
 import { logger, normalizeFileLogLevel } from '@shared/utils/logger';
 import { getConfigFilePath, getDataDir } from '@core/paths';
@@ -286,6 +289,8 @@ export async function loadConfig(): Promise<AppConfig | null> {
                     foundrySessionPreviousKey: resolvedPreviousSessionKey,
                     adminAllowedNetworks,
                     adminProxy,
+                    clientProxies: parseClientProxies(security['client-proxies']),
+                    playerCookieSecure: resolvePlayerCookieSecure(security['player-cookie-secure'], appProtocol),
                     modulePolicy,
                     sourceGovernance: {
                         hostAllowlist

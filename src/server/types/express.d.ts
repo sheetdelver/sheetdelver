@@ -8,6 +8,8 @@ declare global {
         interface Request {
             /** Server-generated correlation ID returned in X-Request-ID. */
             requestId?: string;
+            /** Verified ingress identity; never caller-controlled X-Forwarded-For. */
+            clientAddress?: string;
             foundryClient: RequestFoundryClient;
             userSession?: FoundryUserConnectionLike;
             isSystem?: boolean;

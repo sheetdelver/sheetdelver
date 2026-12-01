@@ -532,6 +532,15 @@ Without proxy configuration the peer is treated as the direct client; deployment
 must configure proxy trust to filter original visitors. See
 [Admin proxy configuration](CONFIGURATION.md#admin-client-addresses-behind-a-proxy).
 
+HTTP rate limits, socket admission and audit attribution share the same
+server-owned address resolver. Express proxy trust is disabled. Public ingress
+uses a separate `security.client-proxies` list; Admin trusts only its dedicated
+policy. Missing or ambiguous public assertions share an unresolved limiter bucket.
+Session replacement authenticates and persists the new session before retiring
+existing authority, with same-user login serialization and world-epoch checks.
+Admin operational reads require sessions. Browser module diagnostics cannot alter
+lifecycle enablement, and UI GET failures do not mutate it.
+
 ### Administrator migration evidence
 
 CR64-22 adds an internal, admin-only status projection (`migrationAttention`),

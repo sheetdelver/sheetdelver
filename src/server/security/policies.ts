@@ -1,20 +1,8 @@
 import type { Request, Response, NextFunction } from 'express';
 import { logger } from '@shared/utils/logger';
 import { getConfig } from '@server/core/config';
+import { resolveHttpClientAddress } from './clientAddress';
 import { isAdminClientAddressAllowed } from '@server/security/adminNetwork';
-import {
-    SHELL_CLIENT_ADDRESS_HEADER,
-    normalizeSocketAddress,
-    resolveProxiedAdminClientAddress,
-} from '@server/security/shellClientAddress';
-
-function readSingleHeader(req: Request, name: string): string | undefined {
-    const value = req.headers[name];
-    // Preserve malformed/duplicate headers as invalid, rather than treating
-    // them as absent and falling back to the local socket address.
-    return typeof value === 'string' ? value : value === undefined ? undefined : '';
-}
-
 /**
  * Enforce the configured client CIDRs.
  *
@@ -25,13 +13,11 @@ function readSingleHeader(req: Request, name: string): string | undefined {
  * a client-supplied X-Forwarded-For is forwarded unchanged.
  */
 export function requireAdminNetwork(req: Request, res: Response, next: NextFunction): void {
-    const { adminAllowedNetworks, adminProxy } = getConfig().security;
-    const effectiveAddress = resolveProxiedAdminClientAddress({
-        socketAddress: normalizeSocketAddress(req.socket.remoteAddress),
-        shellClientAddress: readSingleHeader(req, SHELL_CLIENT_ADDRESS_HEADER),
-        forwardedAddress: adminProxy ? readSingleHeader(req, adminProxy.clientIpHeader) : undefined,
-        proxy: adminProxy,
-    });
+    const config = getConfig();
+    const { adminAllowedNetworks } = config.security;
+    // Resolve explicitly here too: the guard must remain safe when mounted alone.
+    const effectiveAddress = resolveHttpClientAddress({ headers: req.headers, socket: req.socket, path: '/admin' }, config);
+    req.clientAddress = effectiveAddress;
 
     if (!isAdminClientAddressAllowed(effectiveAddress, adminAllowedNetworks)) {
         logger.warn(`Core Service | Blocked Admin API request from disallowed network address ${effectiveAddress}`);

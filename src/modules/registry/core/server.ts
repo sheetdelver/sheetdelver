@@ -7,6 +7,7 @@ import {
     getLifecycleRecords,
     ModuleLifecycleRecord,
     recordLifecycleRuntimeFailure,
+    recordLifecycleUiDiagnostic,
     saveLifecycleStore,
 } from '../lifecycle/lifecycle';
 import { type ModuleArtifactMetadata } from './manager';
@@ -117,6 +118,13 @@ export function recordModuleRuntimeFailure(moduleId: string, message: string): b
     if (!isInitialized()) initializeRegistry();
     const updated = recordLifecycleRuntimeFailure(lifecycleStore, moduleId, message);
     if (!updated) return false;
+    saveLifecycleStore(lifecycleStore, getLifecycleStateFilePathOverride());
+    return true;
+}
+
+export function recordModuleUiDiagnostic(moduleId: string, message: string): boolean {
+    if (!isInitialized()) initializeRegistry();
+    if (!recordLifecycleUiDiagnostic(lifecycleStore, moduleId, message)) return false;
     saveLifecycleStore(lifecycleStore, getLifecycleStateFilePathOverride());
     return true;
 }

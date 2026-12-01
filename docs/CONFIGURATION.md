@@ -170,6 +170,44 @@ ignored. Use `npm run admin:bootstrap` or `npm run admin:recover` instead.
 | `security.admin.proxy.trusted-networks` | Required when `security.admin.proxy` is present | Non-empty CIDR list of reverse-proxy peers **as seen by the Next.js shell**. Prefer exact `/32` or `/128` addresses. Separate from allowed visitor networks. |
 | `security.admin.proxy.client-ip-header` | Required when `security.admin.proxy` is present | `x-real-ip` or `cf-connecting-ip`. The configured proxy must overwrite this header with one verified visitor IP. No automatic header selection or forwarding-chain fallback. |
 
+| `security.client-proxies` | Optional; default empty list | Public HTTP/socket ingress policies. Each entry requires `trusted-networks` and `client-ip-header`, with the same validation as the Admin proxy. Independent of Admin trust. |
+| `security.player-cookie-secure` | Optional; default `true`, except HTTP in explicit development mode | Browser player-cookie transport policy, independent of internal HTTP. Set `false` only for an intentional HTTP deployment. Must be a YAML boolean. |
+
+#### Public client addresses and player cookies
+
+Login/CSP throttles, socket admission and audit records use the verified client
+address. Express forwarding-header trust is disabled. The shell stamps its TCP
+peer for both HTTP requests and WebSocket upgrades; Core never uses caller XFF.
+For public traffic through a proxy, configure its actual peer and a header it
+**overwrites** with the verified visitor address:
+
+```yaml
+security:
+    client-proxies:
+        - trusted-networks: [192.0.2.10/32] # Replace with the actual shell-facing proxy peer.
+          client-ip-header: x-real-ip
+```
+
+For a verified Cloudflare Tunnel path, use the connector's actual peer and
+`cf-connecting-ip`. Do not copy the private Admin proxy into this list unless
+it also serves public traffic. Public policies never grant Admin access;
+Admin continues to use only `security.admin.proxy` and its visitor allowlist.
+Do not define overlapping trusted-peer policies: ambiguous matches resolve to
+an unknown address rather than selecting a caller-supplied header.
+
+Without a matching policy, limits use the observed peer, so visitors behind an
+unconfigured proxy share a bucket. Missing shell stamps or invalid assertions
+from configured proxies share an `unresolved` bucket; they cannot reset limits
+by rotating forwarding headers. Configure the verified public ingress to obtain
+per-visitor limits. Socket admission also caps its address map at 10,000 entries.
+
+Player cookies are Secure by default in production even with `app.protocol:
+http`, because TLS can terminate upstream. Login and logout use identical
+security attributes. HTTP local development keeps non-Secure cookies; deliberate
+HTTP production requires `security.player-cookie-secure: false`. Forwarded
+protocol headers never change this policy. Admin cookies retain their separate
+policy derived from `app.admin-origin`.
+
 #### Admin client addresses behind a proxy
 
 Without `security.admin.proxy`, Admin uses the TCP peer observed by the shell

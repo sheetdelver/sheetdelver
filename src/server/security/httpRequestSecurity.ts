@@ -10,6 +10,7 @@ export const JSON_BODY_LIMITS = {
 } as const;
 
 function selectJsonBodyLimit(pathname: string, defaultLimit: string): string {
+    pathname = pathname.toLowerCase();
     if (pathname === '/api/login' || pathname === '/api/login/') {
         return JSON_BODY_LIMITS.playerLogin;
     }

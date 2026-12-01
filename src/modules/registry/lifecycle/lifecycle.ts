@@ -339,6 +339,28 @@ export function getLifecycleRecords(store: ModuleLifecycleStore): ModuleLifecycl
     return Object.values(store.modules).sort((a, b) => a.moduleId.localeCompare(b.moduleId));
 }
 
+/** Browser diagnostics never change operator enablement or executable health. */
+export function recordLifecycleUiDiagnostic(
+    store: ModuleLifecycleStore, moduleId: string, message: string, now = Date.now(),
+): ModuleLifecycleRecord | null {
+    const id = parseModuleId(moduleId);
+    const existing = id ? store.modules[id] : undefined;
+    if (!existing?.enabled || !existing.activeSource) return null;
+    const source = existing.sourceStates?.[existing.activeSource];
+    const health = {
+        errorCount: (source?.health?.errorCount ?? existing.health?.errorCount ?? 0) + 1,
+        lastError: message,
+        lastErrorAt: now,
+    };
+    const next = { ...existing, health, updatedAt: now,
+        sourceStates: { ...existing.sourceStates, [existing.activeSource]: {
+            ...(source ?? { status: existing.status, enabled: existing.enabled }), health,
+        } },
+    };
+    store.modules[id!] = next;
+    return next;
+}
+
 export function recordLifecycleRuntimeFailure(
     store: ModuleLifecycleStore,
     moduleId: string,

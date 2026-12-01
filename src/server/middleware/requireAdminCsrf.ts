@@ -25,7 +25,7 @@ export function requireAdminCsrf(req: Request, res: Response, next: NextFunction
     const expectedToken = req.adminSession?.csrfToken;
 
     if (!providedToken || !expectedToken || providedToken !== expectedToken) {
-        logger.warn(`Admin CSRF validation failed for ${req.method} ${req.path} from ${req.ip}`);
+        logger.warn(`Admin CSRF validation failed for ${req.method} ${req.path} from ${req.clientAddress || 'unknown'}`);
         res.status(403).json({
             error: 'Forbidden',
             reason: 'Missing or invalid admin CSRF token',
