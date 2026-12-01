@@ -254,3 +254,27 @@ release procedure and screenshots require no changes for these corrections.
 The new fixes have not been exercised against production credentials or a live
 Foundry world. No production disruption, configuration change or world mutation
 was part of this implementation.
+
+## Production-install dependency follow-up — December 1, 2026
+
+After commit1cf675d3 was pushed, the operator's `npm ci` reported four high
+vulnerabilities. Rechecking the same lock reproduced those findings: one
+[ws memory-exhaustion advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)
+propagated through engine.io-client, socket.io-client and socket.io-adapter.
+The earlier zero-advisory result is preserved as dated evidence, not treated as
+proof that the remaining ws8.21.3 copy was safe. Engine.IO already used ws8.23.1;
+the client and adapter still resolved the vulnerable copy.
+
+Update socket.io-adapter2.5.8 →2.5.9 and deduplicate all ws copies to8.23.1.
+Keep socket.io/socket.io-client4.8.4. Engine.io-client6.6.6 requires `~8.21.0`
+(and the queried latest6.6.8 retains that restriction), so add a scoped
+`engine.io-client` → `ws:^8.23.1` override. Remove it when the upstream dependency
+range accepts patched ws. This is a reviewed same-major WebSocket correction;
+reject npm's suggested Socket.IO4.2.0 downgrade. No application or SDK/API version
+bump, protocol change, production mutation or exploit stress test is included.
+
+Validation passed with a clean isolated `npm ci` (zero advisories), complete and
+production-only audits (zero), lint, TypeScript, full unit/client and integration
+suites, and the production build. Existing real HTTP/WebSocket regressions ran
+against the patched graph. ADR metadata, documentation links and diff whitespace
+also pass. Deployment/operator acceptance remain pending.

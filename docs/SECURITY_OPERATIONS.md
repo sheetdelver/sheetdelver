@@ -293,3 +293,13 @@ cross-spawn 7.0.6 → 7.1.2, including Engine.IO's ws dependency. These address
 The cross-spawn advisory concerns Windows command execution; this is not evidence
 of a Linux application RCE. Re-run both audits when deploying: advisory results
 are time-dependent, not a permanent security guarantee.
+
+A subsequent December 1 production-install report exposed four high findings
+from one additional [ws advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr).
+The lock still used ws8.21.3 beneath engine.io-client and socket.io-adapter, even
+though the earlier audit response reported zero. The corrected graph uses
+ws8.23.1 throughout, with socket.io-adapter2.5.9. Socket.IO remains4.8.4.
+A scoped `engine.io-client` override permits patched ws8 releases because that
+client's declared `~8.21.0` range excludes the fix. Remove the override once an
+upstream client accepts a patched range, and verify every resolved ws copy.
+Do not use `npm audit fix --force` to apply its suggested Socket.IO4.2.0 downgrade.
