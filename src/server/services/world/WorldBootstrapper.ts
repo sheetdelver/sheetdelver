@@ -1,3 +1,4 @@
+import { matchesModuleSystem } from '@shared/security/moduleId';
 import { runModuleCommand } from '@modules/registry/core/commands';
 import { refreshRegistry } from '@modules/registry/core/bootstrap';
 import { pluginMap } from '@modules/registry/core/state';
@@ -195,7 +196,7 @@ export class WorldBootstrapper {
             }, info?.worldSettings, data);
         });
         this.checkDataCompatibility = deps.checkDataCompatibility ?? (async (systemId, prepare) => {
-            const plugin = [...pluginMap.values()].find(entry => entry.info.id === systemId || entry.info.aliases?.includes(systemId));
+            const plugin = [...pluginMap.values()].find(entry => matchesModuleSystem(entry.info, systemId));
             if (plugin?.revision) {
                 try { assertModuleRevision(plugin.info.id, plugin.revision); }
                 catch (error) {
@@ -586,7 +587,7 @@ export class WorldBootstrapper {
             if (sysInfo?.id) {
                 const sysId = sysInfo.id.toLowerCase();
                 const registered = this.getRegisteredModules();
-                const moduleInfo = registered.find(module => (module.id.toLowerCase() === sysId || module.aliases?.includes(sysId)));
+                const moduleInfo = registered.find(module => matchesModuleSystem(module, sysId));
                 const compendiumPackConfig = moduleInfo?.compendiumPacks;
 
                 phase = timings.phase('compendiums');

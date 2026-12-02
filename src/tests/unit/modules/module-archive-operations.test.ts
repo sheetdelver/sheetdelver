@@ -5,6 +5,7 @@ import path from 'node:path';
 import * as tar from 'tar';
 import {
     __resetRegistryForTests,
+    enableModule,
     applyLocalModuleArchive,
     dryRunLocalModuleArchive,
     updateManagedModulePolicy,
@@ -69,11 +70,12 @@ export async function run() {
 
         const v1Archive = createArchive(tempRoot, '1.0.0');
         __resetRegistryForTests();
+        assert.equal(enableModule('collision-module'), true, 'fixture starts with an Admin-enabled local source');
         const preview = await dryRunLocalModuleArchive('install', {
             archivePath: v1Archive,
             expectedModuleId: 'collision-module',
         });
-        assert.equal(preview.wouldProceed, true);
+        assert.equal(preview.wouldProceed, true, preview.blockingReasons.join("; "));
         assert.equal(preview.archive?.localSourceCollision, true);
 
         const install = await applyLocalModuleArchive('install', {

@@ -89,8 +89,7 @@ export function registerAppSocketGateway({
         const clientCount = io.engine.clientsCount;
         logger.debug(`App Socket | Client connected: ${socket.id} (Total: ${clientCount}, Auth: ${socket.rooms.has('authenticated')})`);
 
-        // Browser engagement is application policy. EngagementService emits a
-        // return-to-engagement signal consumed by WorldTransportController.
+        // Presence telemetry only. Core monitoring runs independently of browsers.
         engagementService.setActiveBrowserCount(clientCount);
 
         let detachWorldBackedListeners: (() => void) | null = null;

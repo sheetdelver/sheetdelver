@@ -329,7 +329,7 @@ export function initializeRegistry() {
                     ? sourceEnabled
                         ?? sourceState?.enabled
                         ?? existingLifecycle?.enabled
-                        ?? true
+                        ?? false
                     : false;
                 const compat = evaluateModuleCompatibility(plugin.info, coreVersion);
                 const artifactHealth = artifactHealthBySource.get(id)?.get(source);

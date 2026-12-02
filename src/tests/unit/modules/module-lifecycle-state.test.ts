@@ -66,7 +66,7 @@ export function run() {
         }, 1000);
 
         assert.equal(created.status, 'discovered');
-        assert.equal(created.enabled, true);
+        assert.equal(created.enabled, false, 'discovery requires an explicit Admin enable action');
         assert.equal(created.firstSeenAt, 1000);
         assert.equal(created.lastSeenAt, 1000);
 

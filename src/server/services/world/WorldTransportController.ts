@@ -9,13 +9,11 @@ import type {
 import { worldLifecycleStore } from '@server/core/world/WorldLifecycleStore';
 import { worldStateStore } from '@server/core/world/WorldStateStore';
 import { logger } from '@shared/utils/logger';
-import { engagementService, type EngagementService } from './EngagementService';
 import { worldBootstrapper } from './WorldBootstrapper';
 import { serviceAccountAuthority } from '@server/core/world/ServiceAccountAuthority';
 
 export interface WorldTransportControllerDeps {
     transport: CoreSocket;
-    engagement?: EngagementService;
     isRuntimeReady?: () => boolean;
 }
 
@@ -24,9 +22,11 @@ export interface WorldControlResult {
     response: unknown;
 }
 
+const WORLD_MONITOR_INTERVAL_MS = 5000;
+
 export class WorldTransportController {
     private readonly transport: CoreSocket;
-    private readonly engagement: EngagementService;
+    private heartbeatPauseDepth = 0;
     private readonly isRuntimeReady: () => boolean;
     private retryCount = 0;
     private heartbeatTimer: ReturnType<typeof setTimeout> | null = null;
@@ -40,7 +40,6 @@ export class WorldTransportController {
 
     public constructor(deps: WorldTransportControllerDeps) {
         this.transport = deps.transport;
-        this.engagement = deps.engagement ?? engagementService;
         this.isRuntimeReady = deps.isRuntimeReady ?? (() => worldBootstrapper.isReady());
         this.attach();
     }
@@ -53,6 +52,7 @@ export class WorldTransportController {
     }
 
     public connect(): Promise<void> {
+        if (this.disposed || this.transport.isConnected || this.transport.isConnectionAttemptInFlight) return Promise.resolve();
         this.clearRetryTimer();
         this.stopHeartbeat();
         return this.transport.connect();
@@ -70,7 +70,7 @@ export class WorldTransportController {
         const epoch = this.heartbeatEpoch;
         this.heartbeatTimer = setTimeout(
             () => void this.runHeartbeat(epoch),
-            this.engagement.getInitialHeartbeatDelayMs(immediate),
+            immediate ? 0 : WORLD_MONITOR_INTERVAL_MS,
         );
     }
 
@@ -83,8 +83,13 @@ export class WorldTransportController {
     }
 
     public async withHeartbeatPaused<T>(operation: () => Promise<T>): Promise<T> {
+        this.heartbeatPauseDepth += 1;
         this.stopHeartbeat();
-        return this.engagement.withHeartbeatPaused(operation);
+        try { return await operation(); }
+        finally {
+            this.heartbeatPauseDepth -= 1;
+            if (!this.disposed && !this.heartbeatTimer && !this.retryTimer && this.shouldRunHeartbeat()) this.startHeartbeat();
+        }
     }
 
     public async launchWorld(worldId: string): Promise<WorldControlResult> {
@@ -156,20 +161,6 @@ export class WorldTransportController {
         this.onTransport('foundry:reload', () => this.handleReload());
         this.onTransport('foundry:progress', (event) => this.handleProgress(event as FoundryProgressEvent));
         this.onTransport('foundry:connectionFailed', () => this.handleConnectionFailed());
-
-        const onReturnedToEngagement = () => this.handleReturnToEngagement();
-        this.engagement.on('returnedToEngagement', onReturnedToEngagement);
-        this.detachCallbacks.push(() => this.engagement.off('returnedToEngagement', onReturnedToEngagement));
-        const onHeartbeatResumed = () => {
-            if (!this.disposed && !this.heartbeatTimer && !this.retryTimer
-                && this.engagement.shouldRunHeartbeat({
-                    isConnected: this.transport.isConnected,
-                    isConnecting: this.transport.isConnectionAttemptInFlight,
-                    lifecycleState: worldLifecycleStore.getState(),
-                })) this.startHeartbeat();
-        };
-        this.engagement.on('heartbeatResumed', onHeartbeatResumed);
-        this.detachCallbacks.push(() => this.engagement.off('heartbeatResumed', onHeartbeatResumed));
     }
 
     private onTransport(event: string, handler: (...args: unknown[]) => void): void {
@@ -200,7 +191,9 @@ export class WorldTransportController {
         if (retainedWorld) {
             this.transport.emit('foundry:runtimeTeardown', { reason: 'confirmed-world-setup' });
         }
-        this.scheduleSetupRetry();
+        this.resetRetryBackoff();
+        this.clearRetryTimer();
+        this.startHeartbeat();
     }
 
     private handleWorldTitleDetected(event: FoundryWorldTitleDetectedEvent): void {
@@ -270,7 +263,7 @@ export class WorldTransportController {
             worldLifecycleStore.setState('offline', 'socket-disconnect');
         }
 
-        if (this.engagement.shouldReconnectAfterUnexpectedDisconnect(event.reason)) {
+        if (event.reason !== 'io client disconnect') {
             void this.connect().catch(() => undefined);
         } else {
             this.startHeartbeat(true);
@@ -319,16 +312,11 @@ export class WorldTransportController {
         this.scheduleReconnect(delayMs);
     }
 
-    private handleReturnToEngagement(): void {
-        this.resetRetryBackoff();
-        this.startHeartbeat(true);
-
-        if (this.engagement.shouldReconnectOnEngagement({
-            lifecycleState: worldLifecycleStore.getState(),
-            isConnecting: this.transport.isConnectionAttemptInFlight,
-        })) {
-            void this.connect().catch(() => undefined);
-        }
+    private shouldRunHeartbeat(): boolean {
+        if (this.heartbeatPauseDepth > 0 || this.transport.isConnectionAttemptInFlight) return false;
+        const state = worldLifecycleStore.getState();
+        if (state === 'startup') return false;
+        return this.transport.isConnected || state === 'setup' || state === 'offline' || state === 'closed';
     }
 
     private async runHeartbeat(epoch = this.heartbeatEpoch): Promise<void> {
@@ -338,11 +326,7 @@ export class WorldTransportController {
         const canDiscoverWorld = lifecycleState === 'setup' || lifecycleState === 'offline';
         const isClosed = lifecycleState === 'closed';
 
-        if (!this.engagement.shouldRunHeartbeat({
-            isConnected: this.transport.isConnected,
-            isConnecting: this.transport.isConnectionAttemptInFlight,
-            lifecycleState,
-        })) {
+        if (!this.shouldRunHeartbeat()) {
             return;
         }
 
@@ -367,6 +351,7 @@ export class WorldTransportController {
             if (!isSetupMatch && (canDiscoverWorld || closedWorldChanged) && pageTitle && !isGenericOrErrorTitle) {
                 logger.info(`WorldTransportController | Heartbeat detected world lifecycle change (Title="${pageTitle}").`);
                 this.resetRetryBackoff();
+                if (this.transport.isConnected) this.transport.disconnect();
                 void this.connect().catch(() => undefined);
                 return;
             }
@@ -386,24 +371,9 @@ export class WorldTransportController {
         if (!this.disposed && epoch === this.heartbeatEpoch && !this.retryTimer) {
             this.heartbeatTimer = setTimeout(
                 () => void this.runHeartbeat(epoch),
-                this.engagement.getNextHeartbeatDelayMs(),
+                WORLD_MONITOR_INTERVAL_MS,
             );
         }
-    }
-
-    private scheduleSetupRetry(): void {
-        let backoffMs = 5000 * Math.pow(2, Math.min(this.retryCount - 30, 4));
-        if (this.retryCount < 30) {
-            backoffMs = 1000;
-            if (this.retryCount % 5 === 0 || this.retryCount < 5) {
-                logger.info(`WorldTransportController | World in setup/gray state. Fast-retrying in 1s... (${this.retryCount + 1}/30)`);
-            }
-        } else {
-            logger.info(`WorldTransportController | World in setup/gray state. Backing off for ${Math.min(60000, backoffMs) / 1000}s... (Retry: ${this.retryCount})`);
-        }
-
-        this.retryCount += 1;
-        this.scheduleReconnect(Math.min(60000, backoffMs));
     }
 
     private scheduleDiscoveryRetry(): void {

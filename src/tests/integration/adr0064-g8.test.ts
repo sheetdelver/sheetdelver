@@ -34,7 +34,7 @@ for (const generation of [13, 14]) cases[`orphans-v${generation}`] = async root 
     fs.writeFileSync(path.join(candidate.root, 'ui.js'), 'export default {}');
     const file = path.join(candidate.root, 'migrations/1.0.0/definition.json');
     const definition = JSON.parse(fs.readFileSync(file, 'utf8')); definition.steps[0].targets = ['ActorDelta'];
-    fs.writeFileSync(file, JSON.stringify(definition)); refreshRegistry();
+    fs.writeFileSync(file, JSON.stringify(definition)); refreshRegistry(); assert.equal(enableModule("fixture"), true, "Admin explicitly enables the installed fixture");
     const scene = { _id: 'chapel', name: 'Old chapel', tokens: [{ _id: 'orphan', name: 'Skeleton', actorId: 'gone', actorLink: false,
         delta: { _id: 'delta', system: { fixed: false }, items: [{ _id: 'old-item' }], effects: [{ _id: 'legacy-effect', changes: [] }] } }] };
     const originalScene = structuredClone(scene); let restored = false; let deletes = 0;
@@ -169,7 +169,7 @@ cases.access = async root => {
     const { transport } = await host(root);
     const candidate = fixture(path.join(root, 'modules/fixture'));
     fs.writeFileSync(path.join(candidate.root, 'logic.js'), 'export class Adapter {systemId="fixture";match(){return true} normalizeActorData(a){return {...a,id:a._id,img:"",derived:{}}}}');
-    fs.writeFileSync(path.join(candidate.root, 'ui.js'), 'export default {}'); refreshRegistry();
+    fs.writeFileSync(path.join(candidate.root, 'ui.js'), 'export default {}'); refreshRegistry(); assert.equal(enableModule("fixture"), true, "Admin explicitly enables the installed fixture");
     await worldBootstrapper.bootstrap(transport);
     const changes: Array<{ revision: number; keys: unknown[] }> = [];
     moduleWorldContext.on('changed', change => changes.push(change));
@@ -250,7 +250,7 @@ cases['public-errors'] = async root => {
             __resetRegistryForTests();
             await host(data);
             const installed = path.join(data, source, 'fixture'); fs.mkdirSync(installed, { recursive: true });
-            await tar.x({ file: archive, cwd: installed }); refreshRegistry();
+            await tar.x({ file: archive, cwd: installed }); refreshRegistry(); assert.equal(enableModule("fixture"), true, "Admin explicitly enables the installed fixture");
             await worldBootstrapper.bootstrap((await import('@server/services/world/SystemService')).systemService.getSystemClient());
             const app = express(); app.use(express.json());
             app.use('/api/modules', createModuleRouter({ tryAuthenticateSession: (req, _res, next) => {

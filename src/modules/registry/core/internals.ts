@@ -112,7 +112,7 @@ export function getLifecycleRecord(moduleId: string): ModuleLifecycleRecord | un
 export function isModuleEnabledForRuntime(moduleId: string): boolean {
     if (!parseModuleId(moduleId)) return false;
     const record = getLifecycleRecord(moduleId);
-    if (!record) return true;
+    if (!record) return false;
     if (!record.enabled) return false;
     return record.status !== 'incompatible' && record.status !== 'errored';
 }

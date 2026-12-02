@@ -5,6 +5,14 @@ updating an unrelated module does not restart the running world or perform its
 world-data checks. Package integrity, permissions, trust and compatibility checks
 still apply. See [ADR-0079](adr/0079-module-installation-and-world-activation.md).
 
+Newly discovered or installed modules start **disabled**. An Admin must explicitly
+choose **Enable** for the intended source. Rescans and restarts preserve saved
+enable/disable choices; they do not reset existing modules to the new default.
+Disabling the module serving the current world triggers a supervised restart
+and prepares Core's generic support. Unrelated modules and inactive copies do
+not restart the world. Enabling its module again uses the normal activation path.
+An unfinished approved maintenance job still requires its recovery procedure.
+
 ## What changes the running service?
 
 | Operation | Runtime behavior |
@@ -40,9 +48,14 @@ If forgetting leaves only a managed sibling, that sibling remains disabled until
 explicitly enabled. Present invalid directories must be corrected or moved outside
 `local/modules` before their discovery records can be forgotten.
 
-Deleting a local checkout may also break the development compiler's imports.
-Restart development after correcting the filesystem; rescan does not repair a
-Next.js compilation overlay. Production managed modules use runtime artifacts.
+In development, the manager checks local UI entry paths every second and updates
+the generated client imports after a directory is added, renamed, removed or
+restored. Identity and entry paths come from validated `info.json`; missing
+required entries or a manifest/directory mismatch are reported and excluded. Next.js recompiles without a Core restart or an Admin-page request.
+An in-progress compilation can briefly show an error before reconciliation; a
+real source-code/import error still needs correction. Admin **Rescan sources**
+remains responsible for backend inventory. Neither operation enables modules.
+Production managed modules use runtime artifacts and do not run this monitor.
 
 ## Repair managed installations
 

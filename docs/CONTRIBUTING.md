@@ -44,7 +44,11 @@ not raised to match Core's service account.
 The ignored `.managed/` directory contains generated TypeScript aliases, the
 module UI registry and PostCSS configuration. Run `npm run managed:generate`
 before standalone type checks or tests in a clean checkout; CI does this after
-installing dependencies. `npm run build` also generates these files.
+installing dependencies. `npm run build` also generates these files. During
+`npm run dev`, the manager refreshes only the module UI registry when local entry
+paths change. Directory removal, renaming and restoration therefore recover
+without restarting Core; normal source edits use Next's existing HMR. This monitor
+stops during shutdown or supervised service replacement and is absent in production.
 
 These two commands must not import runtime maintenance recovery before aliases
 exist, restore pending migration jobs or start services. Recovery is loaded only

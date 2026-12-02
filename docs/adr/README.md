@@ -38,3 +38,4 @@ parked D&D experiment are not implementation tasks created by this cleanup.
 - [ADR-0077: Native system admission and recovery guidance](0077-native-system-admission-and-recovery.md) — completed with automated and operator production verification; Core publication pending.
 - [ADR-0078: Core authentication and admin network hardening](0078-core-authentication-and-admin-network-hardening.md) — completed in Core0.22.5; operator reported release completion.
 - [ADR-0079: Module installation and world activation](0079-module-installation-and-world-activation.md) — implemented; automated checks complete, operator service review pending.
+- [ADR-0080: Browser-independent world monitoring](0080-browser-independent-world-monitoring.md) — implemented; operator acceptance pending.

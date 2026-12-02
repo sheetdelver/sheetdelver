@@ -304,6 +304,7 @@ export async function run() {
         assert.match(missingLocal.reason ?? '', /missing/);
         assert.equal(missingLocal.managedEnabled, false, 'managed sibling stays disabled');
 
+        assert.equal(enableModule('badadapter'), true);
         const failedAdapter = await getAdapter('badadapter');
         assert.equal(failedAdapter?.systemId, 'generic', 'adapter export failure falls back for the current request');
         const failedModule = listModules({ includeExperimental: true, includeDisabled: true })

@@ -322,3 +322,15 @@ APP_SERVICE_TOKEN="a-separate-random-server-token"
 privileged bearer authentication. Session encryption needs no environment
 entry unless the operator chooses an explicit key instead of the automatic
 host key.
+
+
+## Independent world monitoring
+
+Core starts monitoring Foundry at service startup, including when Foundry is in
+Setup and no SheetDelver browser is open. Setup status is checked every five
+seconds; a launched world enters the normal service-account connection and
+bootstrap flow automatically. Browser activity does not start or accelerate it.
+Network/login failures use bounded retry backoff up to 60 seconds. Readiness still
+requires a valid full-GM service account and successful world admission/preparation.
+A known account-role failure retains explicit Admin recovery after correction.
+See [monitoring ownership](adr/0080-browser-independent-world-monitoring.md).

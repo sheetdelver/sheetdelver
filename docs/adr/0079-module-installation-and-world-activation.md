@@ -155,3 +155,90 @@ update an unrelated module while a sheet remains connected; update an inactive
 managed sibling; then verify a relevant source change uses the normal supervised
 restart and world admission flow. Use isolated data and ports; leave user
 configuration intact. Deferred SDK work remains separate.
+
+
+### Operator startup correction
+
+The operator's first development startup exposed an instrumentation build failure:
+Webpack's Edge compilation retained Node networking imports after an early-return
+runtime guard. The earlier unit/type/integration checks did not compile this Next
+hook. The import now sits inside the explicit positive `NEXT_RUNTIME === 'nodejs'`
+branch documented by the installed Next version. No networking polyfill or Admin
+security bypass was added.
+
+An isolated Next 16.4.6 Webpack fixture reproduced both routes returning 500 before
+the change. Afterward, Node and Edge routes returned 200; the Node route replaced a
+forged address header with the actual loopback peer. A regression test compiles the
+real hook/dependencies for both targets with Next's Webpack and runs in the unit
+suite. The temporary shell was stopped after verification. This does not establish
+full user-service acceptance. The operator also reported a separate Foundry login
+HTTP 400; its cause remains unverified and no hosted Foundry probe was performed.
+
+
+## Addendum A — 2026-12-01: discovery and development imports
+
+New module discovery must not authorize execution. New records and missing-state
+runtime fallbacks are disabled; Admin enablement is explicit. Existing saved
+choices remain authoritative. Enabling a source does not manufacture metadata
+for an absent sibling. Installation and rescan do not grant enablement.
+
+The development manager also owns reconciliation of its generated UI import list.
+A shallow one-second scan detects renamed, removed, added or restored local entry
+paths, with atomic writes only when membership changes. Next owns recompilation
+and source HMR; Core retains backend discovery and activation. No additional Core
+service, module execution or world restart is introduced. The monitor is disposed
+on shutdown/replacement and is not started in production or maintenance-only mode.
+A transient compilation error before the scan finishes is possible; persistent
+source errors are not hidden. This supersedes the manual development restart
+limitation for directory membership changes only.
+
+
+## Addendum B — 2026-12-02: active-module disable and manifest authority
+
+Operator review exposed native `CoC7` versus manifest `coc7`: adapter resolution
+normalized case but the impact decision did not. Impact, adapter resolution and
+bootstrap compatibility now match manifest IDs/declared aliases consistently.
+No system-specific mapping or title/directory inference is introduced. Disabling
+the serving module triggers the existing supervised restart and generic bootstrap.
+Disabled modules do not own compatibility hooks for Core fallback. Unfinished
+approved jobs and maintenance-only preparation retain their gates.
+
+The generated local UI registry now validates info.json and resolves its declared
+UI entry using the same confined entry resolution as discovery. Missing required
+entries and invalid/mismatched identity are reported and excluded rather than
+guessed from filenames. Module compliance remains authoritative; no module source
+or manifest was modified to compensate for host behavior.
+
+
+### Review disposition — 2026-12-02
+
+| Item | Decision / evidence | Remaining acceptance |
+| --- | --- | --- |
+| New discovery/install | Disabled until explicit Admin enable; existing choices retained. Unit and archive fixtures verify the distinction. | Operator review of a fresh module |
+| Renamed/removed local source | Manager regenerates imports without restarting Core. Real Next Webpack regression covers rename, removal, restore and manifest entry changes. | Operator repeat with a disposable checkout |
+| Manifest authority | ID and aliases from info.json; required metadata/entries validated. No fallback filename guessing or system-specific mapping. Confined extensionless resolution preserves the exact selected file. | Fix invalid module manifests in their owning repositories |
+| Active-module disable | Real Admin-handler regression verifies mixed-case world matching, scoped restart and generic bootstrap, with no world writes. Unfinished maintenance remains protected. | Operator disable/re-enable while viewing a sheet |
+| Unrelated module toggle | Operator reports no forced reload; impact regressions preserve unrelated/inactive-source behavior. | Retain during remaining service checks |
+
+The independent world monitor is tracked separately in
+[ADR-0080](0080-browser-independent-world-monitoring.md). A fresh data directory
+also exposed a manager prerequisite for cache/core/worlds.json: startup fails
+before Core can discover Foundry. Copying a previous local review cache unblocked
+testing only; removing that prerequisite remains an open lifecycle follow-up.
+
+These addenda amend the earlier closeout and manual-restart limitation. They do
+not mark the entire operator acceptance checklist complete or authorize a release.
+Public lifecycle, contribution, architecture, manifest and authoring guidance is
+updated with the behavior; API/SDK/UI contract versions remain unchanged.
+
+
+### Automated checkpoint evidence — 2026-12-02
+
+The full unit and integration suites pass with the operator-review corrections.
+Integration includes the real Admin disable/enable handlers, mixed-case manifest
+matching, generic bootstrap, no world writes, maintenance-gate protection, package
+activation boundaries and the existing approved-recovery regressions. TypeScript,
+scoped ESLint, ADR metadata and relative guide links pass. The generated-import
+regression compiles with Next's Webpack; clean-checkout generation remains isolated
+from service startup. These results do not substitute for the remaining operator
+sheet/service acceptance listed above.

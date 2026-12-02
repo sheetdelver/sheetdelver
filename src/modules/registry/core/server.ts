@@ -143,7 +143,7 @@ export function listModules(options?: { includeExperimental?: boolean; includeDi
                 title: plugin.info.title,
                 directory: plugin.directory,
                 status: ModuleLifecycleStatus.Discovered,
-                enabled: true,
+                enabled: false,
                 firstSeenAt: 0,
                 lastSeenAt: 0,
                 updatedAt: 0

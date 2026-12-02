@@ -4,9 +4,12 @@
  * peer, so it is intentionally a no-op.
  */
 export async function register(): Promise<void> {
-    if (process.env.NEXT_RUNTIME !== 'nodejs') return;
-    const { installShellClientAddressStamp } = await import(
-        './server/security/shellClientAddressStamp'
-    );
-    installShellClientAddressStamp();
+    // Keep the import inside the positive runtime branch: Webpack must exclude
+    // the entire Node dependency graph when compiling Edge instrumentation.
+    if (process.env.NEXT_RUNTIME === 'nodejs') {
+        const { installShellClientAddressStamp } = await import(
+            './server/security/shellClientAddressStamp'
+        );
+        installShellClientAddressStamp();
+    }
 }

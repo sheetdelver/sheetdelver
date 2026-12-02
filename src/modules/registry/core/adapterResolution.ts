@@ -28,7 +28,7 @@ import {
 
 import { initializeRegistry } from './bootstrap';
 import { FALLBACK_ADAPTER } from './fallbackAdapter';
-import { parseModuleId } from '@shared/security/moduleId';
+import { parseModuleId, matchesModuleSystem } from '@shared/security/moduleId';
 
 /**
  * JIT Logic Adapter Loader
@@ -38,7 +38,7 @@ export async function getAdapter(systemId: string): Promise<SystemAdapter | null
     if (!isInitialized()) initializeRegistry();
     const requestedId = parseModuleId(systemId);
     if (!requestedId) return FALLBACK_ADAPTER;
-    const id = pluginMap.get(requestedId)?.info.id ?? [...pluginMap.values()].find(plugin => plugin.info.aliases?.includes(requestedId))?.info.id ?? requestedId;
+    const id = pluginMap.get(requestedId)?.info.id ?? [...pluginMap.values()].find(plugin => matchesModuleSystem(plugin.info, requestedId))?.info.id ?? requestedId;
 
     if (!isModuleEnabledForRuntime(id) && pluginMap.has(id)) {
         logger.warn(`Registry | Module ${id} is disabled or unavailable due to lifecycle state`);
@@ -105,7 +105,7 @@ export async function getServerModule(systemId: string) {
 
     const requestedId = parseModuleId(systemId);
     if (!requestedId) return null;
-    const id = pluginMap.get(requestedId)?.info.id ?? [...pluginMap.values()].find(plugin => plugin.info.aliases?.includes(requestedId))?.info.id ?? requestedId;
+    const id = pluginMap.get(requestedId)?.info.id ?? [...pluginMap.values()].find(plugin => matchesModuleSystem(plugin.info, requestedId))?.info.id ?? requestedId;
     const plugin = pluginMap.get(id);
     if (!plugin || !plugin.getServer) return null;
     if (!isModuleEnabledForRuntime(id)) {

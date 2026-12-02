@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseModuleId } from '@shared/security/moduleId';
+import { parseModuleId } from '../../shared/security/moduleId';
 
 const MODULE_ENTRY_EXTENSIONS = ['.ts', '.tsx', '.js', '.mjs'] as const;
 

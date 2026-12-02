@@ -239,7 +239,7 @@ export function upsertDiscoveredModule(
         title: discovered.title,
         directory: discovered.directory,
         status: ModuleLifecycleStatus.Discovered,
-        enabled: true,
+        enabled: false,
         firstSeenAt: now,
         lastSeenAt: now,
         updatedAt: now

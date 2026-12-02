@@ -12,6 +12,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { initDataDir, __resetDataDirForTests } from '@core/paths';
 import { initializeRegistry, refreshRegistry } from '@modules/registry/core/bootstrap';
+import { enableModule } from '@modules/registry/core/moduleSources';
 import { getAdapter } from '@modules/registry/core/adapterResolution';
 import { adapterInstances, setInitialized, pluginMap } from '@modules/registry/core/state';
 import { forgetUnavailableLocalModule } from '@modules/registry/core/recovery';
@@ -36,6 +37,13 @@ async function runScenario() {
             fs.writeFileSync(path.join(directory, 'ui.js'), 'export default {}');
         }
         initializeRegistry();
+        for (const id of ['running', 'dormant']) {
+            assert.equal(loadLifecycleStore(process.env.SHEET_DELVER_MODULE_STATE_FILE).modules[id].enabled, false);
+            assert.equal((await getAdapter(id))?.systemId, 'generic', 'discovery does not execute disabled code');
+            assert.equal(enableModule(id), true, 'Admin explicitly enables the fixture');
+        }
+        refreshRegistry();
+        assert.equal(loadLifecycleStore(process.env.SHEET_DELVER_MODULE_STATE_FILE).modules.running.enabled, true, 'rescan preserves Admin enablement');
         const running = await getAdapter('running');
         assert.equal(await getAdapter('running-alias'), running);
         await getAdapter('dormant');
@@ -80,6 +88,7 @@ async function runScenario() {
         const installed = await applyLocalModuleArchive('install', { archivePath });
         assert.equal(installed.success, true, installed.error);
         assert.equal(installed.restartRequired, false);
+        assert.equal(loadLifecycleStore(process.env.SHEET_DELVER_MODULE_STATE_FILE).modules[candidate.info.id].enabled, false, 'installation does not enable a module');
         assert.equal(await getAdapter('running'), running);
 
         // Simulate a process stopping after promotion and one metadata write.

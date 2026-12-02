@@ -1,3 +1,4 @@
+import { matchesModuleSystem, parseModuleId } from '@shared/security/moduleId';
 import { worldStateStore } from '@server/core/world/WorldStateStore';
 import { pluginMap, lifecycleStore } from '@modules/registry/core/state';
 import type { SystemModuleInfo } from '@modules/registry/core/types';
@@ -17,7 +18,7 @@ export function moduleImpactSnapshot(): ModuleImpactSnapshot {
         modules: [...pluginMap.values()].map(plugin => ({
             id: plugin.info.id, revision: plugin.revision, aliases: plugin.info.aliases, dependencies: plugin.info.dependencies,
             source: lifecycleStore.modules[plugin.info.id]?.activeSource ?? plugin.source,
-            enabled: lifecycleStore.modules[plugin.info.id]?.enabled !== false,
+            enabled: lifecycleStore.modules[plugin.info.id]?.enabled === true,
         })),
     };
 }
@@ -28,10 +29,10 @@ export function affectsWorld(snapshot: ModuleImpactSnapshot, moduleId: string, o
     info?: Pick<SystemModuleInfo, 'id' | 'aliases'>;
 } = {}): boolean {
     if (!snapshot.systemId) return false;
-    const entry = snapshot.modules.find(entry => entry.id === moduleId);
+    const entry = snapshot.modules.find(entry => parseModuleId(entry.id) === parseModuleId(moduleId));
     if (!options.selection && options.source && !entry) return false;
     if (!options.selection && entry && (entry.enabled === false || (options.source && entry.source !== options.source))) return false;
-    const matches = (entry: { id: string; aliases?: string[] }) => entry.id === snapshot.systemId || entry.aliases?.includes(snapshot.systemId!);
+    const matches = (entry: { id: string; aliases?: string[] }) => matchesModuleSystem(entry, snapshot.systemId);
     if (matches(entry ?? options.info ?? { id: moduleId })) return true;
     const root = snapshot.modules.find(matches);
     if (!root?.enabled) return false;

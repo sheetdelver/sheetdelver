@@ -94,8 +94,11 @@ function disableInactiveSource(record: ModuleLifecycleRecord, activeSource: Modu
     const inactiveSource = activeSource === ModuleSourceCategory.Local
         ? ModuleSourceCategory.Managed
         : ModuleSourceCategory.Local;
-    if (inactiveSource === ModuleSourceCategory.Local) record.localEnabled = false;
-    else record.managedEnabled = false;
+    // Do not invent a missing sibling just because the Admin enabled this source.
+    // Discovery uses these flags as evidence that a source previously existed.
+    if (inactiveSource === ModuleSourceCategory.Local) {
+        if (record.localEnabled !== undefined || record.localDirectory || record.sourceStates?.local) record.localEnabled = false;
+    } else if (record.managedEnabled !== undefined || record.sourceStates?.managed) record.managedEnabled = false;
 
     if (record.sourceStates?.[inactiveSource]) {
         updateSourceState(record, inactiveSource, {

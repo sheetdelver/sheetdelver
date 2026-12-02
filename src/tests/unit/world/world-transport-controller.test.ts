@@ -1,7 +1,9 @@
 import { strict as assert } from 'node:assert';
 import { EventEmitter } from 'node:events';
 import { WorldTransportController } from '@server/services/world';
-import { EngagementService } from '@server/services/world';
+import { engagementService, SystemService } from '@server/services/world';
+import { mock } from 'node:test';
+import { setImmediate as flushTasks } from 'node:timers/promises';
 import { worldLifecycleStore } from '@server/core/world/WorldLifecycleStore';
 import { worldStateStore } from '@server/core/world/WorldStateStore';
 
@@ -74,13 +76,11 @@ function resetWorldState(): void {
 
 function createController(isRuntimeReady: () => boolean = () => false) {
     const transport = new FakeTransport();
-    const engagement = new EngagementService({ now: () => 1000 });
     const controller = new WorldTransportController({
         transport: transport as any,
-        engagement,
         isRuntimeReady,
     });
-    return { controller, transport, engagement };
+    return { controller, transport };
 }
 
 async function runWorldControlTests() {
@@ -152,8 +152,7 @@ async function runActiveWorldRecoveryTests() {
         system: { id: 'shadowdark' },
     } as any);
     worldLifecycleStore.setState('active', 'test-ready');
-    const { controller, transport, engagement } = createController(() => true);
-    engagement.setActiveBrowserCount(1);
+    const { controller, transport } = createController(() => true);
     const teardownReasons: string[] = [];
     transport.on('foundry:runtimeTeardown', (event: { reason: string }) => teardownReasons.push(event.reason));
 
@@ -219,7 +218,7 @@ async function runSetupHeartbeatClassificationTest() {
         assert.equal(transport.connectCalls, 0,
             'an explicit Setup heartbeat is not a discovered world title');
         assert.equal(worldLifecycleStore.getState(), 'setup');
-        assert.ok((controller as any).retryTimer, 'Setup continues on its scheduled retry');
+        assert.ok((controller as any).heartbeatTimer, 'Setup continues on its independent monitor');
 
         await (controller as any).runHeartbeat();
         assert.equal(transport.connectCalls, 0, 'repeated Setup evidence still does not start world discovery');
@@ -350,7 +349,7 @@ async function runClosedWorldMonitoringTests() {
         };
         await (controller as any).runHeartbeat();
         assert.equal(worldLifecycleStore.getState(), 'setup');
-        assert.ok((controller as any).retryTimer, 'confirmed setup schedules a bounded retry');
+        assert.ok((controller as any).heartbeatTimer, 'confirmed setup keeps independent monitoring');
 
         // Setup monitoring then detects and probes a newly started world.
         controller.stopHeartbeat();
@@ -367,7 +366,74 @@ async function runClosedWorldMonitoringTests() {
     }
 }
 
+async function runBrowserIndependentLifecycleTest() {
+    resetWorldState();
+    engagementService.setActiveBrowserCount(0);
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const transport = new FakeTransport();
+    let statusChecks = 0;
+    let bootstrapCalls = 0;
+    transport.checkStatus = async () => { statusChecks += 1; return transport.statusResponse; };
+    transport.connect = async () => {
+        transport.connectCalls += 1;
+        if (transport.statusResponse.isSetupMatch) transport.emit('foundry:setupDetected');
+        else {
+            transport.isConnected = true;
+            transport.emit('foundry:worldTitleDetected', { pageTitle: 'Launched independently' });
+            transport.emit('foundry:worldActive');
+            transport.emit('connect');
+        }
+    };
+    const service = SystemService.createForTests({
+        createSystemClient: () => transport as any,
+        attachFoundryEventIngress: () => () => undefined,
+        loadSetupCache: async () => ({ worlds: {}, currentWorldId: null }),
+        createWorldTransportController: deps => new WorldTransportController(deps),
+    });
+    // Verify the real SystemService event initiates its existing bootstrap owner;
+    // native document/bootstrap details are exercised by the integration suite.
+    service.recoverOrBootstrap = async () => { bootstrapCalls += 1; };
+    try {
+        await service.initialize({ url: 'http://fixture.invalid' });
+        for (let cycle = 0; cycle < 361; cycle += 1) {
+            mock.timers.tick(5000);
+            await flushTasks();
+        }
+        assert.equal(statusChecks, 361, 'setup is still monitored every five seconds after thirty idle minutes');
+        assert.equal(transport.connectCalls, 1, 'setup polling does not repeatedly log in');
+        const timer = (service.getWorldTransportController() as any).heartbeatTimer;
+        engagementService.setActiveBrowserCount(1);
+        engagementService.setActiveBrowserCount(0);
+        assert.equal(transport.connectCalls, 1, 'browser presence cannot initiate a connection');
+        assert.equal((service.getWorldTransportController() as any).heartbeatTimer, timer, 'browser presence cannot reschedule the monitor');
+        transport.statusResponse = { csrfToken: null, isSetupMatch: false, pageTitle: 'Launched independently' };
+        mock.timers.tick(5000);
+        await flushTasks();
+        assert.equal(transport.connectCalls, 2, 'the server monitor discovers an externally launched world');
+        assert.equal(bootstrapCalls, 1, 'SystemService begins bootstrap without any client or Admin request');
+        const controller = service.getWorldTransportController();
+        worldLifecycleStore.setState('active', 'fixture-bootstrap-complete');
+        controller.startHeartbeat();
+        const activeTimer = (controller as any).heartbeatTimer;
+        await controller.connect();
+        assert.equal((controller as any).heartbeatTimer, activeTimer, 'a redundant connection request must not cancel monitoring');
+        transport.isConnected = false;
+        transport.emit('foundry:transportDisconnected', { reason: 'transport close' });
+        assert.equal(transport.connectCalls, 3, 'unexpected disconnect recovers without browsers');
+        service.stopNormalTransport();
+        mock.timers.tick(60000);
+        await flushTasks();
+        assert.equal(transport.connectCalls, 3, 'stopped controller cannot reconnect');
+    } finally {
+        service.stopNormalTransport();
+        mock.timers.reset();
+        engagementService.setActiveBrowserCount(0);
+        resetWorldState();
+    }
+}
+
 export async function run() {
+    await runBrowserIndependentLifecycleTest();
     await runWorldControlTests();
     await runNativeShutdownRedirectTest();
     await runTransportFactTests();
