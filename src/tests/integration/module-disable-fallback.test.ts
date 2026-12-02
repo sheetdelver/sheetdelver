@@ -12,6 +12,7 @@ import { worldBootstrapper } from '@server/services/world/WorldBootstrapper';
 import { worldWorkGate } from '@server/core/world/WorldWorkGate';
 import { checkInstalledWorldCompatibility } from '@server/services/world/migrations/installedWorldCompatibility';
 import { registerAdminModuleRoutes } from '@server/routes/admin/registerAdminModuleRoutes';
+import { getConfig } from '@server/core/config';
 import { createResponseStub, createRouteMap, createRouterStub, getLastHandler } from '../unit/routing/route-test-helpers';
 
 async function scenario() {
@@ -38,7 +39,7 @@ async function scenario() {
         const routes = createRouteMap();
         const restarts: string[] = [];
         registerAdminModuleRoutes({ adminRouter: createRouterStub(routes) as never,
-            moduleMutationLimiter: (_req, _res, next) => next(),
+            config: getConfig(),
             requireAdminAccountExists: (_req, _res, next) => next(),
             requestServerRestart: reason => restarts.push(reason),
         });

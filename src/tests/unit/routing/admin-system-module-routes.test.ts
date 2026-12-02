@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { RequestHandler } from 'express';
+import type { AppConfig } from '@shared/interfaces';
 import { registerSystemRoutes } from '@server/routes/protected/registerSystemRoutes';
 import { registerAdminAuthRoutes } from '@server/routes/admin/registerAdminAuthRoutes';
 import { registerAdminStatusRoutes } from '@server/routes/admin/registerAdminStatusRoutes';
@@ -251,17 +252,16 @@ async function runAdminModuleRouteSmokeTests() {
     ensureDataDirInitialized();
     const routeMap = createRouteMap();
     const broadcasts: Array<{ event: string; data: unknown }> = [];
-    const moduleMutationLimiter: RequestHandler = (_req, _res, next) => next();
     registerAdminModuleRoutes({
         adminRouter: createRouterStub(routeMap) as any,
-        moduleMutationLimiter,
+        config: { security: { rateLimit: { enabled: true } } } as AppConfig,
         requireAdminAccountExists: requireAdminAccountExists as any,
         requestServerRestart: (reason, detail) => broadcasts.push({ event: 'serverRestarting', data: { reason, ...detail } }),
     });
 
     const [paths, limiter, captureImpact] = routeMap.use[0];
     assert.deepEqual(paths, ['/modules', '/lifecycle', '/manager', '/catalog']);
-    assert.equal(limiter, moduleMutationLimiter,
+    assert.equal(typeof (limiter as unknown as { resetKey: unknown }).resetKey, 'function',
         'module mutation limiter must precede authorization and impact capture');
     assert.equal(typeof captureImpact, 'function');
 

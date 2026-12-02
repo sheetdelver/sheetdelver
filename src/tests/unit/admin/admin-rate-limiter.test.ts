@@ -5,8 +5,8 @@ import type { AppConfig } from '@shared/interfaces';
 import {
     getAdminLoginRateLimitSettings,
     isAdminLoginProtectionEnabled,
-    createAdminModuleMutationLimiter,
 } from '@server/middleware/rateLimiters';
+import { registerAdminModuleRoutes } from '@server/routes/admin/registerAdminModuleRoutes';
 
 const testConfig: AppConfig = {
     app: {
@@ -91,7 +91,7 @@ async function runAdminRateLimiterTests(): Promise<void> {
         'An unspecified environment should fail closed instead of assuming development'
     );
 
-    // Real HTTP middleware: all module mutation aliases share one budget, while
+    // Real registered routes: all module mutation aliases share one budget, while
     // polling and another verified client remain available. Raw headers cannot
     // replace the address established by the trusted ingress middleware.
     const app = express();
@@ -99,7 +99,13 @@ async function runAdminRateLimiterTests(): Promise<void> {
     let address: string | undefined = '192.0.2.1';
     let downstream = 0;
     app.use((req, _res, next) => { req.clientAddress = address; next(); });
-    app.use(['/modules', '/manager', '/lifecycle', '/catalog'], createAdminModuleMutationLimiter(config));
+    const adminRouter = express.Router();
+    registerAdminModuleRoutes({
+        adminRouter, config,
+        requireAdminAccountExists: (_req, _res, next) => next(),
+        requestServerRestart: () => assert.fail('anonymous requests must not restart services'),
+    });
+    app.use(adminRouter);
     app.use((_req, res) => { downstream++; res.sendStatus(401); });
     const server = app.listen(0, '127.0.0.1');
     try {
@@ -113,7 +119,7 @@ async function runAdminRateLimiterTests(): Promise<void> {
             'X-Forwarded-For': '127.0.0.1', 'X-Real-IP': '127.0.0.1',
         });
         assert.equal(blocked.status, 429);
-        assert.equal(downstream, 30, 'exhausted budget rejects before auth or filesystem work');
+        assert.equal(downstream, 0, 'anonymous mutations are rejected by the registered security chain');
         assert.ok(Number(blocked.headers.get('retry-after')) > 0);
         assert.equal((await request('/catalog/fixture', 'DELETE')).status, 429);
         assert.equal((await request('/modules', 'GET')).status, 401, 'polling remains available');

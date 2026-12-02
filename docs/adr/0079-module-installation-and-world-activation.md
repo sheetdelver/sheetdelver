@@ -321,3 +321,12 @@ Follow-up verification passed: full unit/integration suites, TypeScript, ESLint,
 ADR metadata, Node 22 archive regressions and the real isolated manager/Core/Next
 acceptance scenario above. The production npm audit reports zero vulnerabilities
 for the updated lock. These results do not substitute for the pending remote scan.
+
+The remote run on `ec68d218` passed Node 22 verification and dependency review;
+CodeQL marked the generated-code alert fixed but raised alert 17 on the injected
+limiter registration. The registrar now constructs `express-rate-limit` directly,
+instead of accepting an arbitrary middleware callback. The HTTP regression uses
+the actual registered routes to verify their shared budget and authentication
+rejection. This preserves the same policy and makes construction and registration
+visible together. Alert 17 still requires a remote scan of this follow-up; it has
+not been dismissed or claimed fixed based only on local checks.

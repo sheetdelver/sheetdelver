@@ -18,6 +18,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
+import type { AppConfig } from '@shared/interfaces';
+import rateLimit from 'express-rate-limit';
 import { logger } from '@shared/utils/logger';
 import { requireAdminAuth, auditAdminAction } from '@server/middleware/requireAdminAuth';
 import { requireAdminCsrf } from '@server/middleware/requireAdminCsrf';
@@ -35,7 +37,7 @@ import { archiveUpgradeReview } from '@server/services/world/migrations/upgradeR
 
 export interface RegisterAdminModuleRoutesOptions {
     adminRouter: express.Router;
-    moduleMutationLimiter: express.RequestHandler;
+    config: AppConfig;
     requireAdminAccountExists: express.RequestHandler;
     requestServerRestart: (reason: string, detail?: Record<string, unknown>) => void;
     broadcastModuleChange?: (moduleId: string) => void;
@@ -43,9 +45,22 @@ export interface RegisterAdminModuleRoutesOptions {
 
 export function registerAdminModuleRoutes(opts: RegisterAdminModuleRoutesOptions): void {
     const { adminRouter, requireAdminAccountExists } = opts;
+    // Construct the shared limiter here: every registrar caller gets protection,
+    // and static analysis can follow it directly into the guarded route chain.
+    const moduleMutationLimiter = rateLimit({
+        keyGenerator: req => req.clientAddress ?? 'unresolved',
+        windowMs: 60 * 1000,
+        max: 30,
+        message: { error: 'Too many module changes. Please retry after the indicated delay.' },
+        standardHeaders: true,
+        legacyHeaders: false,
+        // Status polling does not consume the mutation budget. Development keeps
+        // this protection too; only the explicit global switch disables it.
+        skip: req => !opts.config.security.rateLimit.enabled || ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
+    });
     // Capture selection before deletion/switching, after authentication. All mutation
     // entrypoints share the same world-impact decision, including legacy manager routes.
-    adminRouter.use(['/modules', '/lifecycle', '/manager', '/catalog'], opts.moduleMutationLimiter, (req, res, next) => {
+    adminRouter.use(['/modules', '/lifecycle', '/manager', '/catalog'], moduleMutationLimiter, (req, res, next) => {
         if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
         requireAdminAuth(req, res, () => requireAdminCsrf(req, res, () => {
             try {

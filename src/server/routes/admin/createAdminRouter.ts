@@ -12,7 +12,7 @@ import express from 'express';
 import { logger } from '@shared/utils/logger';
 import { createAdminService } from '@server/services/admin/AdminService';
 import { requireAdminNetwork, requireAdminOrigin } from '@server/security/policies';
-import { createAdminLoginLimiter, createAdminModuleMutationLimiter } from '@server/middleware/rateLimiters';
+import { createAdminLoginLimiter } from '@server/middleware/rateLimiters';
 import { loadAdminAccount } from '@server/security/adminCredentialStore';
 import { getConfig } from '@server/core/config';
 import { registerAdminAuthRoutes } from './registerAdminAuthRoutes';
@@ -122,7 +122,7 @@ export function createAdminRouter(deps: AdminRouterDeps) {
 
     registerAdminModuleRoutes({
         adminRouter,
-        moduleMutationLimiter: createAdminModuleMutationLimiter(getConfig()),
+        config: getConfig(),
         requireAdminAccountExists,
         requestServerRestart,
         broadcastModuleChange: moduleId => deps.broadcastToClients('moduleRegistryChanged', { moduleId }),
