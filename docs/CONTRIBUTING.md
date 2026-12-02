@@ -44,7 +44,11 @@ not raised to match Core's service account.
 The ignored `.managed/` directory contains generated TypeScript aliases, the
 module UI registry and PostCSS configuration. Run `npm run managed:generate`
 before standalone type checks or tests in a clean checkout; CI does this after
-installing dependencies. `npm run build` also generates these files.
+installing dependencies. `npm run build` also generates these files. During
+`npm run dev`, the manager refreshes only the module UI registry when local entry
+paths change. Directory removal, renaming and restoration therefore recover
+without restarting Core; normal source edits use Next's existing HMR. This monitor
+stops during shutdown or supervised service replacement and is absent in production.
 
 These two commands must not import runtime maintenance recovery before aliases
 exist, restore pending migration jobs or start services. Recovery is loaded only
@@ -86,6 +90,17 @@ The next `npm run dev` reapplies the correction. Remove the manifest in
 after verifying a supported Next release fixes this behavior. Restore or
 reinstall the dependency before that upgrade, then repeat the ADR's browser
 and HMR/restart checks. Do not relax checksums to accommodate an unknown file.
+
+### Isolated lifecycle service acceptance
+
+`node --import tsx src/tests/acceptance/adr0064-supervised.test.ts --run-isolated --local-switch`
+runs real Core/Next processes on temporary ports against a fake Foundry upstream.
+It covers cacheless discovery without client requests, Admin authentication/CSRF,
+unrelated rescan/forget without restart and approved source replacement. It copies
+the workspace and uses disposable settings, module intent and world data; existing
+instances are not used. Requests pass through the normal shell proxy. See the
+[lifecycle closeout](adr/0079-module-installation-and-world-activation.md#closeout--2026-12-02)
+for coverage limits.
 
 ## Project Structure
 

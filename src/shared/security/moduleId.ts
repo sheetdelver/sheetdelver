@@ -24,3 +24,10 @@ export function isSafeModuleRelativePath(value: unknown): value is string {
     }
     return value.split('/').every((segment) => segment.length > 0 && segment !== '.' && segment !== '..');
 }
+
+/** Match Foundry's system ID against manifest identity, never a directory name. */
+export function matchesModuleSystem(info: { id: string; aliases?: string[] }, systemId: unknown): boolean {
+    const requested = parseModuleId(systemId);
+    return requested !== null && (parseModuleId(info.id) === requested
+        || info.aliases?.some(alias => parseModuleId(alias) === requested) === true);
+}

@@ -1,3 +1,7 @@
+import { runModuleCommand, runModuleCommandSync } from './commands';
+import { beginPackageTransaction } from '../persistence/packageTransaction';
+import { refreshRegistry } from './bootstrap';
+import { moduleOperationAffectsWorld } from '@server/services/modules/ModuleOperationImpact';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getLocalModulesDir, getModulesDataDir } from '@core/paths';
@@ -129,13 +133,13 @@ async function prepareOperation(
     try { managedTargetExists = fs.lstatSync(managedTarget).isDirectory(); } catch { /* absent */ }
     const blockers: string[] = [];
 
-    if (managedTargetExists !== Boolean(existingArtifact)) {
-        const missing = managedTargetExists ? 'artifact record' : 'managed package directory';
-        blockers.push(`Managed module "${archive.moduleId}" has an incomplete installation: ${missing} missing; inspect the installation before retrying`);
-    } else if (operation === 'install' && managedTargetExists) {
+    if (operation === 'install' && existingArtifact) {
         blockers.push(`Managed module "${archive.moduleId}" is already installed; use upgrade instead`);
-    } else if (operation === 'upgrade' && !managedTargetExists) {
-        blockers.push(`Managed module "${archive.moduleId}" is not installed; use install instead`);
+    } else if (operation === 'upgrade' && !existingArtifact) {
+        blockers.push(`Managed module "${archive.moduleId}" has no installation record; use install to repair it with this verified package`);
+    }
+    if (managedTargetExists !== Boolean(existingArtifact)) {
+        archive.warnings.push('This verified package will repair incomplete installation files or metadata.');
     }
 
     return {
@@ -201,7 +205,7 @@ async function runGovernancePreview(
     });
 }
 
-export async function dryRunLocalModuleArchive(
+async function performDryRunLocalModuleArchive(
     operation: ModuleArchiveOperation,
     input: LocalModuleArchiveInput,
 ): Promise<DryRunLocalModuleArchiveResult> {
@@ -214,7 +218,7 @@ export async function dryRunLocalModuleArchive(
         let migration: UpgradePreview | undefined;
         const { assertMigrationReplacement, createHostUpgradeCoordinator, getUpgradeJournal } = await import('@server/services/world/migrations/ModuleUpgradeService');
         await assertMigrationReplacement(preparedOperation.prepared.moduleDirectory, preparedOperation.prepared.info);
-        if (blockingReasons.length === 0 && discoverMigrations(preparedOperation.prepared.moduleDirectory, preparedOperation.prepared.info)) {
+        if (blockingReasons.length === 0 && moduleOperationAffectsWorld(preparedOperation.archive.moduleId, { source: 'managed', info: preparedOperation.prepared.info }) && discoverMigrations(preparedOperation.prepared.moduleDirectory, preparedOperation.prepared.info)) {
             const retainedArchive = path.join(preparedOperation.prepared.transactionDirectory, 'maintenance-input.tar.gz');
             fs.copyFileSync(input.archivePath, retainedArchive);
             const candidate = { moduleId: preparedOperation.archive.moduleId,
@@ -247,7 +251,7 @@ export async function dryRunLocalModuleArchive(
     }
 }
 
-export async function applyLocalModuleArchive(
+async function performApplyLocalModuleArchive(
     operation: ModuleArchiveOperation,
     input: LocalModuleArchiveInput,
 ): Promise<ManagerOperationResult> {
@@ -293,8 +297,7 @@ export async function applyLocalModuleArchive(
 
         const { assertMigrationReplacement, createHostUpgradeCoordinator, getUpgradeJournal } = await import('@server/services/world/migrations/ModuleUpgradeService');
         await assertMigrationReplacement(preparedOperation.prepared.moduleDirectory, preparedOperation.prepared.info);
-        if (discoverMigrations(preparedOperation.prepared.moduleDirectory, preparedOperation.prepared.info)) {
-            if (preparedOperation.archive.activeSource === 'local') throw new Error('Candidate managed package is inactive beside a local source; select the managed source explicitly before its world upgrade');
+        if (moduleOperationAffectsWorld(moduleId, { source: 'managed', info: preparedOperation.prepared.info }) && discoverMigrations(preparedOperation.prepared.moduleDirectory, preparedOperation.prepared.info)) {
             if (!input.planId || !input.idempotencyKey || !input.administrator) throw new Error('Admin-reviewed migration plan required before file promotion');
             const coordinator = createHostUpgradeCoordinator({
                 promote: async (job: UpgradeJob) => {
@@ -327,8 +330,11 @@ export async function applyLocalModuleArchive(
             return { success: true, moduleId, operation, jobId: job.jobId, accepted: true, restartRequired: job.phase === 'restarting' };
         }
 
+        const transaction = beginPackageTransaction(moduleId, preparedOperation.prepared.transactionDirectory, preparedOperation.prepared.moduleDirectory);
         promotionAttempted = true;
-        const promotion = await promotePreparedModuleArchive(preparedOperation.prepared);
+        let promotion: Awaited<ReturnType<typeof promotePreparedModuleArchive>>;
+        try { promotion = await promotePreparedModuleArchive(preparedOperation.prepared, getModulesDataDir(), () => {}); }
+        catch (error) { transaction.rollback(); refreshRegistry(); throw error; }
         const governedInfo = {
             ...preparedOperation.prepared.info,
             trust: { tier: preparedOperation.sourceTrustTier },
@@ -363,9 +369,11 @@ export async function applyLocalModuleArchive(
                     preverifiedArtifact: input.preverifiedArtifact,
                 });
             if (!result.success) {
-                promotion.rollback();
+                transaction.rollback();
+                refreshRegistry();
                 return result;
             }
+            transaction.commit();
             try {
                 promotion.commit();
             } catch (error) {
@@ -373,9 +381,10 @@ export async function applyLocalModuleArchive(
                     `[ModuleManager] Module "${moduleId}" was applied but transaction cleanup failed: ${error instanceof Error ? error.message : String(error)}`,
                 );
             }
-            return result;
+            return { ...result, restartRequired: moduleOperationAffectsWorld(moduleId, { source: 'managed', info: preparedOperation.prepared.info }) };
         } catch (error) {
-            promotion.rollback();
+            transaction.rollback();
+            refreshRegistry();
             throw error;
         }
     } catch (error) {
@@ -384,7 +393,7 @@ export async function applyLocalModuleArchive(
             operation,
             `Archive transaction failed; inspect the retained upgrade/recovery state: ${error instanceof Error ? error.message : String(error)}`,
             undefined,
-            'rollback-applied',
+            'validation-failed',
         );
     } finally {
         activeArchiveOperations.delete(moduleId);
@@ -405,3 +414,6 @@ async function registerArchive(operation: ModuleArchiveOperation, input: LocalMo
     return operation === 'install' ? installManagedModule({ ...common, version: prepared.archive.version })
         : upgradeManagedModule({ ...common, targetVersion: prepared.archive.version });
 }
+
+export const applyLocalModuleArchive: typeof performApplyLocalModuleArchive = (...args) => runModuleCommand(() => performApplyLocalModuleArchive(...args));
+export const dryRunLocalModuleArchive: typeof performDryRunLocalModuleArchive = (...args) => runModuleCommand(() => performDryRunLocalModuleArchive(...args));

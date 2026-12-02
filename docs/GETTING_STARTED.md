@@ -212,6 +212,10 @@ Debug API surface follows the existing debug switch:
         npm run build && npm start
         ```
 
+    No cached world data or manual world import is required before startup.
+    Foundry may remain in Setup; Core detects a later world launch without a
+    browser or Admin refresh. See [world monitoring](CONFIGURATION.md#independent-world-monitoring).
+
 4.  **Create the Admin Account**:
     Open `<admin-origin>/admin`. The application serves this route only when the
     request host matches the configured local origin and the effective client

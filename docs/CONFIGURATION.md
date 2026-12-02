@@ -160,7 +160,7 @@ ignored. Use `npm run admin:bootstrap` or `npm run admin:recover` instead.
 
 | Setting | Required/default | Purpose |
 | --- | --- | --- |
-| `security.rate-limit.enabled` | Optional; default `true` | Enables player-login rate limiting outside explicit `NODE_ENV=development`. Admin login has additional controls described in the security runbook. |
+| `security.rate-limit.enabled` | Optional; default `true` | Enables player-login rate limiting outside explicit `NODE_ENV=development`, plus CSP-report and Admin module-mutation limits in all modes. Admin login has additional controls described in the security runbook. |
 | `security.rate-limit.window-minutes` | Optional; default `1` | Failed-login window per IP, in minutes. Existing explicit values are preserved; change a migrated `15` to `1` to shorten it. |
 | `security.rate-limit.max-attempts` | Optional; default `5` | Maximum failed player-login attempts per IP in one window. Successful logins do not count. |
 | `security.body-limit` | Optional; default `10mb` | Upper JSON-body ceiling. Sensitive routes impose smaller route-specific limits. |
@@ -322,3 +322,20 @@ APP_SERVICE_TOKEN="a-separate-random-server-token"
 privileged bearer authentication. Session encryption needs no environment
 entry unless the operator chooses an explicit key instead of the automatic
 host key.
+
+
+## Independent world monitoring
+
+No existing world cache is required. A fresh data directory starts with an empty
+world list; Core discovers the live world and prepares its runtime through the
+normal connection flow. The optional imported Setup-world list is separate from
+live runtime state. Setup configures the instance, not a required cache.
+
+Core starts monitoring Foundry at service startup, including when Foundry is in
+Setup and no SheetDelver browser is open. Setup status is checked every five
+seconds; a launched world enters the normal service-account connection and
+bootstrap flow automatically. Browser activity does not start or accelerate it.
+Network/login failures use bounded retry backoff up to 60 seconds. Readiness still
+requires a valid full-GM service account and successful world admission/preparation.
+A known account-role failure retains explicit Admin recovery after correction.
+See [monitoring ownership](adr/0080-browser-independent-world-monitoring.md).

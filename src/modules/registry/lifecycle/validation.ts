@@ -5,9 +5,9 @@ import {
     type ModuleContractDiagnostic,
     type ModuleCoreConstraintDiagnostic,
 } from './compatibilityResolver';
-import { isSafeModuleRelativePath, parseModuleId } from '@shared/security/moduleId';
-import { parseCombatStatAttributes } from '@shared/contracts/combatStatAttributes';
-import { validateWorldSettings } from '@shared/sdk/world';
+import { isSafeModuleRelativePath, parseModuleId } from '../../../shared/security/moduleId';
+import { parseCombatStatAttributes } from '../../../shared/contracts/combatStatAttributes';
+import { validateWorldSettings } from '../../../shared/sdk/world';
 
 export interface ModuleValidationResult {
     valid: boolean;

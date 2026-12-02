@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { initDataDir, resolveDataDir } from '@server/core/paths';
+import { run as runModuleDisableFallback } from './module-disable-fallback.test';
 import { run as runModuleLifecycleDependencies } from './module-lifecycle-dependencies.test';
 import { run as runModuleUpgradeBoundaries } from './module-upgrade-boundaries.test';
 import { run as runAdr0064Corrections } from './adr0064-corrections.test';
@@ -19,6 +20,7 @@ function initializeIntegrationDataDir() {
 export async function run() {
     initializeIntegrationDataDir();
     await runModuleLifecycleDependencies();
+    await runModuleDisableFallback();
     await runModuleUpgradeBoundaries();
     await runAdr0064Corrections();
     await runCompleteMaintenance();

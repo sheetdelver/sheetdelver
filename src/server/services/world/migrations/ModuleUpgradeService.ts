@@ -257,7 +257,11 @@ export async function hasPriorWorldMigration(moduleId: string): Promise<boolean>
 }
 export async function assertMigrationReplacement(root: string, info: UpgradeCandidate['info']): Promise<void> {
     const catalog = discoverMigrations(root, info);
-    if (!catalog && await hasPriorWorldMigration(info.id)) throw new Error('Cannot prove data-read compatibility after prior migrations; catalog required');
+    const history = (await getUpgradeJournal().jobs()).filter(job => job.moduleId === info.id && job.possibleWrite);
+    if (!catalog && history.length) throw new Error('Cannot prove data-read compatibility after prior migrations; catalog required');
+    for (const job of history) for (const [id, digest] of Object.entries(job.stepDigests)) {
+        if (catalog?.steps.find(step => step.id === id)?.digest !== digest) throw new Error('Historical migration step removed or changed; use a new stable step ID');
+    }
 }
 export function configuredServiceAccountName(): string { return getConfig().foundry.username ?? ''; }
 

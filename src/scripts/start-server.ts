@@ -4,9 +4,10 @@ import path from 'path';
 import yaml from 'js-yaml';
 import { config as loadDotEnv } from 'dotenv';
 import { spawn, ChildProcess } from 'child_process';
-import { resolveDataDir, initDataDir, getConfigFilePath, getCacheDir, getDataDir } from '../server/core/paths';
+import { resolveDataDir, initDataDir, getConfigFilePath, getDataDir } from '../server/core/paths';
 import { configureServerFileLogging } from '../server/observability/ServerFileLogger';
 import { resolveAdminOrigin } from '../shared/security/adminOrigin';
+import { generateModuleUIRegistry, watchModuleUIRegistry } from './module-ui-registry';
 import { prepareNextDev } from './tools/development/prepare-next-dev';
 import { readMaintenanceMode, maintenanceOnly, saveMaintenanceMode, acquireCoreRuntimeLease } from '../server/core/world/MaintenanceMode';
 import {
@@ -89,24 +90,15 @@ if (command !== 'build' && command !== MANAGED_CONFIG_COMMAND) {
 // inherited NODE_ENV. The manager owns the npm command-to-environment mapping.
 const runtimeNodeEnv = command === 'dev' ? 'development' : 'production';
 
-// Build/config generation do not start Core and therefore need no world cache.
-if (command !== 'build' && command !== MANAGED_CONFIG_COMMAND) {
-    const CACHE_PATH = path.join(getCacheDir(), 'core', 'worlds.json');
-
-    if (!fs.existsSync(CACHE_PATH)) {
-        logger.error('\n\x1b[31m[CRITICAL] Cache Missing: World data not found.\x1b[0m');
-        logger.error('The application cannot start without initial world data.');
-        logger.error('Please run the setup script to initialize the cache:');
-        logger.error('\n    \x1b[36mnpm run setup\x1b[0m\n');
-        process.exit(1);
-    }
-}
+// Cached worlds are optional snapshots. Core owns live discovery and must start
+// even on first use, while Foundry is in Setup or temporarily unavailable.
 
 let coreProcess: ChildProcess | null = null;
 let shellProcess: ChildProcess | null = null;
 const expectedCoreStops = new WeakSet<ChildProcess>();
 const expectedShellStops = new WeakSet<ChildProcess>();
 let restartInProgress = false;
+let stopModuleUIRefresh: (() => void) | undefined;
 
 // Core signals this manager for runtime-affecting module changes. Exit code 75
 // remains the fallback when Core is launched without a manager. Both paths
@@ -174,6 +166,8 @@ async function confirmGroupExit(child: ChildProcess): Promise<void> {
 async function cycleServices(source: string): Promise<void> {
     if (restartInProgress) return;
     restartInProgress = true;
+    stopModuleUIRefresh?.();
+    stopModuleUIRefresh = undefined;
     logger.info(`[Manager] Full-stack restart requested by ${source}; cycling all services...`);
 
     const oldCore = coreProcess;
@@ -217,6 +211,8 @@ process.on(FULL_STACK_RESTART_SIGNAL, () => {
 });
 
 function cleanup(reason: 'SIGINT' | 'SIGTERM' | 'child-exit' | 'restart-failed' | 'startup-failed') {
+    stopModuleUIRefresh?.();
+    stopModuleUIRefresh = undefined;
     logger.info(`[Manager] Shutting down services (${reason})...`);
     if (coreProcess) {
         logger.info('[Manager] Stopping Core Service...');
@@ -284,6 +280,14 @@ async function start() {
         const patchResult = prepareNextDev();
         if (patchResult === 'applied') logger.info('[Manager] Applied Next development HMR synchronization correction.');
         ensureManagedConfigs();
+        stopModuleUIRefresh?.();
+        stopModuleUIRefresh = watchModuleUIRegistry(
+            path.join(process.cwd(), '.managed'),
+            process.env.SHEET_DELVER_LOCAL_MODULES
+                ? path.resolve(process.env.SHEET_DELVER_LOCAL_MODULES)
+                : path.join(getDataDir(), 'local', 'modules'),
+            getDataDir(),
+        );
     }
 
     // 1. Start Core Service
@@ -393,92 +397,6 @@ async function start() {
         cleanup('child-exit');
         process.exit(code || 0);
     });
-}
-
-/**
- * Scans the local-dev and managed-install module directories and emits
- * `.managed/module-ui-registry.ts` with one explicit `import()` per discovered
- * module UI file.
- *
- * Using explicit string literals instead of template-literal dynamic imports
- * lets webpack statically analyse the file during `next build` and include the
- * correct chunks in the production bundle. Template-literal imports with alias
- * arrays are not reliably resolved by webpack's require-context scanner.
- */
-function generateModuleUIRegistry(managedDir: string, localModulesDir: string, dataDir: string) {
-    const dataModulesDir = path.join(dataDir, 'modules');
-
-    // Candidate UI entry filenames, checked in priority order.
-    const UI_CANDIDATES = ['module/ui.tsx', 'module/ui.ts', 'module/ui.js', 'dist/ui.js'];
-
-    function findUIEntry(moduleDir: string): string | null {
-        for (const candidate of UI_CANDIDATES) {
-            if (fs.existsSync(path.join(moduleDir, candidate))) {
-                return candidate;
-            }
-        }
-        return null;
-    }
-
-    function scanModules(baseDir: string): Array<{ id: string; entry: string }> {
-        if (!fs.existsSync(baseDir)) return [];
-        return fs.readdirSync(baseDir, { withFileTypes: true })
-            .filter(d => d.isDirectory())
-            .flatMap(d => {
-                const entry = findUIEntry(path.join(baseDir, d.name));
-                return entry ? [{ id: d.name, entry }] : [];
-            });
-    }
-
-    const localModules = scanModules(localModulesDir);
-    // Installed modules (<DATA_DIR>/modules) are PRE-COMPILED artifacts. They are deliberately
-    // NOT statically imported into the build (ADR-0027): doing so pulled their compiled
-    // bundles into the turbopack/webpack graph, so a single stale or malignant module
-    // with a bad import could fail the entire dev/build. Instead they load at runtime via
-    // the platform ESM route (GET /api/modules/:id/ui), where `getUIModule`'s per-module
-    // try/catch degrades a failing module to the generic manifest. Only local-dev source
-    // (which must be compiled) is bundled here.
-    const dataModules = scanModules(dataModulesDir);
-
-    // Import paths are relative to .managed (where the registry lives).
-    // Strip the file extension — TypeScript and webpack both resolve extensionless
-    // imports via their normal module resolution (trying .ts, .tsx, .js, etc.).
-    // Including the extension requires allowImportingTsExtensions which is not set.
-    const toRelative = (baseDir: string, moduleId: string, entry: string) => {
-        const rel = path.relative(managedDir, path.join(baseDir, moduleId, entry)).replace(/\\/g, '/');
-        const importPath = rel.startsWith('.') ? rel : `./${rel}`;
-        return importPath.replace(/\.(tsx?|jsx?)$/, '');
-    };
-
-    const localEntries = localModules
-        .map(({ id, entry }) => `    "${id}": () => import("${toRelative(localModulesDir, id, entry)}"),`)
-        .join('\n');
-
-    const content = [
-        '// Auto-generated by ensureManagedConfigs — do not edit manually.',
-        '// Re-generated on every `npm run dev` and `npm run build`.',
-        '//',
-        '// localModuleUIs: one explicit import() per local-dev module UI (TypeScript',
-        '// source) so the bundler statically analyses and compiles it.',
-        '//',
-        '// dataModuleUIs is intentionally EMPTY: installed modules are pre-compiled and',
-        '// load at runtime via GET /api/modules/:id/ui — they are never pulled into the',
-        '// build graph, so a stale/incompatible installed module cannot fail the build.',
-        '',
-        '// @ts-nocheck',
-        '// prettier-ignore',
-        `export const localModuleUIs: Record<string, () => Promise<any>> = {`,
-        localEntries,
-        '};',
-        '',
-        '// prettier-ignore',
-        `export const dataModuleUIs: Record<string, () => Promise<any>> = {};`,
-        '',
-    ].join('\n');
-
-    fs.writeFileSync(path.join(managedDir, 'module-ui-registry.ts'), content, 'utf8');
-
-    logger.info(`[Manager] Generated module UI registry — bundled local: [${localModules.map(m => m.id).join(', ')}]; runtime-loaded installed: [${dataModules.map(m => m.id).join(', ')}]`);
 }
 
 function ensureManagedConfigs() {

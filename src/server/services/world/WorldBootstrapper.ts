@@ -1,3 +1,9 @@
+import { matchesModuleSystem } from '@shared/security/moduleId';
+import { runModuleCommand } from '@modules/registry/core/commands';
+import { refreshRegistry } from '@modules/registry/core/bootstrap';
+import { pluginMap } from '@modules/registry/core/state';
+import { assertModuleRevision, ModuleRevisionRestartRequired } from '@modules/registry/core/revisions';
+import { requestFullStackRestart } from '@shared/runtime/fullStackRestart';
 import { getAdapter, getRegisteredModules } from '@modules/registry/server';
 import { getConfig } from '@core/config';
 import { syncTokenService } from '@server/services/status/SyncTokenService';
@@ -190,6 +196,17 @@ export class WorldBootstrapper {
             }, info?.worldSettings, data);
         });
         this.checkDataCompatibility = deps.checkDataCompatibility ?? (async (systemId, prepare) => {
+            const plugin = [...pluginMap.values()].find(entry => matchesModuleSystem(entry.info, systemId));
+            if (plugin?.revision) {
+                try { assertModuleRevision(plugin.info.id, plugin.revision); }
+                catch (error) {
+                    if (error instanceof ModuleRevisionRestartRequired) {
+                        logger.info(`WorldBootstrapper | ${error.message}`);
+                        requestFullStackRestart();
+                    }
+                    throw error;
+                }
+            }
             const { checkInstalledWorldCompatibility } = await import('./migrations/installedWorldCompatibility');
             await checkInstalledWorldCompatibility(systemId, prepare);
         });
@@ -235,7 +252,7 @@ export class WorldBootstrapper {
         });
         this.getSystem = deps.getSystem ?? (() => worldStateStore.getSystem());
         this.getCurrentWorldId = deps.getCurrentWorldId ?? (() => worldStateStore.getCurrentWorldId());
-        this.getRegisteredModules = deps.getRegisteredModules ?? (() => getRegisteredModules({ includeExperimental: true }));
+        this.getRegisteredModules = deps.getRegisteredModules ?? (() => { refreshRegistry(); return getRegisteredModules({ includeExperimental: true }); });
         this.hydrateCompendiumPacks = deps.hydrateCompendiumPacks ?? (async (systemId, config, compendiumService) => {
             await compendiumService.hydratePacks(systemId, config);
         });
@@ -298,7 +315,7 @@ export class WorldBootstrapper {
         // Connect, status, and retry paths may all ask for bootstrap. The first
         // caller owns the run; everyone else observes the same in-flight promise.
         const epoch = this.runtimeEpoch;
-        const run = this.runBootstrap(transport, options, epoch);
+        const run = runModuleCommand(() => this.runBootstrap(transport, options, epoch));
         const tracked = run.finally(() => {
             if (this.bootstrapPromise === tracked) {
                 this.bootstrapPromise = null;
@@ -332,7 +349,7 @@ export class WorldBootstrapper {
         if (this.recoveryPromise) return this.recoveryPromise;
 
         const epoch = this.runtimeEpoch;
-        const run = this.runRecovery(transport, options, epoch);
+        const run = runModuleCommand(() => this.runRecovery(transport, options, epoch));
         const tracked = run.finally(() => {
             if (this.recoveryPromise === tracked) this.recoveryPromise = null;
         });
@@ -446,7 +463,7 @@ export class WorldBootstrapper {
                 ? snapshot.gameData.activeUsers : []);
             this.seedPackMetadata(snapshot.gameData);
             const registered = this.getRegisteredModules();
-            const moduleInfo = registered.find(module => module.id.toLowerCase() === nextSystemId);
+            const moduleInfo = registered.find(module => (module.id.toLowerCase() === nextSystemId || module.aliases?.includes(nextSystemId)));
             let packConfig = moduleInfo?.compendiumPacks;
             timings.phase('compendiums');
             if (!packConfig && hasCompendiumPackConfig(this.activeAdapter)) {
@@ -570,7 +587,7 @@ export class WorldBootstrapper {
             if (sysInfo?.id) {
                 const sysId = sysInfo.id.toLowerCase();
                 const registered = this.getRegisteredModules();
-                const moduleInfo = registered.find(module => module.id.toLowerCase() === sysId);
+                const moduleInfo = registered.find(module => matchesModuleSystem(module, sysId));
                 const compendiumPackConfig = moduleInfo?.compendiumPacks;
 
                 phase = timings.phase('compendiums');
@@ -712,7 +729,7 @@ export class WorldBootstrapper {
 
     public refreshWorldContext(packId?: string): Promise<void> {
         if (!this.ready || !this.activeAdapter) return Promise.resolve();
-        const config = this.getRegisteredModules().find(row => row.id === this.activeSystemId)?.compendiumPacks
+        const config = this.getRegisteredModules().find(row => (row.id === this.activeSystemId || row.aliases?.includes(this.activeSystemId!)))?.compendiumPacks
             ?? (hasCompendiumPackConfig(this.activeAdapter) ? this.activeAdapter.getCompendiumPackConfig() : undefined);
         if (packId && !config?.packs.some(row => row.id === packId)) return Promise.resolve();
         this.contextRequestSerial += 1;

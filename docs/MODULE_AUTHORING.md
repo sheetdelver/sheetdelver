@@ -346,7 +346,7 @@ export default Adapter;
 
 If the adapter needs setup, implement `initialize?(runtime: ModuleRuntime)`. Core calls it exactly once per active-world epoch, after declared compendium packs are hydrated and primary document Stores are seeded. Registry discovery and adapter resolution never initialize module code. The `ModuleRuntime` is a flat, module-scoped handle (no `platform` wrapper): `runtime.logger`, `runtime.foundryUrl`, `runtime.dataStore` (durable backend persistence), `runtime.compendium` (read surface for declared packs), and `runtime.documents` (read-only `get`/`list`/`fetchByUuid`). Use those fields instead of importing platform services directly. An optional `dispose?(runtime)` is called on world teardown with the same runtime instance.
 
-Changes to executable module state (enable, disable, source switch, install, upgrade, or uninstall) use a supervised application restart so the next adapter instance enters through that complete bootstrap sequence. The application shell may still refresh local UI code during development, but changes to server adapter logic require restarting `npm run dev`.
+Changes to the source serving the retained world, or its dependencies, use a supervised application restart so the next adapter enters through the complete bootstrap sequence. Unrelated package changes and inactive source updates do not restart the application. If changed code was previously imported, Core requests a restart when it next activates. Newly discovered modules stay disabled until an Admin enables them. The dev manager refreshes generated UI imports after local directory changes, while Next handles source edits; server adapter changes still require a fresh process. See [Module lifecycle](MODULE_LIFECYCLE.md).
 
 `prepareActorData(actor, context)` is the canonical Actor preparation hook. Core
 calls it synchronously once per source Actor revision, after adapter initialization,
@@ -1198,3 +1198,12 @@ prerequisites. Preserve published migration steps; give changed steps new IDs.
 Core still enforces existing package ranges. This policy does not relax SDK/Core
 API compatibility ranges or Foundry-generation requirements. See
 [ADR-0077](adr/0077-native-system-admission-and-recovery.md).
+
+### Installation is separate from activation
+
+Core can install a migration-bearing package while another system is running.
+Package governance and immutable migration-step history are still checked; native
+world checks run on relevant activation. Do not depend on installation importing
+or initializing your adapter. WorldBootstrapper retains initialization ownership.
+[Module lifecycle](MODULE_LIFECYCLE.md) describes source recovery and scoped
+restarts. This host behavior adds no SDK exports or required compatibility floor.

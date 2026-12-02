@@ -1,3 +1,4 @@
+import { run as runModuleStyleInvalidation } from './module-style-invalidation.test';
 import { run as runMigrationRecovery } from './migration-recovery.test';
 import { run as runPageHeader } from './page-header.test';
 import { run as runModulePresentation } from './module-presentation.test';
@@ -75,6 +76,7 @@ export async function run() {
     runDiceAppearance();
     runDiceBehavior();
     await runDiceAudio();
+    runModuleStyleInvalidation();
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

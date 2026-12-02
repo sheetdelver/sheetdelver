@@ -1,3 +1,4 @@
+import { affectsWorld, moduleImpactSnapshot, modulePresentationChanged } from '@server/services/modules/ModuleOperationImpact';
 /**
  * Admin module-lifecycle + dormant source-profile endpoints. Carved out of the
  * monolithic createAdminRouter.ts per ADR-0022 Phase 4.
@@ -17,6 +18,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
+import type { AppConfig } from '@shared/interfaces';
+import rateLimit from 'express-rate-limit';
 import { logger } from '@shared/utils/logger';
 import { requireAdminAuth, auditAdminAction } from '@server/middleware/requireAdminAuth';
 import { requireAdminCsrf } from '@server/middleware/requireAdminCsrf';
@@ -34,12 +37,40 @@ import { archiveUpgradeReview } from '@server/services/world/migrations/upgradeR
 
 export interface RegisterAdminModuleRoutesOptions {
     adminRouter: express.Router;
+    config: AppConfig;
     requireAdminAccountExists: express.RequestHandler;
     requestServerRestart: (reason: string, detail?: Record<string, unknown>) => void;
+    broadcastModuleChange?: (moduleId: string) => void;
 }
 
 export function registerAdminModuleRoutes(opts: RegisterAdminModuleRoutesOptions): void {
     const { adminRouter, requireAdminAccountExists } = opts;
+    // Construct the shared limiter here: every registrar caller gets protection,
+    // and static analysis can follow it directly into the guarded route chain.
+    const moduleMutationLimiter = rateLimit({
+        keyGenerator: req => req.clientAddress ?? 'unresolved',
+        windowMs: 60 * 1000,
+        max: 30,
+        message: { error: 'Too many module changes. Please retry after the indicated delay.' },
+        standardHeaders: true,
+        legacyHeaders: false,
+        // Status polling does not consume the mutation budget. Development keeps
+        // this protection too; only the explicit global switch disables it.
+        skip: req => !opts.config.security.rateLimit.enabled || ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
+    });
+    // Capture selection before deletion/switching, after authentication. All mutation
+    // entrypoints share the same world-impact decision, including legacy manager routes.
+    adminRouter.use(['/modules', '/lifecycle', '/manager', '/catalog'], moduleMutationLimiter, (req, res, next) => {
+        if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+        requireAdminAuth(req, res, () => requireAdminCsrf(req, res, () => {
+            try {
+                if (worldWorkGate.hasBlock('module-upgrade')) return res.status(409).json({ error: 'An approved module upgrade owns installation state; use its recovery controls' });
+                res.locals.moduleImpactBefore = moduleImpactSnapshot();
+                res.locals.moduleOperationSource = req.body?.source;
+                next();
+            } catch (error) { next(error); }
+        }));
+    });
     // A different admin tab cannot mutate package/source state underneath the
     // approved installation transaction. Recovery/status use /module-upgrades.
     adminRouter.use('/modules', (req, res, next) => {
@@ -52,12 +83,42 @@ export function registerAdminModuleRoutes(opts: RegisterAdminModuleRoutesOptions
         moduleId: string,
         operation: string,
     ): void {
-        if ('restartRequired' in payload && payload.restartRequired === false) {
-            res.status(202).json({ ...payload, restartScheduled: false }); return;
-        }
-        res.status('accepted' in payload && payload.accepted ? 202 : 200).json({ ...payload, restartScheduled: true });
-        opts.requestServerRestart(`module-${operation}:${moduleId}`, { moduleId, operation });
+        const after = moduleImpactSnapshot();
+        const before = res.locals?.moduleImpactBefore;
+        const selection = operation === 'enable' || (operation === 'switch-source' && after.modules.some(entry => entry.id === moduleId && entry.enabled));
+        const source = ['install', 'upgrade', 'uninstall'].includes(operation) ? ModuleSourceCategory.Managed
+            : res.locals?.moduleOperationSource === ModuleSourceCategory.Local ? ModuleSourceCategory.Local
+                : res.locals?.moduleOperationSource === ModuleSourceCategory.Managed ? ModuleSourceCategory.Managed : undefined;
+        const options = { source, selection };
+        const restartRequired = 'restartRequired' in payload ? payload.restartRequired === true
+            : (before?.systemId === after.systemId && affectsWorld(before ?? after, moduleId, options))
+                || affectsWorld(after, moduleId, options);
+        res.status('accepted' in payload && payload.accepted ? 202 : 200).json({ ...payload, restartRequired, restartScheduled: restartRequired });
+        if (restartRequired) opts.requestServerRestart(`module-${operation}:${moduleId}`, { moduleId, operation });
+        else if (modulePresentationChanged(before, after, moduleId)) opts.broadcastModuleChange?.(moduleId);
     }
+
+    adminRouter.post('/modules/rescan', requireAdminAccountExists, requireAdminAuth, requireAdminCsrf, auditAdminAction, async (_req, res) => {
+        try {
+            const { refreshRegistry } = await import('@modules/registry/server');
+            const changed = refreshRegistry();
+            const before = res.locals?.moduleImpactBefore;
+            const after = moduleImpactSnapshot();
+            const restartRequired = changed.some(id => (before?.systemId === after.systemId && affectsWorld(before ?? after, id)) || affectsWorld(after, id));
+            res.json({ success: true, changed, restartScheduled: restartRequired });
+            if (restartRequired) opts.requestServerRestart('module-rescan', { changed });
+            else changed.forEach(id => opts.broadcastModuleChange?.(id));
+        } catch (error) { res.status(409).json({ error: getErrorMessage(error) }); }
+    });
+    adminRouter.post('/modules/:moduleId/forget-local', requireAdminAccountExists, requireAdminAuth, requireAdminCsrf, auditAdminAction, async (req, res) => {
+        const moduleId = readRequestModuleId(req, res);
+        if (!moduleId) return;
+        try {
+            const { forgetUnavailableLocalModule } = await import('@modules/registry/core/recovery');
+            forgetUnavailableLocalModule(moduleId);
+            respondWithRuntimeRestart(res, { success: true, moduleId }, moduleId, 'forget-local');
+        } catch (error) { res.status(409).json({ error: getErrorMessage(error) }); }
+    });
 
     /** Reject decoded separators and other non-slug IDs before registry mutation. */
     function readRequestModuleId(req: express.Request, res: express.Response): string | null {
@@ -174,6 +235,7 @@ export function registerAdminModuleRoutes(opts: RegisterAdminModuleRoutesOptions
                             artifact: m.artifact,
                             activeSource: m.lifecycle.activeSource,
                             localDirectory: m.lifecycle.localDirectory,
+                            localDirectoryPresent: Boolean(m.lifecycle.localDirectory && fs.existsSync(m.lifecycle.localDirectory)),
                             // Explicit per-source managed path so each card shows its own fixed
                             // location regardless of which source is active (ADR-0030 UX-6).
                             // `directory` alone is mutated to the active source on switch.

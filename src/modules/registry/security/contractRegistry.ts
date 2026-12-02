@@ -1,5 +1,5 @@
-import { CoreContractName } from '@shared/types/modules';
-import { API_CONTRACT_VERSIONS } from '@shared/sdk/contractVersions';
+import { CoreContractName } from '../../../shared/types/modules';
+import { API_CONTRACT_VERSIONS } from '../../../shared/sdk/contractVersions';
 
 export type { CoreContractName };
 

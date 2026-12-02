@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { readModuleStore, writeModuleStore } from '../persistence/jsonStore';
 import path from 'node:path';
 import { getModulesDataDir } from '@core/paths';
 import { LegacyModuleSourceCategory, ModuleLifecycleStatus, ModuleSourceCategory } from '@shared/types/modules';
@@ -115,6 +115,12 @@ function isValidRecord(value: unknown): value is ModuleLifecycleRecord {
         && typeof record.directory === 'string'
         && isValidStatus(record.status)
         && typeof record.enabled === 'boolean'
+        && (record.localEnabled === undefined || typeof record.localEnabled === 'boolean')
+        && (record.managedEnabled === undefined || typeof record.managedEnabled === 'boolean')
+        && (record.localDirectory === undefined || typeof record.localDirectory === 'string')
+        && (record.activeSource === undefined || ['local', 'managed', 'data', 'built-in'].includes(record.activeSource))
+        && (record.sourceStates === undefined || (record.sourceStates !== null && typeof record.sourceStates === 'object' && !Array.isArray(record.sourceStates)
+            && Object.values(record.sourceStates).every(state => state && isValidStatus(state.status) && typeof state.enabled === 'boolean')))
         && (record.trust === undefined || (typeof record.trust === 'object' && typeof record.trust.tier === 'string'))
         && (
             record.health === undefined
@@ -184,47 +190,28 @@ export interface ModuleLifecycleClassificationInput {
     preserveIntent?: boolean;
 }
 
-export function loadLifecycleStore(stateFilePath = getDefaultLifecycleStateFilePath()): ModuleLifecycleStore {
-    if (!fs.existsSync(stateFilePath)) {
-        return createEmptyLifecycleStore();
+export function decodeLifecycleStore(value: unknown): ModuleLifecycleStore {
+    const parsed = value as Partial<ModuleLifecycleStore> | null;
+    if (!parsed || parsed.version !== 1 || !parsed.modules || typeof parsed.modules !== 'object' || Array.isArray(parsed.modules)) {
+        throw new Error('Invalid lifecycle store');
     }
-
-    try {
-        const raw = fs.readFileSync(stateFilePath, 'utf8');
-        const parsed = JSON.parse(raw) as Partial<ModuleLifecycleStore>;
-
-        if (parsed.version !== 1 || !parsed.modules || typeof parsed.modules !== 'object') {
-            return createEmptyLifecycleStore();
+    const modules: Record<string, ModuleLifecycleRecord> = {};
+    for (const [id, record] of Object.entries(parsed.modules)) {
+        const canonicalKey = parseModuleId(id);
+        if (!canonicalKey || !isValidRecord(record) || canonicalKey !== parseModuleId(record.moduleId)) {
+            throw new Error('Invalid lifecycle record');
         }
-
-        const modules: Record<string, ModuleLifecycleRecord> = {};
-        for (const [id, record] of Object.entries(parsed.modules)) {
-            const canonicalKey = parseModuleId(id);
-            const canonicalRecordId = isValidRecord(record) ? parseModuleId(record.moduleId) : null;
-            if (canonicalKey && canonicalRecordId && canonicalKey === canonicalRecordId) {
-                modules[canonicalKey] = normalizeLifecycleRecord({ ...record, moduleId: canonicalRecordId });
-            }
-        }
-
-        return {
-            version: 1,
-            modules
-        };
-    } catch {
-        return createEmptyLifecycleStore();
+        modules[canonicalKey] = normalizeLifecycleRecord({ ...record, moduleId: canonicalKey });
     }
+    return { version: 1, modules };
 }
 
-export function saveLifecycleStore(
-    store: ModuleLifecycleStore,
-    stateFilePath = getDefaultLifecycleStateFilePath()
-): void {
-    const dir = path.dirname(stateFilePath);
-    if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-    }
+export function loadLifecycleStore(stateFilePath = getDefaultLifecycleStateFilePath()): ModuleLifecycleStore {
+    return readModuleStore(stateFilePath, createEmptyLifecycleStore, decodeLifecycleStore);
+}
 
-    fs.writeFileSync(stateFilePath, JSON.stringify(store, null, 2), 'utf8');
+export function saveLifecycleStore(store: ModuleLifecycleStore, stateFilePath = getDefaultLifecycleStateFilePath()): void {
+    writeModuleStore(stateFilePath, store);
 }
 
 export function upsertDiscoveredModule(
@@ -252,7 +239,7 @@ export function upsertDiscoveredModule(
         title: discovered.title,
         directory: discovered.directory,
         status: ModuleLifecycleStatus.Discovered,
-        enabled: true,
+        enabled: false,
         firstSeenAt: now,
         lastSeenAt: now,
         updatedAt: now

@@ -1,3 +1,7 @@
+import { loadArtifactStore } from '../distribution/artifactStore';
+import { runModuleCommand, runModuleCommandSync } from './commands';
+import { recoverPackageTransaction } from '../persistence/packageTransaction';
+import { moduleRevision, importModuleRevision } from './revisions';
 import path from 'node:path';
 import fs from 'node:fs';
 import { logger } from '@shared/utils/logger';
@@ -27,6 +31,7 @@ import {
 import {
     getCoreVersion,
     getLifecycleStateFilePathOverride,
+    getArtifactStateFilePathOverride,
 } from './internals';
 
 /**
@@ -38,21 +43,27 @@ export function initializeRegistry() {
     if (typeof window !== 'undefined' || isInitialized()) return;
 
     try {
+        recoverPackageTransaction();
         const stateFilePath = getLifecycleStateFilePathOverride();
         const loadedStore = loadLifecycleStore(stateFilePath);
         lifecycleStore.version = loadedStore.version;
         lifecycleStore.modules = loadedStore.modules;
         const coreVersion = getCoreVersion();
 
-        // Local source locations are discovery facts, not durable configuration.
-        // Clear stale paths before scanning so a removed dev checkout cannot keep
-        // the admin/runtime labelled as local while a package is actually loaded.
-        for (const record of Object.values(lifecycleStore.modules)) {
-            record.localDirectory = undefined;
-        }
 
         const dataModulesDir = getModulesDataDir();
         const localModulesDir = getLocalModulesDir();
+        // Installation metadata can survive a removed directory or lifecycle row.
+        // Preserve it as a repairable, disabled record rather than a new enabled source.
+        for (const artifact of Object.values(loadArtifactStore(getArtifactStateFilePathOverride()).artifacts)) {
+            if (lifecycleStore.modules[artifact.moduleId]) continue;
+            const record = upsertDiscoveredModule(lifecycleStore, { moduleId: artifact.moduleId, title: artifact.moduleId, directory: path.join(dataModulesDir, artifact.moduleId) });
+            record.activeSource = ModuleSourceCategory.Managed;
+            record.enabled = false; record.managedEnabled = false;
+            record.status = ModuleLifecycleStatus.Errored;
+            record.reason = 'Installation metadata recovered. Review or replace the package before enabling it.';
+        }
+
 
         const scanDirs: Array<{ source: ModuleSourceCategory; path: string }> = [
             { path: dataModulesDir, source: ModuleSourceCategory.Managed },
@@ -232,19 +243,21 @@ export function initializeRegistry() {
                         continue;
                     }
 
+                    const revision = moduleRevision(modulePath);
                     const plugin: SystemPlugin = {
+                        revision,
                         info,
                         directory: modulePath,
                         source: scanDir.source,
                         // Keep blocked modules visible to admin without retaining an
                         // executable reference to an unconfined or missing entry.
                         getLogic: logicPath
-                            ? () => import(logicPath)
+                            ? () => importModuleRevision(primaryId, revision, () => import(logicPath))
                             : async () => { throw new Error('Module logic entry is unavailable'); },
                         getUI: uiPath
                             ? () => import(uiPath)
                             : async () => { throw new Error('Module UI entry is unavailable'); },
-                        getServer: serverPath ? () => import(serverPath) : undefined,
+                        getServer: serverPath ? () => importModuleRevision(primaryId, revision, () => import(serverPath)) : undefined,
                     };
 
                     if (!candidates.has(primaryId)) candidates.set(primaryId, new Map());
@@ -281,9 +294,8 @@ export function initializeRegistry() {
             const preferred = rec?.activeSource as SourceTag | undefined;
 
             const chosen =
-                (preferred && sources.get(preferred)) ??
-                sources.get(ModuleSourceCategory.Managed) ??
-                sources.get(ModuleSourceCategory.Local);
+                preferred ? sources.get(preferred) :
+                (sources.get(ModuleSourceCategory.Managed) ?? sources.get(ModuleSourceCategory.Local));
 
             if (!chosen) continue;
             pluginMap.set(id, chosen);
@@ -317,7 +329,7 @@ export function initializeRegistry() {
                     ? sourceEnabled
                         ?? sourceState?.enabled
                         ?? existingLifecycle?.enabled
-                        ?? true
+                        ?? false
                     : false;
                 const compat = evaluateModuleCompatibility(plugin.info, coreVersion);
                 const artifactHealth = artifactHealthBySource.get(id)?.get(source);
@@ -350,18 +362,52 @@ export function initializeRegistry() {
             }
         }
 
+        for (const record of Object.values(lifecycleStore.modules)) {
+            const locations: Array<[ModuleSourceCategory, string | undefined]> = [
+                [ModuleSourceCategory.Local, record.localDirectory],
+                [ModuleSourceCategory.Managed, record.managedEnabled !== undefined || record.sourceStates?.managed || record.activeSource === ModuleSourceCategory.Managed ? path.join(dataModulesDir, record.moduleId) : undefined],
+            ];
+            for (const [source, directory] of locations) {
+                if (directory && !fs.existsSync(directory)) {
+                    applyLifecycleClassification(lifecycleStore, record.moduleId, source, {
+                        status: ModuleLifecycleStatus.Errored, enabled: false, preserveIntent: true,
+                        reason: 'Source directory missing. Restore it and rescan, select another source, or forget the unavailable local record.',
+                        manifestValid: false, compatible: false, coreVersion,
+                    });
+                }
+            }
+        }
         saveLifecycleStore(lifecycleStore, stateFilePath);
         setInitialized(true);
     } catch (err) {
         logger.error('Registry | Fatal error during boot-time discovery:', err);
+        throw err;
     }
 }
 
 /**
  * Force a re-scan of module directories and update the internal registry map.
  */
-export function refreshRegistry(): void {
-    adapterInstances.clear();
+function performRefreshRegistry(): string[] {
+    const previous = new Map(pluginMap);
+    const previousStates = new Map(Object.values(lifecycleStore.modules).map(record => [record.moduleId, `${record.activeSource}:${record.enabled}:${record.status}`]));
     setInitialized(false);
     initializeRegistry();
+    const changed: string[] = [];
+    for (const id of new Set([...previous.keys(), ...pluginMap.keys()])) {
+        const before = previous.get(id);
+        const after = pluginMap.get(id);
+        const record = lifecycleStore.modules[id];
+        const state = record ? `${record.activeSource}:${record.enabled}:${record.status}` : undefined;
+        if (before?.revision !== after?.revision || before?.source !== after?.source || previousStates.get(id) !== state) {
+            changed.push(id);
+            adapterInstances.delete(id);
+        } else if (before && after) {
+            // Preserve loaded closures as well as adapter identity for unrelated work.
+            pluginMap.set(id, before);
+        }
+    }
+    return changed;
 }
+
+export const refreshRegistry: typeof performRefreshRegistry = (...args) => runModuleCommandSync(() => performRefreshRegistry(...args));

@@ -333,6 +333,12 @@ for posting recorded rolls without changing the display-summary contract.
 | `package.include` | No | Extra files or directories to include in packaged artifacts. |
 | `compiledStyles` | No | Reserved packager output. Authors must not set this in source manifests. |
 
+Core matches native system IDs against the manifest `id` and declared `aliases`
+using its lowercase ID normalization. Titles and directory names do not supply
+undeclared aliases. Local UI generation uses `manifest.ui`, including documented
+extensionless resolution; it does not guess an entry from conventional filenames.
+Missing required fields or entries fail validation.
+
 Combat-stat descriptors have a unique key, label (up to 32 characters), path
 under `system.*` or `derived.*`, kind `number`, `text`, `textarea`, or `resource` (a numeric
 `value` with optional numeric `max`), and optional `actorTypes`. Up to 16

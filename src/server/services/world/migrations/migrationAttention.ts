@@ -42,7 +42,7 @@ export function assertMigrationAttentionFrame(revision: string): void {
 function result(value: Omit<AdminMigrationStatus, 'label' | 'action'>, action?: AdminMigrationStatus['action']): AdminMigrationStatus {
     const canCheck = value.world && value.source && value.state !== 'no-migrations';
     const kind = value.state === 'required' ? 'review' : 'check';
-    return { ...value, label: labels[value.state], action: action ?? (canCheck ? { kind, label: kind === 'review' ? 'Review migration' : 'Check world data',
+    return { ...value, label: value.state === 'unavailable' && !value.activeWorld ? 'World check deferred' : labels[value.state], action: action ?? (canCheck ? { kind, label: kind === 'review' ? 'Review migration' : 'Check world data',
         href: `/admin/modules?${new URLSearchParams({ module: value.moduleId, source: value.source!, migration: value.scopeKey })}` }
         : { kind: 'none', label: '', href: null }) };
 }
@@ -134,19 +134,20 @@ export function readAdminMigrationOverview(): AdminMigrationOverview {
             const current = readMigrationEvidence(descriptor);
             let state: MigrationAttentionState = 'unknown'; let reason = 'No fresh check for this source/world. Job history and Enabled status are not readiness evidence.';
             if (!current && hadMigrationEvidence(descriptor)) reason = 'Previous check evidence is stale for the observed world/source revisions. Check world data again.';
-            if (failure) { state = 'blocked'; reason = failure; }
+            if (!activeWorld || ((!selectedSource || !entry.enabled) && !current)) { state = 'unavailable'; reason = failure ? `Source needs attention: ${failure}. Rescan sources after correcting it; a missing local source can be forgotten.` : 'Installed source is not serving this world. World checks run when its matching world and source are activated.'; }
+            else if (failure) { state = 'blocked'; reason = failure; }
             else if (current?.state === 'blocked' && frame.connected && activeWorld) { state = 'blocked'; reason = current.reason; }
             else if (declared === false) { state = 'no-migrations'; reason = 'This source declares no migration catalog. This is not validation of all world data.'; }
             else if (!frame.connected || !activeWorld) { state = 'unavailable'; reason = !frame.connected ? 'The world is unavailable or its service identity/context is not ready. Reconnect before checking.' : 'The running world uses another system. Launch the matching world to check this source.'; }
             else if (current) { state = current.state; reason = current.reason; }
             sources.push(result({ moduleId: entry.info.id, title: info?.title ?? entry.info.title, source, version: info?.version ?? null,
-                selectedSource, activeWorld: activeWorld && selectedSource,
+                selectedSource, activeWorld: activeWorld && selectedSource && entry.enabled,
                 world: frame.world, scopeKey: sourceHash([sourceRevision, frame.revision, entry.lifecycle.activeSource, entry.enabled]), state, reason, catalogDeclared: declared,
                 nextStep: failure ? migrationRecoveryStep(failure) : current && frame.connected && activeWorld ? current.nextStep
                     ?? (state === 'blocked' ? migrationRecoveryStep(undefined) : state === 'required' ? 'Review the proposed changes before entering maintenance. Back up the world in Foundry before approving a repair.' : undefined) : undefined,
                 ...(current && frame.connected && activeWorld ? { checkedAt: current.state === 'checking' ? undefined : current.checkedAt, checked: current.checked, proposedWrites: current.proposedWrites,
                     previewId: current.previewId, artifactDigest: current.artifactDigest, catalogDigest: current.catalogDigest } : {}),
-            }, !frame.connected || !activeWorld ? { kind: 'none', label: '', href: null } : undefined));
+            }, !frame.connected || !activeWorld || (!selectedSource && !current) ? { kind: 'none', label: '', href: null } : undefined));
         }
     }
     return { generatedAt: Date.now(), revision: sourceHash([frame.revision, sources, maintenance]), sources,

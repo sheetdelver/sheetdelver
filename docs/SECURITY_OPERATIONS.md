@@ -97,6 +97,18 @@ On the first Phase 3 admin load, the exact legacy
 `admin-token` and `admin-csrf` local-storage entries are removed without reading
 or clearing unrelated preferences.
 
+### Module Mutation Limits
+
+Module mutations under `/api/admin/modules`, `/lifecycle`, `/manager` and `/catalog`
+share a budget of 30 requests per minute per verified client address, before
+authentication and filesystem work. Exhaustion returns HTTP 429 and `Retry-After`.
+GET, HEAD and OPTIONS do not consume this budget, so status polling remains
+available. This limit applies in development too; the explicit
+`security.rate-limit.enabled: false` switch disables it. Login window/attempt
+settings do not change this separate operational budget. Counters are in memory
+and reset when Core restarts. Missing verified addresses share a fallback budget;
+raw forwarded headers cannot choose a different key.
+
 ### Development-Only Lockout Exception
 
 `npm run dev` explicitly runs Core and the shell with `NODE_ENV=development`.

@@ -1,9 +1,7 @@
 export {
     EngagementService,
     engagementService,
-    type EngagementServiceDeps,
     type EngagementUpdate,
-    type HeartbeatPolicyInput,
 } from './EngagementService';
 
 export {

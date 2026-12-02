@@ -1,3 +1,4 @@
+import { resetModuleRevisionsForTests } from './revisions';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SystemModuleInfo } from './types';
@@ -142,7 +143,7 @@ export function listModules(options?: { includeExperimental?: boolean; includeDi
                 title: plugin.info.title,
                 directory: plugin.directory,
                 status: ModuleLifecycleStatus.Discovered,
-                enabled: true,
+                enabled: false,
                 firstSeenAt: 0,
                 lastSeenAt: 0,
                 updatedAt: 0
@@ -182,6 +183,7 @@ export {
 } from './moduleSources';
 
 export function __resetRegistryForTests() {
+    resetModuleRevisionsForTests();
     pluginMap.clear();
     adapterInstances.clear();
     lifecycleStore.version = 1;

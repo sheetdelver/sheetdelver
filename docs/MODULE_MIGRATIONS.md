@@ -286,8 +286,11 @@ uploaded/public archives verify parity. Migration-free releases remain v1.
 
 ## Admin operation
 
-Existing uploaded/public archive dry-runs now include package governance and a
-separate world plan. Source selection and same-version repair use the installed
+Uploaded/public archive dry-runs include package governance. They include a
+separate world plan when the changed source affects the retained world. Unrelated
+or inactive packages install without world checks; activation still performs
+fresh compatibility checks and requires exact approval for writes. Package-only
+recovery is described in [Module lifecycle](MODULE_LIFECYCLE.md). Source selection and same-version repair use the installed
 module detail's world-maintenance review. Candidate hooks are compiled into Core-
 owned staging for local sources; author directories remain untouched. Preview does
 not initialize a candidate adapter, register its routes or write native data.

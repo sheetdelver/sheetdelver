@@ -16,6 +16,8 @@ import { ModuleSourceCategory, ModuleLifecycleStatus, ManagerAction } from '@sha
 import { useAdminAuth } from '../context/AdminAuthContext';
 import {
     fetchModuleLifecycle,
+    rescanModules,
+    forgetLocalModule,
     postLifecycleAction,
     type ModuleLifecycleInfo,
 } from '../lib/adminApi';
@@ -212,6 +214,18 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
     };
 
 
+    const recoverSources = async (moduleId?: string) => {
+        setOperationInProgress(moduleId ?? 'rescan');
+        setError(null);
+        try {
+            const result = moduleId ? await forgetLocalModule(moduleId) : await rescanModules();
+            if (!result.ok) throw new Error(result.error || 'Source recovery failed');
+            if (result.data?.restartScheduled) beginRuntimeRestart();
+            else { await loadModules(); await refreshMigration(); }
+        } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
+        finally { setOperationInProgress(null); }
+    };
+
     // ─── Loading skeleton ──────────────────────────────────────────
 
     if (loading && modules.length === 0) {
@@ -235,7 +249,8 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
 
     return (
         <div className="p-4">
-            <div className="mb-4 flex items-center justify-end">
+            <div className="mb-4 flex items-center justify-end gap-2">
+                <Button variant="secondary" size="sm" onClick={() => void recoverSources()} disabled={Boolean(operationInProgress)}>Rescan sources</Button>
                 <Button variant="secondary" size="sm" onClick={() => { void loadModules(); void refreshMigration(); }} disabled={loading}>
                     {loading ? 'Refreshing...' : 'Refresh'}
                 </Button>
@@ -263,6 +278,7 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
                             activeSystemId={activeSystemId}
                             operationInProgress={operationInProgress === entry.key}
                             onToggle={() => handleToggle(entry)}
+                            onForget={() => void recoverSources(entry.mod.moduleId)}
                             onOpenDetail={() => selectManually(entry.key)}
                         />
                     ))
@@ -300,12 +316,13 @@ interface ModuleCardProps {
     activeSystemId: string | null;
     operationInProgress: boolean;
     onToggle: () => void;
+    onForget: () => void;
     onOpenDetail: () => void;
 }
 
 function ModuleCard({
     entry, activeSystemId, operationInProgress,
-    onToggle, onOpenDetail,
+    onToggle, onOpenDetail, onForget,
 }: ModuleCardProps) {
     const { mod, cardSource, sourceEnabled, otherSourceEnabled, status, health } = entry;
     const isLocal = cardSource === ModuleSourceCategory.Local;
@@ -408,6 +425,9 @@ function ModuleCard({
                 {/* Action buttons */}
                 <div className="flex flex-col items-start gap-1 sm:ml-4 sm:items-end">
                     <div className="flex items-center gap-2">
+                        {(isLocal || (cardSource === undefined && mod.activeSource === ModuleSourceCategory.Local)) && mod.localDirectoryPresent === false && (
+                            <Button variant="secondary" size="sm" disabled={operationInProgress} onClick={onForget}>Forget missing source</Button>
+                        )}
                         <button
                             onClick={onOpenDetail}
                             className="rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-sm text-[var(--admin-text-secondary)] transition hover:bg-[var(--admin-surface-hover)]"
@@ -417,7 +437,7 @@ function ModuleCard({
 
                         <button
                             onClick={onToggle}
-                            disabled={operationInProgress || blockedByOther}
+                            disabled={operationInProgress || blockedByOther || ((isLocal || (cardSource === undefined && mod.activeSource === ModuleSourceCategory.Local)) && mod.localDirectoryPresent === false)}
                             title={blockedByOther
                                 ? `Disable the ${isLocal ? 'Managed' : 'Local Dev'} version first`
                                 : undefined}

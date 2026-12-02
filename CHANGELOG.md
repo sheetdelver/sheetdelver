@@ -1,5 +1,22 @@
 # Releases
 
+## Unreleased
+- Throttle module administration mutations
+- Escape generated module imports
+- Patch archive parsing vulnerabilities
+- Start without cached worlds
+- Restore disabled-module Core fallback
+- Require explicit module enablement
+- Recover renamed development imports
+- Monitor worlds without browsers
+- Quiet idle Setup monitoring
+- Fix development instrumentation compilation
+- Scope module runtime restarts
+- Separate installation from world checks
+- Recover incomplete module installations
+- Rescan and forget missing sources
+- Preserve module state atomically
+
 ## 0.22.5
 - Close API authentication bypass
 - Enforce explicit Admin proxy trust

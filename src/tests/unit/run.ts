@@ -1,3 +1,4 @@
+import { run as runModuleLifecycleRecovery } from './modules/module-lifecycle-recovery.test';
 import { run as runMaintenanceNavigation } from './security/maintenance-navigation.test';
 import path from 'node:path';
 import { resolveDataDir, initDataDir } from '../../server/core/paths';
@@ -8,6 +9,7 @@ import { run as runFoundryUrl } from './utils/foundry-url.test';
 // ── runtime ──────────────────────────────────────────────────────────────────
 import { run as runFullStackRestart } from './runtime/full-stack-restart.test';
 import { run as runNextDevHmr } from './runtime/next-dev-hmr.test';
+import { run as runModuleUIRegistry } from './runtime/module-ui-registry.test';
 import { run as runManagedBootstrap } from './runtime/managed-bootstrap.test';
 import { run as runServerFileLogger } from './observability/server-file-logger.test';
 
@@ -25,6 +27,7 @@ import { run as runLoginSecurity } from './session/session-manager-login.test';
 import { run as runAdminStatusAuth } from './admin/admin-status-auth.test';
 import { run as runRequestSecurity } from './security/request-security.test';
 import { run as runSocketConnectionPolicy } from './security/socket-connection-policy.test';
+import { run as runInstrumentationRuntime } from './security/instrumentation-runtime.test';
 import { run as runAdminClientAddress } from './security/admin-client-address.test';
 import { run as runAuthenticateSession } from './security/authenticate-session.test';
 import { run as runCiWorkflowSecurity } from './security/ci-workflow-security.test';
@@ -198,6 +201,7 @@ async function runAllUnitTests() {
     runNextDevHmr();
     runMaintenanceNavigation();
     runManagedBootstrap();
+    await runModuleUIRegistry();
     runServerFileLogger();
     runAdrMetadata();
     await runSensitiveFilePermissions();
@@ -211,6 +215,7 @@ async function runAllUnitTests() {
     await runLoginSecurity();
     runSocketConnectionPolicy();
     runAdminClientAddress();
+    await runInstrumentationRuntime();
     await runAuthenticateSession();
     runCiWorkflowSecurity();
     runCiDataFixture();
@@ -242,6 +247,7 @@ async function runAllUnitTests() {
     await runUserStore();
     await runModuleProxyMatcher();
     runModuleLifecycleState();
+    await runModuleLifecycleRecovery();
     runModuleManifestValidation();
     runModuleArtifactHealth();
     await runModuleUiHealthReport();

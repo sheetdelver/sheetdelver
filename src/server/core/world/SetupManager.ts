@@ -74,7 +74,7 @@ export class SetupManager {
         try {
             const cache = await persistentCache.get<CacheData>(CACHE_NS, CACHE_KEY);
             if (!cache) {
-                logger.warn('[SetupManager] Cache is null or undefined');
+                logger.debug('[SetupManager] No cached worlds; awaiting live discovery.');
                 return { worlds: {}, currentWorldId: null };
             }
 

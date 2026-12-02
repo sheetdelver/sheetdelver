@@ -6,6 +6,7 @@ import {
     __resetRegistryForTests,
     getModuleLifecycleState,
     initializeRegistry,
+    enableModule,
     recordModuleRuntimeFailure,
 } from '@modules/registry/server';
 import { createModuleRouter } from '@server/routes/modules/createModuleRouter';
@@ -87,6 +88,8 @@ export async function run(): Promise<void> {
 
         __resetRegistryForTests();
         initializeRegistry();
+        assert.equal(enableModule("uihealth"), true);
+        assert.equal(enableModule("localhealth"), true);
 
         const router = createModuleRouter({
             tryAuthenticateSession: ((_req, _res, next) => next()) as RequestHandler,

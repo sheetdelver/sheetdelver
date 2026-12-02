@@ -1,6 +1,6 @@
 # ADR-0078: Core authentication and admin network hardening
 
-**Status:** Implemented — expanded security corrections on `fix/security-auth-hardening`; review, merge and publication pending
+**Status:** Completed — published in Core 0.22.5; operator acceptance recorded
 **Date:** 2026-11-30
 **Related:** ADR-0001, ADR-0033
 
@@ -278,3 +278,13 @@ production-only audits (zero), lint, TypeScript, full unit/client and integratio
 suites, and the production build. Existing real HTTP/WebSocket regressions ran
 against the patched graph. ADR metadata, documentation links and diff whitespace
 also pass. Deployment/operator acceptance remain pending.
+
+
+## Publication closeout — December 1, 2026
+
+Core0.22.5 is released (local main/tag829b1c48 verified; publication completion
+reported by the operator). The operator confirmed the deployment running and the
+Admin cookie's Secure, HttpOnly and Strict flags. Earlier production network
+checks and automated session-replacement evidence retain their recorded limits.
+Hosted release workflows were not independently re-queried during this closeout.
+The historical pending statements above describe their dated checkpoints.

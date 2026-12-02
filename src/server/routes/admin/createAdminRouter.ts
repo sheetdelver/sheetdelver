@@ -122,8 +122,10 @@ export function createAdminRouter(deps: AdminRouterDeps) {
 
     registerAdminModuleRoutes({
         adminRouter,
+        config: getConfig(),
         requireAdminAccountExists,
         requestServerRestart,
+        broadcastModuleChange: moduleId => deps.broadcastToClients('moduleRegistryChanged', { moduleId }),
     });
 
     return adminRouter;

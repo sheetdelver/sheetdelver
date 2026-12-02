@@ -94,9 +94,10 @@ let writes = 0;
 let nativeReads = 0; let wireBytes = 0;
 let pendingUserAck: (() => void) | undefined; let userWrites = 0;
 let upstreamUnavailable = false;
+let upstreamSetup = localSwitch;
 const browserSockets: ReturnType<typeof connectBrowserSocket>[] = [];
 const written: string[] = [];
-upstream.get('/api/status', (_req, res) => upstreamUnavailable ? res.status(503).end() : res.json({ active: true, world: 'w1', system: 'fixture', version: '14.367' }));
+upstream.get('/api/status', (_req, res) => upstreamUnavailable ? res.status(503).end() : res.json({ active: !upstreamSetup, world: upstreamSetup ? null : 'w1', system: 'fixture', version: '14.367' }));
 upstream.post('/join', (req, res) => { const id = req.body?.userId ?? req.body?.userid ?? users.find(row => row.name === req.body?.username)?._id ?? 'service';
     res.cookie('session', id); res.json({ success: true }); });
 sockets.on('connection', socket => {
@@ -157,8 +158,7 @@ const settings = { app: { host: '127.0.0.1', protocol: 'http', port: appPort, 'a
     foundry: { host: '127.0.0.1', protocol: 'http', port: upstreamPort, username: 'service' }, debug: { level: 3 },
     security: { admin: { 'allowed-networks': ['127.0.0.0/8'] } } };
 fs.writeFileSync(path.join(data, 'config/settings.yaml'), JSON.stringify(settings));
-fs.mkdirSync(path.join(data, 'cache/core'), { recursive: true });
-fs.writeFileSync(path.join(data, 'cache/core/worlds.json'), JSON.stringify({ worlds: {}, currentWorldId: null }));
+// Start without imported world snapshots, as a fresh installation would.
 initDataDir(data); await createAdminAccount('isolated-acceptance-password');
 const source = complete ? createMaintenanceCandidate(path.join(root, 'author-source'), process.argv.includes('--cumulative')) : fixture(path.join(root, 'author-source')); const installed = path.join(data, 'modules/fixture');
 if (legacyWrites) {
@@ -219,6 +219,16 @@ if (archiveOperation === 'upgrade' || localSwitch) {
     if (archiveOperation === 'upgrade') fs.writeFileSync(path.join(data, 'modules/artifacts.json'), JSON.stringify({ version: 1,
         artifacts: { fixture: { moduleId: 'fixture', version: '0.9.0', source: 'local://previous-isolated-artifact', installedAt: Date.now() } }, verifications: {} }));
 }
+// This fixture models an already operator-enabled module. Discovery itself must
+// not enable it; persist the explicit choice before exercising its maintenance.
+const selectedSource = localSwitch ? 'local' : 'managed';
+fs.writeFileSync(path.join(data, 'modules/state.json'), JSON.stringify({ version: 1, modules: {
+    fixture: { moduleId: 'fixture', title: source.info.title,
+        directory: localSwitch ? path.join(data, 'local/modules/fixture') : installed,
+        activeSource: selectedSource, enabled: true, status: 'enabled',
+        [localSwitch ? 'localEnabled' : 'managedEnabled']: true,
+        firstSeenAt: Date.now(), lastSeenAt: Date.now(), updatedAt: Date.now() },
+} }));
 const logFile = path.join(root, 'manager.log'); const log = fs.openSync(logFile, 'a');
 const manager = spawn(process.execPath, ['--import', 'tsx', 'src/scripts/start-server.ts', 'dev', `--data-dir=${data}`],
     { cwd: workspace, env: { ...env, SHEET_DELVER_DATA: data }, stdio: ['ignore', log, log] });
@@ -234,11 +244,13 @@ const sampling = setInterval(() => {
             readChars: Number(io.match(/rchar:\s+(\d+)/)?.[1]), writeChars: Number(io.match(/wchar:\s+(\d+)/)?.[1]) });
     } catch { /* task-owned process replacement expected */ }
 }, 500);
-const origin = `http://127.0.0.1:${appPort}`; const api = `http://127.0.0.1:${apiPort}`;
+// Exercise the actual shell address stamp and proxy. Direct loopback Core
+// calls intentionally fail closed without that verified ingress context.
+const origin = `http://127.0.0.1:${appPort}`; const api = origin;
 let cookie = ''; let csrf = '';
 let migrationAttentionEvidence: unknown;
 async function request(url: string, body?: unknown) {
-    return fetch(`${api}${url}`, { method: body === undefined ? 'GET' : 'POST', signal: AbortSignal.timeout(3000),
+    return fetch(`${api}${url.startsWith('/admin/') ? `/api${url}` : url}`, { method: body === undefined ? 'GET' : 'POST', signal: AbortSignal.timeout(10_000),
         headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: cookie, 'X-Admin-Csrf-Token': csrf },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 }
@@ -250,9 +262,48 @@ async function until<T>(label: string, operation: () => Promise<T | false>, time
     throw new Error(`Timed out: ${label}; inspect ${logFile}`);
 }
 async function acceptance() { try {
+    if (localSwitch) {
+        await until('passive Setup monitor', async () => fs.readFileSync(logFile, 'utf8').includes('-> setup') || false);
+        upstreamSetup = false;
+        // Observe the process log only: no browser, Admin or status request may
+        // initiate first discovery/preparation on this cacheless installation.
+        await until('world ready without clients', async () => fs.readFileSync(logFile, 'utf8').includes('World Ready [fixture]') || false);
+    }
     await until('Core admin ready', async () => (await request('/admin/auth/status')).ok || false);
+    for (const endpoint of ['/admin/modules/rescan', '/admin/modules/fixture/forget-local']) {
+        assert.equal((await request(endpoint, {})).status, 401, 'anonymous lifecycle mutations must be rejected');
+    }
     const login = await request('/admin/auth/login', { password: 'isolated-acceptance-password' }); assert.equal(login.status, 200);
     cookie = login.headers.getSetCookie()[0].split(';')[0]; csrf = (await login.json()).csrfToken;
+    const validCsrf = csrf;
+    for (const invalidCsrf of ['', 'invalid']) {
+        csrf = invalidCsrf;
+        for (const endpoint of ['/admin/modules/rescan', '/admin/modules/fixture/forget-local']) {
+            assert.equal((await request(endpoint, {})).status, 403, 'browser lifecycle mutations require valid CSRF');
+        }
+    }
+    csrf = validCsrf;
+    if (localSwitch) {
+        const launches = () => [...fs.readFileSync(logFile, 'utf8').matchAll(/Core Service spawned|Application Shell spawned/g)].length;
+        const initialLaunches = launches();
+        const dormant = path.join(data, 'local/modules/dormant');
+        fs.mkdirSync(dormant, { recursive: true });
+        fs.writeFileSync(path.join(dormant, 'info.json'), JSON.stringify({ id: 'dormant', title: 'Dormant', version: '1.0.0', manifest: { logic: 'logic.js', ui: 'ui.js' } }));
+        fs.writeFileSync(path.join(dormant, 'logic.js'), 'export default class Adapter {}');
+        fs.writeFileSync(path.join(dormant, 'ui.js'), 'export default {}');
+        assert.equal((await request('/admin/modules/rescan', {})).status, 200);
+        const stateFile = path.join(data, 'modules/state.json');
+        assert.equal(JSON.parse(fs.readFileSync(stateFile, 'utf8')).modules.dormant.enabled, false);
+        const retained = path.join(root, 'retained-dormant');
+        fs.renameSync(dormant, retained);
+        assert.equal((await request('/admin/modules/rescan', {})).status, 200);
+        assert.equal((await request('/admin/modules/dormant/forget-local', {})).status, 200);
+        assert.equal(JSON.parse(fs.readFileSync(stateFile, 'utf8')).modules.dormant, undefined);
+        assert.ok(fs.existsSync(path.join(retained, 'info.json')), 'forget must preserve checkout files');
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        assert.equal(launches(), initialLaunches, 'unrelated discovery/removal must preserve serving processes');
+        assert.equal((await (await request('/api/status')).json()).initialized, true);
+    }
     if (maintenanceLogin && process.env.SD_PLAYWRIGHT_MODULE) {
         const { chromium } = await import(process.env.SD_PLAYWRIGHT_MODULE);
         const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-background-networking'] });
@@ -287,7 +338,7 @@ async function acceptance() { try {
         fs.writeFileSync(hold, 'controlled preparation pause');
         let advisory;
         if (archive) {
-            const response = await fetch(`${api}/admin/manager/fixture/archive/dry-run/${archiveOperation}?approveTrustOverride=true&approvePermissionEscalation=true`, {
+            const response = await fetch(`${api}/api/admin/manager/fixture/archive/dry-run/${archiveOperation}?approveTrustOverride=true&approvePermissionEscalation=true`, {
                 method: 'POST', headers: { Origin: origin, Cookie: cookie, 'X-Admin-Csrf-Token': csrf, 'Content-Type': 'application/gzip' }, body: fs.readFileSync(archive), signal: AbortSignal.timeout(60_000) });
             assert.equal(response.status, 200); const result = await response.json();
             assert.equal(result.wouldProceed, true, JSON.stringify(result.blockingReasons)); advisory = result.migration;
@@ -373,7 +424,7 @@ async function acceptance() { try {
         const state = await (await request('/admin/module-maintenance')).json();
         return state.mode?.stage === 'review' ? state : false;
     });
-    assert.equal(fs.existsSync(trace), onlineEntry || localSwitch || noOp || migrationAttention, 'no candidate adapter constructed before source compatibility; only prior current serving adapter may exist');
+    assert.equal(fs.existsSync(trace), onlineEntry || noOp || migrationAttention, 'no candidate adapter constructed before source compatibility; the previous local adapter does not write the candidate trace');
     if (onlineEntry) {
         const before = fs.readFileSync(ticks, 'utf8'); await new Promise(resolve => setTimeout(resolve, 300));
         assert.equal(fs.readFileSync(ticks, 'utf8'), before, 'ordinary adapter timers cannot survive the normal-process barrier');

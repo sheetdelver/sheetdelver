@@ -42,7 +42,7 @@ export function useModuleHotReload({ appSocket, systemId }: UseModuleHotReloadOp
         if (!appSocket) return;
 
         const handleModuleCacheInvalidation = ({ moduleId }: { moduleId?: string }) => {
-            invalidateModuleSourceCache();
+            invalidateModuleSourceCache(moduleId);
             if (systemIdRef.current?.toLowerCase() === moduleId?.toLowerCase()) {
                 setActiveUIModule(null);
             }

@@ -1192,6 +1192,27 @@ operations above.
 
 ---
 
+## Module rescan and runtime impact
+
+Mutations under `/admin/modules`, `/admin/lifecycle`, `/admin/manager` and
+`/admin/catalog` share a 30-request/minute budget per verified client address.
+Exhaustion returns `429` with `Retry-After`, before authentication or mutation work.
+GET/HEAD/OPTIONS are excluded. The global `security.rate-limit.enabled` switch
+controls this limit in both development and production; login limits are separate.
+
+`POST /admin/modules/rescan` re-reads module sources and returns `changed` module
+IDs and `restartScheduled`. `POST /admin/modules/:moduleId/forget-local` removes
+metadata for a missing local directory only; a present directory returns `409`.
+Both require the normal Admin account, network/origin, session, CSRF and audit
+chain. Neither deletes local files or world migration history.
+
+Module mutation responses expose `restartRequired` and `restartScheduled`.
+Unrelated packages and inactive copies do not restart Core/Next. Active source or
+dependency changes retain supervised restart. Archive dry-runs include a world
+plan only when the affected source is relevant to the retained world; package
+checks and historical migration integrity always apply. A background installation
+is not world readiness evidence. See [Module lifecycle](MODULE_LIFECYCLE.md).
+
 ## Dependencies And Conflicts
 
 Module manifests can declare dependencies and conflicts:

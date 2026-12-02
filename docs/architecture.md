@@ -72,8 +72,9 @@ graph TD
     - Owns upstream Foundry user connection lifecycle and maps API tokens to `ClientSocket` transports.
     - Resolves Foundry user identity before creating a user transport; app-admin/backend sessions remain separate under `src/server/security`.
 - **World Transport Controller (`src/server/services/world/WorldTransportController.ts`)**:
-    - Owns service-account lifecycle policy: retry/backoff, heartbeat, browser engagement wakeups, world launch/shutdown, and lifecycle Store updates.
+    - Owns service-account lifecycle policy: retry/backoff, browser-independent heartbeat, world launch/shutdown, and lifecycle Store updates.
     - Commands `CoreSocket` as a transport; it does not live in `core/`.
+    - Polls Setup independently every five seconds. Browser presence cannot wake or control this monitor. Nested operation pauses and retry scheduling remain controller-owned; maintenance-only composition is exclusive. See [ADR-0080](adr/0080-browser-independent-world-monitoring.md).
     - ADR-0064's role gate, shipped in Core 0.19.0, requires the configured service account to be
       full Gamemaster on connect/reconnect and while active. This lifecycle policy
       blocks world access and gives admin recovery guidance; it does not change
@@ -128,6 +129,11 @@ dependency graph. This keeps runtime data out of application dependency tracing
 without duplicating validation or changing maintenance admission (CR64-28).
 
 ### 3.3 World-Ready Bootstrap Gates
+
+Process startup does not require a cached world snapshot. `SetupManager` treats
+an absent cache as an empty world list; Core's independent transport controller
+discovers Foundry and initiates the existing bootstrap owner. Cache presence is
+neither a startup prerequisite nor evidence of live readiness.
 
 `SystemService.bootstrap()` blocks world readiness on the data the platform needs before serving user workflows:
 
@@ -330,11 +336,11 @@ SheetDelver's RPG system support is entirely module-driven. Modules live outside
 
 ### 5.1 Module Operating Modes
 
-**Mode A — Source Module (local dev):** modules live under `<DATA_DIR>/local/modules/<id>`. Server logic is imported during development, and UI source is bundled through the generated `.managed/module-ui-registry.ts` before `next dev` / `next build`. Suitable for trusted local development.
+**Mode A — Source Module (local dev):** modules live under `<DATA_DIR>/local/modules/<id>`. Server logic is imported during development, and UI source is bundled through the generated `.managed/module-ui-registry.ts` before `next dev` / `next build`. Suitable for trusted local development. The dev manager reconciles this import list every second, atomically writing only changed content; directory removal/restoration does not restart Core or alter enablement. Production and maintenance-only runtime do not run this monitor.
 
 **Mode B — Artifact Module (managed package):** modules live under `<DATA_DIR>/modules/<id>`. `info.json` points to pre-compiled `dist/logic.js`, `dist/ui.js`, and optional `dist/server.js`. Bundles use public SDK entry points only; no internal aliases. Packages may be installed from a local archive or a credential-free public catalog. The catalog points to module-owned release manifests and history; only releases compatible with the running core and SDK contracts are selectable.
 
-The server registry resolves the active module source from lifecycle state and imports the matching adapter/route artifact. Local source and managed installs are intentionally separate directories with independent enabled state. A persisted source preference is active only while that source is discovered; if it disappears, the registry selects and accurately labels the remaining source. Disabled, incompatible, or failed module adapter code is never executed. The admin inventory reconciles physical directories, lifecycle records and managed artifacts without importing incompatible code. It reports missing installation components and each source's health separately; incomplete installations cannot be installed or upgraded automatically. A compatible replacement of an intact managed package can be reviewed and upgraded. Core actor/combat projection remains available through the internal generic adapter while lifecycle health reports the module problem to admin.
+The server registry resolves the active module source from lifecycle state and imports the matching adapter/route artifact. Local source and managed installs are intentionally separate directories with independent enabled state. Newly discovered modules default to disabled; explicit Admin activation is required, and existing persisted choices survive rescans. World impact matches native system IDs against manifest IDs and declared aliases with the same lowercase normalization used by adapter lookup. Disabling the serving module restarts into Core's generic support, without running disabled module migration hooks; unfinished approved jobs still retain their recovery gate. A missing selected source remains unavailable until an Admin restores it or explicitly selects another source; discovery does not activate its sibling. Disabled, incompatible, or failed module adapter code is never executed. The admin inventory reconciles physical directories, lifecycle records and managed artifacts without importing incompatible code. It reports missing installation components and each source's health separately; incomplete installations cannot be installed or upgraded automatically. A compatible replacement of an intact managed package can be reviewed and upgraded. Core actor/combat projection remains available through the internal generic adapter while lifecycle health reports the module problem to admin.
 
 ### 5.2 Static Registry and Runtime Fallback
 
@@ -832,3 +838,17 @@ Admin migration evidence includes detected versions and a recovery next step;
 bootstrap and explicit source review use the same diagnosis. Detailed notices
 render recovery text without initiating scans or writes. The module/SDK version
 resolver still honors all declared constraints; no global upper-bound bypass exists.
+
+## Module installation and activation (ADR-0079)
+
+Discovery observes source presence; lifecycle metadata preserves selection and
+enabled intent; package operations own verified file replacement; WorldBootstrapper
+owns serving adapters and world admission. One command boundary serializes package
+changes and activation without gating normal reads for unrelated modules. Package
+receipts recover interrupted file/metadata operations independently of the world
+migration journal. Rescans preserve unchanged adapters; previously imported changed
+code requests a supervised restart on relevant activation. Admin rescan/forget
+projects these responsibilities without deleting source files or migration history.
+
+See [Module lifecycle](MODULE_LIFECYCLE.md) for the decision table, recovery and
+limitations. Existing SDK/API versions and environment boundaries remain unchanged.

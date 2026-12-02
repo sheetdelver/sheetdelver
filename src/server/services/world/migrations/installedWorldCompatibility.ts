@@ -1,3 +1,4 @@
+import { matchesModuleSystem } from '@shared/security/moduleId';
 import { listModules } from '@modules/registry/server';
 import { discoverMigrations } from '@modules/registry/migrations/catalog';
 import { moduleWorldContext } from '../ModuleWorldContextService';
@@ -20,12 +21,13 @@ export function getMigrationCompatibilityDiagnostic() { return diagnostic; }
 
 /** Fresh sources are required even after completed jobs; identical successful hook results may be reused. No implicit repair approval. */
 export async function checkInstalledWorldCompatibility(systemId: string, prepare: () => Promise<void> = async () => {}, options: { readOnlyPreparation?: boolean } = {}): Promise<void> {
-    const entry = listModules({ includeExperimental: true, includeDisabled: true }).find(entry => entry.info.id === systemId || entry.info.aliases?.includes(systemId));
+    const entry = listModules({ includeExperimental: true, includeDisabled: true }).find(entry => matchesModuleSystem(entry.info, systemId));
     if (!entry) { await prepare(); return; }
+    const operatorDisabled = entry.status === 'disabled' && !entry.enabled;
     let root = entry.directory;
     const local = entry.lifecycle.activeSource === 'local';
     const initialFrame = migrationAttentionFrame();
-    const observation = initialFrame.world ? beginMigrationEvidence({ moduleId: entry.info.id,
+    const observation = !operatorDisabled && initialFrame.world ? beginMigrationEvidence({ moduleId: entry.info.id,
         source: local ? 'local' : 'managed', directory: entry.directory, version: entry.info.version },
     initialFrame.world, () => assertMigrationAttentionFrame(initialFrame.revision)) : null;
     let phase = 'discovery';
@@ -53,6 +55,14 @@ export async function checkInstalledWorldCompatibility(systemId: string, prepare
         if (pendingJob.phase === 'recovery-required' || pendingJob.fileTransition !== 'registered') throw new Error('Admin recovery required for interrupted module upgrade');
         await createHostUpgradeCoordinator({ prepare: prepareServing }).resume(pendingJob.jobId, installedUpgradeCandidate(pendingJob));
         publish?.();
+        return;
+    }
+    // A disabled module does not own world preparation. Keep unfinished approved
+    // jobs above authoritative, but do not run disabled hooks or block Core fallback.
+    if (operatorDisabled && !options.readOnlyPreparation) {
+        if (worldWorkGate.hasBlock('module-upgrade')) throw new Error('Approved module maintenance still owns this world');
+        worldWorkGate.release('migration-compatibility');
+        await prepare();
         return;
     }
     const declared = discoverMigrations(root, entry.info, local);

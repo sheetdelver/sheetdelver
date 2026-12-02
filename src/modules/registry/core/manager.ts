@@ -264,6 +264,10 @@ export async function installModule(
         // Module is completely new to this system (likely a remote install). Create a default discovered record.
         record = {
             moduleId: id,
+            title: id,
+            directory: path.join(getModulesDataDir(), id),
+            firstSeenAt: now,
+            lastSeenAt: now,
             status: 'discovered',
             enabled: false,
             updatedAt: Date.now(),
@@ -373,8 +377,10 @@ export function uninstallModule(
         logger.info(`[ModuleManager] Uninstalled and purged module "${id}"`);
         return operationSuccess(id, 'uninstall', previousStatus, 'removed');
     } catch (err) {
-        // Rollback: restore prior record and artifact if it was removed already
+        // Restore both halves; never report rollback while losing installation metadata.
         lifecycleStore.modules[id] = { ...record, updatedAt: now };
+        if (artifact) upsertArtifact(artifactStore, artifact);
+        saveArtifactStore(artifactStore, artifactStoreFilePath);
         saveLifecycleStore(lifecycleStore, lifecycleStateFilePath);
 
         const message = err instanceof Error ? err.message : String(err);

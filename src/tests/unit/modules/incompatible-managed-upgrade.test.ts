@@ -67,7 +67,7 @@ export async function run(): Promise<void> {
         const source = path.join(root, 'replacement');
         const archivePath = path.join(root, 'replacement.tgz');
         writePackage(source, '1.1.0', '>=3.0.0 <4.0.0');
-        tar.create({ cwd: source, file: archivePath, gzip: true, portable: true, sync: true }, fs.readdirSync(source));
+        tar.createSync({ cwd: source, file: archivePath, gzip: true, portable: true }, fs.readdirSync(source));
         const input = { archivePath, expectedModuleId: moduleId };
         const installPreview = await dryRunLocalModuleArchive('install', input);
         assert.equal(installPreview.wouldProceed, false);
@@ -99,7 +99,7 @@ export async function run(): Promise<void> {
         const disabledReplacement = path.join(root, 'disabled-replacement');
         const disabledArchive = path.join(root, 'disabled-replacement.tgz');
         writePackage(disabledReplacement, '1.1.0', '>=3.0.0 <4.0.0', disabledId);
-        tar.create({ cwd: disabledReplacement, file: disabledArchive, gzip: true, portable: true, sync: true }, fs.readdirSync(disabledReplacement));
+        tar.createSync({ cwd: disabledReplacement, file: disabledArchive, gzip: true, portable: true }, fs.readdirSync(disabledReplacement));
         const disabledUpgrade = await applyLocalModuleArchive('upgrade', {
             archivePath: disabledArchive, expectedModuleId: disabledId,
         });
@@ -124,23 +124,17 @@ export async function run(): Promise<void> {
         const orphan = listModuleInventory().find((entry) => entry.info.id === orphanId);
         assert.equal(orphan?.managed, true);
         assert.equal(orphan?.managedDirectoryPresent, false);
-        for (const [id, missing] of [[orphanId, 'managed package directory'], [directoryOnlyId, 'artifact record']]) {
+        for (const [id, operation] of [[orphanId, 'upgrade'], [directoryOnlyId, 'install']] as const) {
             const packageDir = path.join(root, `${id}-replacement`);
             const packageArchive = path.join(root, `${id}-replacement.tgz`);
             writePackage(packageDir, '1.1.0', '>=3.0.0 <4.0.0', id);
-            tar.create({ cwd: packageDir, file: packageArchive, gzip: true, portable: true, sync: true }, fs.readdirSync(packageDir));
-            for (const operation of ['install', 'upgrade'] as const) {
-                const preview = await dryRunLocalModuleArchive(operation, {
-                    archivePath: packageArchive, expectedModuleId: id,
-                });
-                assert.equal(preview.wouldProceed, false);
-                assert.match(preview.blockingReasons.join(' '), new RegExp(`incomplete installation: ${missing} missing`));
-                const apply = await applyLocalModuleArchive(operation, {
-                    archivePath: packageArchive, expectedModuleId: id,
-                });
-                assert.equal(apply.success, false);
-                assert.match(apply.error || '', new RegExp(`incomplete installation: ${missing} missing`));
-            }
+            tar.createSync({ cwd: packageDir, file: packageArchive, gzip: true, portable: true }, fs.readdirSync(packageDir));
+            const preview = await dryRunLocalModuleArchive(operation, { archivePath: packageArchive, expectedModuleId: id });
+            assert.equal(preview.wouldProceed, true, preview.blockingReasons.join('; '));
+            assert.ok(preview.archive?.warnings.some(warning => warning.includes('repair incomplete')));
+            const apply = await applyLocalModuleArchive(operation, { archivePath: packageArchive, expectedModuleId: id });
+            assert.equal(apply.success, true, apply.error);
+            assert.equal(listModuleInventory().find(entry => entry.info.id === id)?.managedDirectoryPresent, true);
         }
 
         // The directory names, never untrusted manifest IDs, own lifecycle

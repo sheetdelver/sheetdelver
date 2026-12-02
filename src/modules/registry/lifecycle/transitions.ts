@@ -12,7 +12,7 @@ const ALLOWED_TRANSITIONS: Record<ModuleLifecycleStatus, ModuleLifecycleStatus[]
     validated:    ['enabled', 'disabled', 'incompatible', 'errored', 'upgrading', 'uninstalling', 'installed'],
     enabled:      ['disabled', 'errored', 'upgrading', 'installed'],
     disabled:     ['enabled', 'validated', 'upgrading', 'uninstalling', 'errored', 'installed'],
-    errored:      ['disabled', 'uninstalling', 'installed'],
+    errored:      ['disabled', 'uninstalling', 'installed', 'upgrading'],
     incompatible: ['uninstalling', 'installed', 'upgrading'],
     upgrading:    ['validated', 'errored'],
     uninstalling: ['removed', 'errored'],

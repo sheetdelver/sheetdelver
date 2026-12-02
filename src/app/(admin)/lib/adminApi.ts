@@ -56,6 +56,7 @@ export interface ModuleLifecycleInfo {
     directory: string;
     activeSource?: ModuleSourceCategory;
     localDirectory?: string;
+    localDirectoryPresent?: boolean;
     /** Fixed managed-install path (`<DATA_DIR>/modules/<id>`), independent of active source. */
     managedDirectory?: string;
     localEnabled?: boolean;
@@ -659,4 +660,12 @@ export function postServerRestart() {
     return adminFetch<{ success: boolean; message?: string; restartScheduled?: boolean }>('/server/restart', {
         method: 'POST',
     });
+}
+
+/** Rediscover disk sources without deleting files or migration evidence. */
+export function rescanModules() {
+    return adminFetch<ManagerOperationResult>('/modules/rescan', { method: 'POST', body: '{}' });
+}
+export function forgetLocalModule(moduleId: string) {
+    return adminFetch<ManagerOperationResult>(`/modules/${encodeURIComponent(moduleId)}/forget-local`, { method: 'POST', body: '{}' });
 }

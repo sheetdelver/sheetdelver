@@ -477,3 +477,13 @@ notification-system redesign is deferred.
 See [3D Dice Presentation](dice-presentation.md) and
 [ADR-0039](adr/0039-client-dice-presentation.md) for supported terms, privacy,
 resource cleanup, and architecture boundaries.
+
+## Admin module recovery
+
+Installed modules expose **Rescan sources** and **Forget missing source** alongside
+normal lifecycle controls. Refresh reloads the inventory; rescan revalidates disk
+sources. Unrelated changes update in place. Only a response with
+`restartScheduled: true` opens the shared restart flow. Inactive world checks are
+shown as deferred; explicit source review remains available. Module change events
+invalidate the named module's manifest/styles, preserving unrelated sheet styles.
+See [Module lifecycle](MODULE_LIFECYCLE.md).
