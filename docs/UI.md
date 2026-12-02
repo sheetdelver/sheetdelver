@@ -489,3 +489,9 @@ sources. Unrelated changes update in place. Only a response with
 shown as deferred; explicit source review remains available. Module change events
 invalidate the named module's manifest/styles, preserving unrelated sheet styles.
 See [Module lifecycle](MODULE_LIFECYCLE.md).
+
+Admin Systems shows declared content separately from native prerequisites. The
+content recheck is a bounded, authenticated action for the displayed selected world;
+it reuses lifecycle recovery rather than browser-driven bootstrap. Provider references
+are external links, not server-fetch inputs. Supplemental exclusions remove content
+from caller-visible discovery and UUID resolution; they do not replace permissions.

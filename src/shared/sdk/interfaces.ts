@@ -138,6 +138,12 @@ export interface CompendiumPackDeclaration {
     type: CompendiumPackDocumentType;
     hydrate: boolean;
     fields?: string[];
+    /** References a package in foundry.systems or foundry.modules. */
+    provider?: { kind: 'system' | 'module'; id: string };
+    /** Legacy omission skips absent packs but fails present-pack read errors. */
+    availability?: 'essential' | 'supplemental';
+    /** Feature/content affected when this pack is unavailable. */
+    purpose?: string;
 }
 
 export interface CompendiumPackConfig {

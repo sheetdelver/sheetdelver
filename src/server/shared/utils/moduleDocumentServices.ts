@@ -565,7 +565,7 @@ export function createModuleRequestRuntime(
     const revision = base.world?.snapshot().identity.contextRevision;
     const ensureScope = async () => { await ensureReady(); if (revision !== undefined) base.world?.assertRevision(revision); };
     const documents = createDocumentStore(client, ensureScope);
-    const allowed = (packId: string) => Boolean(client.userId && canReadNativePack(client.userId, packId));
+    const allowed = (packId: string) => Boolean(client.userId && !compendiumStore.getPackExclusion(packId) && canReadNativePack(client.userId, packId));
     const filter = async (rows: Record<string, unknown>[]) => {
         await ensureScope();
         return rows.filter(row => {

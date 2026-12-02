@@ -11,6 +11,7 @@ export interface ModuleReleaseMetadata {
     kind?: SystemModuleInfo['kind'];
     foundry?: SystemModuleInfo['foundry'];
     aliases?: string[];
+    compendiumPacks?: SystemModuleInfo['compendiumPacks'];
     title: string;
     version: string;
     compatibility?: SystemModuleInfo['compatibility'];
@@ -98,6 +99,7 @@ function validateReleaseMetadata(value: unknown): string[] {
         kind: candidate.kind,
         foundry: candidate.foundry,
         aliases: candidate.aliases,
+        compendiumPacks: candidate.compendiumPacks,
         title: candidate.title,
         compatibility: candidate.compatibility,
         permissions: candidate.permissions,
@@ -187,6 +189,7 @@ export function createModuleReleaseManifest(
             ...(info.kind ? { kind: info.kind } : {}),
             ...(info.foundry ? { foundry: info.foundry } : {}),
             ...(info.aliases ? { aliases: info.aliases } : {}),
+            ...(info.compendiumPacks ? { compendiumPacks: info.compendiumPacks } : {}),
             ...(info.compatibility ? { compatibility: info.compatibility } : {}),
             ...(info.permissions ? { permissions: info.permissions } : {}),
             ...(info.dependencies ? { dependencies: info.dependencies } : {}),

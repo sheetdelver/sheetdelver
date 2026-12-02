@@ -180,6 +180,22 @@ export class CompendiumStore {
     private contentRevision = 0;
     private contentResetRevision = 0;
     private contentRevisions = new Map<string, number>();
+    private exclusions = new Map<string, string>();
+
+    /** Current-world availability; disk snapshots never override an exclusion. */
+    public excludePack(packId: string, reason: string): void {
+        this.exclusions.set(packId, reason);
+        this.contentRevisions.set(packId, ++this.contentRevision);
+        this.packs.get(packId)?.variants.clear();
+    }
+
+    public getPackExclusion(packId: string): string | null {
+        return this.exclusions.get(packId) ?? null;
+    }
+
+    public restorePack(packId: string): void {
+        if (this.exclusions.delete(packId)) this.contentRevisions.set(packId, ++this.contentRevision);
+    }
 
     public constructor(private readonly cache: CompendiumPackCache = persistentCache) { }
 
@@ -198,6 +214,7 @@ export class CompendiumStore {
         this.packs.clear();
         this.contentResetRevision = ++this.contentRevision;
         this.contentRevisions.clear();
+        this.exclusions.clear();
     }
 
     /** Core observation fence, independent of metadata, hydration or an adapter.
@@ -223,7 +240,7 @@ export class CompendiumStore {
      * `CompendiumService.hydratePack(...)`; this method must not call any
      * Foundry socket API.
      */
-    public seedPackMetadataFromGameData(gameData: GameDataPackEnvelope | null | undefined, _reason?: string): void {
+    public seedPackMetadataFromGameData(gameData: GameDataPackEnvelope | null | undefined, _reason?: string, replace = false): void {
         if (!gameData) return;
 
         const systemId = gameData.system?.id;
@@ -259,6 +276,14 @@ export class CompendiumStore {
                 seen.add(id);
                 this.setPackMetadata(id, { ...pack, id, source: pack.source || source,
                     packageType: pack.packageType ?? (source === 'game.packs' ? undefined : source) });
+            }
+        }
+        // Full bootstrap/recovery snapshots replace the observed catalog.
+        // Incremental callers retain the additive seed behavior.
+        if (replace) for (const id of this.packs.keys()) {
+            if (!seen.has(id)) {
+                this.excludePack(id, 'pack-missing');
+                this.packs.delete(id);
             }
         }
     }
@@ -402,6 +427,7 @@ export class CompendiumStore {
     public findIndexEntry(uuid: string): CompendiumIndexLookupResult | null {
         const parsed = parseCompendiumUuid(uuid);
         if (!parsed) return null;
+        if (this.exclusions.has(parsed.packId)) return null;
 
         const pack = this.packs.get(parsed.packId);
         if (!pack) return null;
@@ -450,14 +476,18 @@ export class CompendiumStore {
     }
 
     public async getPackRows(systemId: string, packId: string): Promise<CompendiumPackDocument[] | null> {
+        if (this.exclusions.has(packId)) return null;
+        const revision = this.getPackContentRevision(packId);
+        const current = () => !this.exclusions.has(packId) && revision === this.getPackContentRevision(packId);
         const ns = packNamespaceFor(systemId);
         const legacy = await this.cache.get<CompendiumPackDocument[]>(ns, shardKeyFor(packId));
+        if (!current()) return null;
         if (Array.isArray(legacy)) return legacy;
 
         const stable = stableShardKeyFor(packId);
         if (stable === shardKeyFor(packId)) return null;
         const fallback = await this.cache.get<CompendiumPackDocument[]>(ns, stable);
-        return Array.isArray(fallback) ? fallback : null;
+        return current() && Array.isArray(fallback) ? fallback : null;
     }
 
     public async setPackRows(systemId: string, packId: string, documents: CompendiumPackDocument[]): Promise<void> {
@@ -534,6 +564,7 @@ export class CompendiumStore {
     }
 
     private getVariant(packId: string, options: CompendiumIndexOptions = {}): CompendiumIndexVariant | null {
+        if (this.exclusions.has(packId)) return null;
         const pack = this.packs.get(packId);
         if (!pack) return null;
         const fieldKey = fieldKeyFor(options.fields);

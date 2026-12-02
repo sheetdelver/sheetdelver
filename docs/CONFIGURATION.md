@@ -353,3 +353,13 @@ it is not evidence that the package is missing. After Foundry reloads the world 
 SheetDelver reconnects, refresh the Systems view. Optional content never blocks the
 base integration. Required failures use Core's generic support without bypassing
 approved maintenance. [Manifest details](MODULE_MANIFEST.md#native-system-prerequisites).
+
+### Unavailable system content
+
+In Admin → Systems, expand **Declared content** on the selected source to inspect
+provider and pack status. Install, enable or update the provider in Foundry, then
+reload the Foundry world when required. **Recheck world content** uses normal Core
+recovery for that displayed world; it does not restart unrelated services or approve
+a migration. Missing supplemental packs reduce available choices. Essential failures
+must be resolved using the displayed prerequisites/world preparation diagnostics.
+These policies come from the integration manifest; no additional YAML is required.

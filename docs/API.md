@@ -1525,3 +1525,19 @@ without mounting module CSS scope. Automatic Core styles cover text and controls
 in dark/light themes. Other module surfaces retain their normal module styling.
 Single module tabs omit the group caption; their authored label should identify
 the module. Multiple tabs retain a module-title caption.
+
+### System content recheck
+
+`POST /admin/lifecycle/:moduleId/recheck-content` (browser proxy: `/api/admin/lifecycle/:moduleId/recheck-content`) accepts `{ "worldId": "…" }`
+for the selected integration and currently observed world. It requires Admin
+session, CSRF, mutation rate limiting and audit logging. Stale/unrelated selection
+returns 409 without restarting or preparing that world. The existing world recovery
+owner re-reads native metadata and declared contents; migration and integrity gates
+remain in force. A successful response means recovery completed, not that every
+supplemental pack is available. Refresh lifecycle diagnostics afterward.
+
+The Admin lifecycle response includes `contentWorldId` and `contentAvailability`.
+`present` describes native catalog presence, not hydration, script execution or player
+entitlement. Unavailable supplemental packs are excluded; essential failures retain
+preparation diagnostics. Public discovery and request-bound reads still apply native
+caller permissions and current-world fences.

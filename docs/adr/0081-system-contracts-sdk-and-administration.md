@@ -475,3 +475,33 @@ procedure needed there.
 MODULE_MIGRATIONS.md retains C1 historical integrity guidance; native identity now
 uses the shared resolver without a new migration format. Provider-linked compendium
 policy/recheck controls remain C3; no claim that declaring a provider imports its packs.
+
+
+## C3a checkpoint — content availability and scoped recovery
+
+Provider-linked pack declarations now support explicit essential/supplemental policy.
+Legacy absence/read-failure behavior is retained. Exclusions live in the existing
+CompendiumStore and fence cached rows, discovery and UUID/live-fallback reads;
+fresh successful hydration restores availability. Full recovery snapshots remove
+obsolete catalog metadata. Source/world retirement is fatal to the batch, never an
+optional failure. Required source integrity and approved migration gates remain.
+
+Admin reports provider/content state and offers a world-bound content recheck through
+SystemService recovery. The route inherits Admin auth, CSRF, audit and rate limiting;
+stale/unrelated requests fail before recovery. No new polling or process restart.
+The narrow ADR-0075 change is that explicitly supplemental read failures exclude
+content and permit base preparation, rather than blocking the whole integration.
+Essential and legacy present-pack errors keep the existing freshness gate.
+
+C3 remains open for category-constrained additional/alternative content selection and
+its final acceptance. C4–C7 are not implemented by this checkpoint. Contract versions
+remain the C2 branch versions (SDK 3.9.0/module-api 1.8.0); Core release metadata stays
+0.23.0. No native installation or live operator acceptance is claimed.
+
+Verification: maintained full unit suite, TypeScript, focused production lint and
+ADR metadata checks pass. Provider-state matrix exercises no-read exclusion, fresh
+restoration, essential failure, type mismatch, deleted catalog entries and UUID
+fallback suppression. Existing freshness/retirement and authorization suites remain
+green. All seven installed/local manifests validate under the additive rules.
+Admin panel rendered at390/1280 with blocked network; recheck action, no overflow and
+both screenshots inspected. This is isolated UI acceptance, not a live Foundry test.

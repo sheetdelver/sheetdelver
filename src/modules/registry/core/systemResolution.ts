@@ -4,6 +4,23 @@ import { projectNativePackages } from '@server/services/world/FoundryPackageServ
 import { pluginMap, lifecycleStore } from './state';
 import { isModuleEnabledForRuntime } from './internals';
 import type { SystemIdentityDeclaration } from '@shared/contracts/systemRequirements';
+import { compendiumProviderState, type CompendiumAvailabilityDiagnostic } from '@shared/contracts/compendiumRequirements';
+import type { CompendiumPackConfig } from '@shared/sdk/interfaces';
+import { compendiumStore } from '@server/core/compendium/CompendiumStore';
+
+/** Admin-only declaration diagnostics; presence is not hydration or entitlement. */
+export function compendiumAvailabilityFor(info: SystemIdentityDeclaration & { compendiumPacks?: CompendiumPackConfig }): CompendiumAvailabilityDiagnostic[] {
+    const nativeId = worldStateStore.getSystem()?.id;
+    const selected = nativeId ? resolveRegistrySystem(nativeId) : null;
+    const current = selected?.status === 'selected' && selected.integration.id === info.id;
+    const native = nativeRequirementsFor(info);
+    return (info.compendiumPacks?.packs ?? []).map(pack => {
+        const provider = compendiumProviderState(pack, native);
+        const state = !current ? 'not-active' : provider !== 'available' ? `provider-${provider}`
+            : compendiumStore.getPackExclusion(pack.id) ?? (compendiumStore.hasPackMetadata(pack.id) ? 'present' : 'pack-missing');
+        return { id: pack.id, provider: pack.provider, purpose: pack.purpose, availability: pack.availability ?? 'legacy', state };
+    });
+}
 
 /** Read the accepted native inventory, without fetching or maintaining another cache. */
 export function nativeRequirementsFor(info: SystemIdentityDeclaration) {

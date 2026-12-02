@@ -10,6 +10,7 @@ import { parseCombatStatAttributes } from '../../../shared/contracts/combatStatA
 import { validateWorldSettings } from '../../../shared/sdk/world';
 import { declaredNativeSystemIds, validateNativeSystemRequirements } from '../../../shared/contracts/systemRequirements';
 import { SYSTEM_MANIFEST_API_MINIMUM } from '../../../shared/sdk/contractVersions';
+import { validateCompendiumRequirements } from '../../../shared/contracts/compendiumRequirements';
 
 export interface ModuleValidationResult {
     valid: boolean;
@@ -52,6 +53,7 @@ export function validateModuleInfoShape(info: unknown): ModuleValidationResult {
     }
 
     const candidate = info as Partial<SystemModuleInfo>;
+    errors.push(...validateCompendiumRequirements(candidate.compendiumPacks, candidate.foundry));
     const nativeIds = declaredNativeSystemIds({ ...candidate, id: candidate.id ?? '' });
     errors.push(...validateWorldSettings(candidate.worldSettings, [...new Set([...nativeIds, ...nativeIds.map(id => id.toLowerCase())]) ]));
     if ('migrations' in candidate || 'migration' in candidate) errors.push('Migration maps/entries belong in migration.json, not info.json');

@@ -70,6 +70,47 @@ it is rejected for `kind: "system"`. Do not place native package IDs in that arr
 `conflicts` still names incompatible SheetDelver packages. Plugin kind/execution is
 not supported. Existing URLs, CLI names, package IDs and storage paths are unchanged.
 
+
+## Declared content availability
+
+Keep `compendiumPacks.packs` as the single explicit hydration list. Native package
+requirements do not load their packs automatically. New system manifests can link
+a pack to a declared provider and choose its availability policy:
+
+```json
+{
+  "id": "shadowdark-community-content.items",
+  "type": "Item",
+  "hydrate": true,
+  "provider": { "kind": "module", "id": "shadowdark-community-content" },
+  "availability": "supplemental",
+  "purpose": "Additional treasure choices"
+}
+```
+
+The provider must appear in `foundry.systems` or `foundry.modules`, and the pack's
+namespace must match that provider. `essential` stops preparation if its provider,
+pack, document type or fresh read is unavailable. `supplemental` excludes the pack
+and allows base preparation to continue. A required provider may have supplemental
+packs; an optional provider can contain a pack essential to a particular integration.
+Choose deliberately: an essential pack is not made optional by its provider label.
+
+Omitting the new fields preserves the legacy policy: absent packs are skipped;
+failed reads of present packs stop preparation. New policy fields require the
+explicit system contract (module-api 1.8.0). Declarations are bounded and validated;
+duplicate packs, undeclared providers and unsafe field paths fail validation.
+
+Excluded content cannot appear in cached queries, discovery, qualified UUID reads
+or live UUID fallback. Restoration requires a successful fresh read; persisted rows
+are never proof of availability. Foundry permissions still control each caller's
+access. Admin shows provider/content diagnostics and can recheck the selected
+world through normal recovery, without a process restart or new migration approval.
+Package installation/enablement remains a Foundry operation. This does not grant
+entitlements, execute provider scripts, ingest undeclared content, or offer arbitrary
+Admin pack substitution. Supported category selections are the next ADR-0081 C3
+subcheckpoint, not part of this contract yet.
+
+
 ## Operating Modes
 
 The UI manifest can export optional `theme` and `componentStyles` with SDK

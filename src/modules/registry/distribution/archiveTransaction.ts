@@ -240,6 +240,7 @@ function assertReleaseManifestMatches(
         ['version', expected.version, info.version],
         ['kind', expected.kind, info.kind],
         ['foundry', expected.foundry, info.foundry],
+        ['compendiumPacks', expected.kind ? expected.compendiumPacks : info.compendiumPacks, info.compendiumPacks],
         // Old release metadata did not carry aliases; new manifests bind them.
         ['aliases', expected.kind ? expected.aliases : info.aliases, info.aliases],
         ['compatibility', expected.compatibility, info.compatibility],

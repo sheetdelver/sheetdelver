@@ -852,3 +852,17 @@ projects these responsibilities without deleting source files or migration histo
 
 See [Module lifecycle](MODULE_LIFECYCLE.md) for the decision table, recovery and
 limitations. Existing SDK/API versions and environment boundaries remain unchanged.
+
+### Declared content exclusions (ADR-0081)
+
+The existing CompendiumStore owns current-world exclusion state alongside metadata
+and content revisions; there is no second registry or availability polling loop.
+CompendiumService evaluates declared providers from the accepted native package
+snapshot, then freshly reads eligible packs. Supplemental failures exclude reads
+and discovery until fresh recovery; essential/legacy read failures retain the
+preparation gate. A scope conflict always retires the batch. Full world recovery
+replaces catalog metadata, so deleted packs cannot keep stale entries alive.
+Request authorization remains independent of availability. Admin content recheck
+uses SystemService's existing recovery owner and requires the displayed world to
+match the selected integration. It never installs native content or grants migration
+approval. See [ADR-0081](adr/0081-system-contracts-sdk-and-administration.md).

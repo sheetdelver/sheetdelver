@@ -322,6 +322,9 @@ async function runAdminModuleRouteSmokeTests() {
     assertMutationChain(routeMap, 'post', '/sources/:sourceId/modules/:moduleId/upgrade');
     assertMutationChain(routeMap, 'post', '/server/restart');
     assertMutationChain(routeMap, 'post', '/modules/rescan');
+    assertMutationChain(routeMap, 'post', '/lifecycle/:moduleId/recheck-content');
+    const recheckDenied = await invokeHandler(getLastHandler(routeMap, 'post', '/lifecycle/:moduleId/recheck-content'), { params: { moduleId: 'unrelated' }, body: { worldId: 'old-world' } } as any);
+    assert.equal(recheckDenied.statusCode, 409, 'inactive or stale content requests do not recover another world');
     assertMutationChain(routeMap, 'post', '/modules/:moduleId/forget-local');
 
     const archiveRoute = '/manager/:moduleId/archive/dry-run/install';

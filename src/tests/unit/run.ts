@@ -117,6 +117,7 @@ import { run as runAdminSystemModuleRoutes } from './routing/admin-system-module
 // ── compendium ────────────────────────────────────────────────────────────────
 import { run as runCompendiumStore } from './compendium/compendium-store.test';
 import { run as runCompendiumService } from './compendium/compendium-service.test';
+import { run as runCompendiumAvailability } from './compendium/compendium-availability.test';
 import { run as runCompendiumHydrate } from './compendium/compendium-hydrate.test';
 import { run as runModuleContextCompendiumPacks } from './compendium/module-context-compendium-packs.test';
 
@@ -300,6 +301,7 @@ async function runAllUnitTests() {
     await runCompendiumStore();
     await runCompendiumService();
     await runCompendiumHydrate();
+    await runCompendiumAvailability();
     await runModuleContextCompendiumPacks();
     await runClientSocketTransport();
     runDisconnectDiagnostics();

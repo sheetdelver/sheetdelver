@@ -245,13 +245,18 @@ export class WorldBootstrapper {
         this.createCompendiumService = deps.createCompendiumService ?? ((transport) => new CompendiumService({
             transport,
             store: compendiumStore,
+            nativeRequirements: () => {
+                const nativeId = worldStateStore.getSystem()?.id;
+                const info = nativeId ? selectSystemIntegration(this.getRegisteredModules(), nativeId) : null;
+                return info?.status === 'selected' ? evaluateNativeRequirements(info.integration, projectNativePackages(worldStateStore.getGameDataSnapshot())) : undefined;
+            },
         }));
         this.seedPackMetadata = deps.seedPackMetadata ?? ((gameData) => {
             // Passive seed of pack metadata from the bootstrap envelope.
             // Per ADR-0021 this records which packs exist; it does NOT issue
             // any transport calls. Hydration of index rows or documents is
             // module-driven via CompendiumService.hydratePacks(...).
-            compendiumStore.seedPackMetadataFromGameData(gameData, 'world-bootstrap');
+            compendiumStore.seedPackMetadataFromGameData(gameData, 'world-bootstrap', true);
         });
         this.getSystem = deps.getSystem ?? (() => worldStateStore.getSystem());
         this.getCurrentWorldId = deps.getCurrentWorldId ?? (() => worldStateStore.getCurrentWorldId());

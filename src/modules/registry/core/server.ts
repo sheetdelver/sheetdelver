@@ -45,7 +45,7 @@ export interface RegisteredModuleRuntimeInfo {
 
 /** Admin inventory includes physically present packages even when no code may load. */
 export interface ModuleInventoryEntry extends Omit<RegisteredModuleRuntimeInfo, 'info'> {
-    info: Pick<SystemModuleInfo, 'id' | 'title' | 'experimental' | 'aliases' | 'foundry'>;
+    info: Pick<SystemModuleInfo, 'id' | 'title' | 'experimental' | 'aliases' | 'foundry' | 'compendiumPacks'>;
     managedDirectoryPresent: boolean;
 }
 

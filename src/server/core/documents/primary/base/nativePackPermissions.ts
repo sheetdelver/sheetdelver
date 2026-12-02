@@ -37,6 +37,7 @@ export function canReadNativePackForSubject(subject: DocumentAccessSubject, gene
 
 /** Same native role/pack policy for all document kinds; cached rows confer no access. */
 export function canReadNativePack(userId: string, packId: string): boolean {
+    if (compendiumStore.getPackExclusion(packId)) return false;
     const subject = userStore.get(userId) ? userStore.createAccessSubject(userId) : null;
     const metadata = compendiumStore.getPackMetadata(packId);
     if (!subject || !metadata) return false;

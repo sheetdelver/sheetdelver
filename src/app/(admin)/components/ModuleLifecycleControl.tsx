@@ -19,6 +19,7 @@ import {
     rescanModules,
     forgetLocalModule,
     postLifecycleAction,
+    adminFetch,
     type ModuleLifecycleInfo,
 } from '../lib/adminApi';
 import ModuleDetailPanel from './ModuleDetailPanel';
@@ -182,6 +183,18 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
     }, [isAuthenticated, logout]);
 
     useEffect(() => { loadModules(); }, [loadModules]);
+    const recheckContent = async (mod: ModuleLifecycleInfo) => {
+        setOperationInProgress(`content:${mod.moduleId}`);
+        const result = await adminFetch(`/lifecycle/${encodeURIComponent(mod.moduleId)}/recheck-content`, {
+            method: 'POST', body: JSON.stringify({ worldId: mod.contentWorldId }),
+        });
+        if (result.sessionExpired) logout();
+        else {
+            await loadModules();
+            if (!result.ok) setError(result.error ?? 'Content recheck failed');
+        }
+        setOperationInProgress(null);
+    };
     useEffect(() => {
         if (modules.length > 0 && onModulesLoaded) onModulesLoaded(modules);
     }, [modules, onModulesLoaded]);
@@ -277,7 +290,8 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
                             key={entry.key}
                             entry={entry}
                             activeSystemId={activeSystemId}
-                            operationInProgress={operationInProgress === entry.key}
+                            operationInProgress={Boolean(operationInProgress)}
+                            onRecheck={() => void recheckContent(entry.mod)}
                             onToggle={() => handleToggle(entry)}
                             onForget={() => void recoverSources(entry.mod.moduleId)}
                             onOpenDetail={() => selectManually(entry.key)}
@@ -316,6 +330,7 @@ interface ModuleCardProps {
     entry: CardEntry;
     activeSystemId: string | null;
     operationInProgress: boolean;
+    onRecheck: () => void;
     onToggle: () => void;
     onForget: () => void;
     onOpenDetail: () => void;
@@ -323,7 +338,7 @@ interface ModuleCardProps {
 
 function ModuleCard({
     entry, activeSystemId, operationInProgress,
-    onToggle, onOpenDetail, onForget,
+    onToggle, onOpenDetail, onForget, onRecheck,
 }: ModuleCardProps) {
     const { mod, cardSource, sourceEnabled, otherSourceEnabled, status, health } = entry;
     const isLocal = cardSource === ModuleSourceCategory.Local;
@@ -412,7 +427,8 @@ function ModuleCard({
                     )}
 
                     {(!cardSource || cardSource === mod.activeSource) && mod.nativeRequirements && <NativePrerequisitesPanel
-                        requirements={mod.nativeRequirements} supportedSystems={mod.supportedSystems} enabled={mod.enabled} />}
+                        requirements={mod.nativeRequirements} supportedSystems={mod.supportedSystems} enabled={mod.enabled}
+                        content={mod.contentAvailability} onRecheck={onRecheck} busy={Boolean(operationInProgress)} />}
 
                     {/* Health */}
                     {cardSource && cardSource !== mod.activeSource && <p className="mt-2 text-sm font-semibold">Inactive {cardSource} source — {mod.activeSource ?? 'another source'} is selected</p>}

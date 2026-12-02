@@ -1,4 +1,5 @@
-import { nativeRequirementsFor } from '@modules/registry/core/systemResolution';
+import { nativeRequirementsFor, compendiumAvailabilityFor, resolveRegistrySystem } from '@modules/registry/core/systemResolution';
+import { worldStateStore } from '@server/core/world/WorldStateStore';
 import { declaredNativeSystemIds } from '@shared/contracts/systemRequirements';
 import { affectsWorld, moduleImpactSnapshot, modulePresentationChanged } from '@server/services/modules/ModuleOperationImpact';
 /**
@@ -122,6 +123,28 @@ export function registerAdminModuleRoutes(opts: RegisterAdminModuleRoutesOptions
         } catch (error) { res.status(409).json({ error: getErrorMessage(error) }); }
     });
 
+    // Same lifecycle/recovery owner, no second observer or process restart.
+    adminRouter.post('/lifecycle/:moduleId/recheck-content', requireAdminAccountExists, requireAdminAuth, requireAdminCsrf, auditAdminAction, async (req, res) => {
+        const id = readRequestModuleId(req, res);
+        if (!id) return;
+        const worldId = worldStateStore.getCurrentWorldId();
+        const nativeId = worldStateStore.getSystem()?.id;
+        const selected = nativeId ? resolveRegistrySystem(nativeId) : null;
+        if (!worldId || req.body?.worldId !== worldId || selected?.status !== 'selected' || selected.integration.id !== id) {
+            res.status(409).json({ error: 'This system is not selected for the displayed world. Refresh Systems before retrying.' }); return;
+        }
+        try {
+            const { systemService } = await import('@server/services/world/SystemService');
+            await systemService.recoverOrBootstrap();
+            if (worldStateStore.getCurrentWorldId() !== worldId) {
+                res.status(409).json({ error: 'The world changed during recheck. Refresh Systems for its current status.' }); return;
+            }
+            res.json({ success: true });
+        } catch {
+            res.status(409).json({ error: 'Content recheck could not complete. Review Foundry prerequisites and world preparation diagnostics. No migration approval was granted.' });
+        }
+    });
+
     /** Reject decoded separators and other non-slug IDs before registry mutation. */
     function readRequestModuleId(req: express.Request, res: express.Response): string | null {
         const raw = Array.isArray(req.params.moduleId) ? req.params.moduleId[0] : req.params.moduleId;
@@ -224,6 +247,8 @@ export function registerAdminModuleRoutes(opts: RegisterAdminModuleRoutesOptions
                         return {
                             moduleId: m.info.id,
                             supportedSystems: declaredNativeSystemIds(m.info),
+                            contentWorldId: worldStateStore.getCurrentWorldId(),
+                            contentAvailability: compendiumAvailabilityFor(m.info),
                             ...(m.info.foundry ? { nativeRequirements: nativeRequirementsFor(m.info) } : {}),
                             title: m.info.title,
                             directory: m.directory,

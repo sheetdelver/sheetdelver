@@ -1217,3 +1217,13 @@ world checks run on relevant activation. Do not depend on installation importing
 or initializing your adapter. WorldBootstrapper retains initialization ownership.
 [Module lifecycle](MODULE_LIFECYCLE.md) describes source recovery and scoped
 restarts. This host behavior adds no SDK exports or required compatibility floor.
+
+### Optional content providers
+
+For SDK 3.9.0 / module-api 1.8.0 explicit systems, associate each optional content
+pack with its declared native provider and choose `availability: "supplemental"`.
+Use `essential` only when the integration cannot prepare correctly without those
+rows. Keep base behavior usable when a supplemental query returns no rows. See
+[manifest content availability](MODULE_MANIFEST.md#declared-content-availability).
+Do not use persisted rows, a fully qualified UUID or browser-side fetch to bypass
+an exclusion. Package presence is not a promise that native scripts are running.
