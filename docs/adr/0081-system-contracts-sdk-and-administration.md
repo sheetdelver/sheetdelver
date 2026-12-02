@@ -676,3 +676,35 @@ linger. All results released and cancellation removed remaining meshes. The sett
 capture was inspected. This is isolated acceptance, not a device-performance promise.
 Public authoring/API/UI/dice/architecture guides describe the optional intent;
 manifest/configuration/release procedures need no new fields for dice staging.
+
+## C3b policy checkpoint — supported content categories
+
+The first C3b slice establishes an internal, pure selection policy. It is not yet
+accepted manifest syntax or an Admin/SDK feature. Each category lists finite,
+author-supported candidate pack IDs, defaults, a document type and either additional
+or alternative selection behavior. Candidates must already be provider-linked,
+fully hydrated supplemental declarations. Required and legacy declarations remain
+outside categories and cannot be disabled by a content choice. One pack belongs to
+at most one category, so conflicting selection or schema policies are rejected.
+
+Each category declares bounded required-field paths and value types, with optional
+native document subtypes. Fresh full documents must satisfy those structural checks
+before selected contents are published. This does not execute native hooks or prove
+system-rule equivalence. Empty packs are valid empty content; rejected documents
+must exclude their pack rather than publish a partially validated subset. Canonical
+UUIDs and author manifests remain unchanged. No provider-wide ingestion is implied.
+
+Selections have bounded counts, strict category/candidate IDs and deterministic
+manifest ordering. Empty alternative selections remove only optional category
+content; additional selections retain author defaults. Unknown categories or removed
+candidates require explicit review. Lifecycle adoption must distinguish invalid
+Admin submissions from stale persisted intent: the latter needs visible diagnostics
+and optional-category exclusion, not a new whole-world migration blocker or silent
+substitution of an unrelated pack. Persisted intent must survive for correction.
+
+Focused policy tests cover required-input preservation, replacement/addition/empty
+choices, stale and malformed selections, bounds, shared candidates, prototype paths,
+subtype/field validation and immutable input. C3b remains open for durable scoped
+preferences, lifecycle hydration/exclusion, caller-filtered category reads and the
+Admin selection flow. Public guides describe only implemented capabilities until
+those owners adopt the policy; this checkpoint adds no public contract or version.
