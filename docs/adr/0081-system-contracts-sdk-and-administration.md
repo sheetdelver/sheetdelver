@@ -1,6 +1,6 @@
 # ADR-0081: System contracts, SDK capabilities and administration
 
-**Status:** Accepted — implementation authorized in numbered checkpoints
+**Status:** Implemented — C0–C7 local checkpoints complete; operator review and coordinated publication pending
 **Date:** 2026-12-02
 
 ---
@@ -336,12 +336,14 @@ isolated data/config and local test services; never default production-connected
 - [x] C4b clock/context and dependency coverage decisions; bounded stored-clock API.
 - [x] C5 optional status and explicitly linked dice presentation.
 - [x] C6 cleanup/settings investigation; reuse bounded tools, no broad purge selected.
-- [ ] C7 system adoption, public guides, final acceptance and release matrix.
+- [x] C7 system adoption, public guides, isolated integration checks and release matrix.
+- [ ] Live operator review of provider/content choices and shared presentation.
+- [ ] Separately authorized coordinated publication and remote CI.
 
 The original planning baseline used read-only source inspection and isolated packaging
 reproduction. Implementation and acceptance evidence is recorded in the checkpoints below. Planning
-validation is ADR metadata and document-link checks. No application/SDK/system version
-has changed.
+validation was ADR metadata and document-link checks. Application and system release
+versions remain unchanged; implemented contract increments are recorded above.
 
 ## Explicit exclusions and retained decisions
 
@@ -763,8 +765,8 @@ UI3.7 versus release baselines3.8/1.7/3.6. Application metadata remains0.23.0.
 
 ## C7 adoption inventory — December 2
 
-Core checkpoints C0–C6 are implemented and locally committed. System adoption
-remains open; the following inventory does not claim those repositories changed.
+The following inventory records the pre-adoption baseline. The completed local
+adoption checkpoint below records the final requirements and verification.
 
 | Integration | Current module version | Current Core minimum | Current module / UI API minimum | Adoption boundary |
 | --- | --- | --- | --- | --- |
@@ -790,3 +792,54 @@ or complete the concentration dependency graph.
 Documentation reconciliation also closes stale publication wording for ADR-0077
 (Core 0.22.4 tag/changelog and operator release report) and the authoring guide's
 old G8 hold (supporting Core 0.19.7). Historical verification limits remain.
+
+
+## C7 implementation checkpoint — four-system adoption
+
+The authorized module checkpoints are local and unpublished:
+
+| Integration | Owning checkpoint / ADR | Core floor change | Module / UI API floor change |
+| --- | --- | --- | --- |
+| Shadowdark | `1f4fbf7`, ADR-0016 | 0.22.3 → 0.24.0 | 1.7 → 1.8 / 3.6 unchanged |
+| Mörk Borg | `dfaee50`, ADR-0006 | 0.19.3 → 0.24.0 | 1.5 → 1.8 / 3.2 unchanged |
+| D&D | `606c036`, ADR-0006 | 0.19.3 → 0.24.0 | 1.5 → 1.8 / 3.1 → 3.7 |
+| CoC7 | `4e2be6b`, ADR-0003 | 0.22.3 → 0.24.0 | 1.7 → 1.8 / 3.6 unchanged |
+
+All declare explicit system identity and native minimum versions without upper
+caps. Existing system packs retain essential availability. Shadowdark declares
+optional community monsters (selected by default) and artwork; its parked native
+4.1 mechanics plan remains untouched in the original checkout. Mörk Borg marks
+multi-roll attack/defence messages as linked without changing roll execution.
+D&D supports eight explicitly selected Item-pack categories from PHB/DMG/MM,
+initially unselected, with verified structural schemas and unchanged permission
+and native-source filters. D&D's qualified conditions supply optional dashboard
+badges, and narrative editing adopts direct entry with awaited save/retry.
+CoC7 explicitly matches native `CoC7` without inventing optional content consumers.
+
+All four pass the maintained module checker, including typing, import boundaries,
+styles and entry bundling, against actual branch contracts in an isolated workspace
+with candidate Core metadata 0.24.0. Compatibility checks also verify rejection on
+0.23.0. Actual archives build from isolated source copies, including Shadowdark's
+migration hooks. These are test artifacts with unchanged module release versions,
+not replacements for published archives or proof of installed-world acceptance.
+
+D&D's maintained 9 tooling suites and 84 module suites pass; Mörk Borg's 19 and
+CoC7's three source suites plus their tooling pass. Affected Shadowdark content,
+presentation and migration tests pass. D&D's actual modal and shared editor pass
+isolated browser checks at 390px and 1280px for direct edit, pending controls,
+retained draft after failure and retry; final captures were visually inspected.
+Module-owned ADRs record detailed evidence. No native rules-parity claim is added.
+
+Each module updates its manifest, assertions, agent guidance, public documentation,
+changelog and CI/release toolchain pin. Core public guides already document the
+implemented exports; no new contract increment is introduced by adoption. Core
+metadata remains 0.23.0, module versions remain unchanged, and no pushes, tags or
+releases were performed. Module CI targets v0.24.0 and therefore requires Core's
+separately authorized publication first; remote CI has not been claimed as passed.
+
+Ready for operator review: native provider diagnostics, optional content selection
+and recovery, dashboard badges, direct editing and linked dice. Selected C0–C7
+implementation is complete. Publication remains separate. Module-specific timed
+effects and Unconscious's Prone rider still require rules work despite the now
+available clock/keepId capabilities; the concentration graph remains partial.
+Do not convert these limitations into an automatic new Core or module work queue.
