@@ -1,4 +1,4 @@
-# Module installation, activation and recovery
+# System integration installation, activation and recovery
 
 Core manages packages independently of the world they serve. Installing or
 updating an unrelated module does not restart the running world or perform its
@@ -25,7 +25,8 @@ An unfinished approved maintenance job still requires its recovery procedure.
 | Change a source whose code was loaded earlier | Restart when that source next activates, before reusing its code |
 
 A temporary Foundry disconnection does not make a retained world irrelevant.
-Primary IDs and declared aliases participate in impact detection. Package
+Explicit Foundry system declarations participate in impact detection; legacy
+integrations retain ID/alias matching. Package
 commands and world activation are serialized; normal world reads are not put
 into maintenance for unrelated package work.
 
@@ -37,7 +38,7 @@ that source. World writes always require the existing exact review and approval.
 
 ## Recover local development sources
 
-In **Admin → Modules → Installed**, use **Rescan sources** after moving, restoring
+In **Admin → Systems → Installed**, use **Rescan sources** after moving, restoring
 or editing a checkout. **Refresh** only reloads the current inventory/status.
 
 A missing selected source stays unavailable; Core does not silently select its
@@ -79,10 +80,30 @@ silence an error, since that would lose source and enabled intent. An unreadable
 transaction receipt, a missing previous package, or package files changed after
 the interrupted operation requires inspection of the retained recovery files. Core does not claim a rollback it cannot prove.
 
+## Choose the appropriate recovery action
+
+- **Rescan sources / Forget missing source** repairs local inventory, preserving
+  files and migration history. It does not erase a live system's world state.
+- **Recheck world content** refreshes the selected integration through normal world
+  recovery after correcting its Foundry providers. See
+  [native prerequisites and content](CONFIGURATION.md#system-integrations-and-native-prerequisites).
+- **Clean retained package files** applies to a completed upgrade job. Its confirmation
+  removes that job's retained deployment files, preserving the journal and world data.
+  This is not a world backup or undo operation.
+- **Cache → Refresh** reloads cache information. It does not clear cached documents.
+
+Do not delete archive/staging folders merely because they appear old or unused.
+An unfinished transaction or maintenance job may still need them. Use its reviewed
+recovery flow; preserve the files when their ownership is unclear. Application
+configuration remains in [settings YAML and environment](CONFIGURATION.md), while
+native world rules remain in Foundry and player preferences in their settings UI.
+
 ## Boundaries
 
 Core owns discovery, package recovery, selection and activation. Modules retain
-system rules; their SDK/runtime interfaces are unchanged. There is no general
+system rules; the [manifest guide](MODULE_MANIFEST.md) describes native requirements
+and the legacy transition. Public `/modules` routes and storage paths retain their
+existing names. There is no general
 adapter hot reload: Node can retain imported dependency graphs even after a
 registry cache clear. Changed previously imported code therefore requires a
 supervised restart at relevant activation. Unrelated browser invalidations clear

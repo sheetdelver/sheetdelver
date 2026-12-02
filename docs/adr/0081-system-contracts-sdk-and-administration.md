@@ -336,7 +336,7 @@ isolated data/config and local test services; never default production-connected
 - [ ] C4a editor and effect-ID capabilities.
 - [x] C4b clock/context and dependency coverage decisions; bounded stored-clock API.
 - [ ] C5 optional status and linked dice presentation.
-- [ ] C6 cleanup/settings investigation and disposition of concrete proposals.
+- [x] C6 cleanup/settings investigation; reuse bounded tools, no broad purge selected.
 - [ ] C7 system adoption, public guides, final acceptance and release matrix.
 
 Current evidence is read-only source inspection and the previously isolated packaging
@@ -606,3 +606,26 @@ Public API, authoring and architecture guides describe the contract. No manifest
 configuration, UI or release-procedure change is needed for this server capability.
 SDK 3.9 / module-api 1.8 are the existing branch targets; Core remains 0.23.0.
 Dependency findings close the investigation, not D&D automatic-cleanup coverage.
+
+## C6 investigation checkpoint — existing tools and remaining boundaries
+
+Source review covered the Admin router, lifecycle routes and controls, cache panel,
+upgrade cleanup service, orphan-token service and configuration/settings ownership.
+This is an inventory of implemented controls, not a new production acceptance run.
+
+| Operator task | Existing owner / disposition |
+| --- | --- |
+| Directory moved, removed or repaired | Systems: rescan sources and forget an absent local record (ADR-0079). Keep installed files, enabled intent and migration evidence. |
+| Missing or restored native content | C3a provider diagnostics and world-scoped recheck use normal recovery. A second cache-clearing endpoint is unnecessary. C3b selections remain open. |
+| Inspect persisted cache | CacheInfoPanel and authenticated `/admin/cache` are read-only. Refresh reloads evidence; it does not purge source or prepared data. |
+| Release retained completed-upgrade files | `cleanupRetainedUpgradeFiles` accepts only completed jobs, limits paths to direct archive-root children and rejects symlinks. It preserves the journal and marks cleanup complete. Existing UI previews the job and confirms removal. |
+| Unreferenced failed-install staging | No general deletion tool selected. A directory name/age does not prove it is unreferenced by transaction or recovery evidence. Preserve it until an explicit reference inventory justifies a future bounded proposal. |
+| Orphan tokens | Existing reviewed cleanup checks exact token identity, fresh native actor absence, Admin authority and world scope, then reads back deletion. Batch results distinguish deleted, uncertain and unattempted targets; uncertain writes are not replayed. |
+| General settings | Deployment YAML/environment, native Foundry world settings and player/system UI settings have separate owners. No demonstrated need justifies an unrestricted Admin JSON editor or another settings registry. |
+
+No additional destructive tool is selected by this audit. The source controls use
+the existing Admin network/origin/session and mutation CSRF/audit boundaries; this
+inventory is not a claim that every historical Admin route has identical rate-limit
+policy or a fresh security review. New C3 operations retain their explicit mutation
+limiter. Broader cleanup, configuration editing and backup/undo remain separate
+proposals requiring concrete targets and operator review.
