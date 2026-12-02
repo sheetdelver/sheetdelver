@@ -326,6 +326,11 @@ host key.
 
 ## Independent world monitoring
 
+No existing world cache is required. A fresh data directory starts with an empty
+world list; Core discovers the live world and prepares its runtime through the
+normal connection flow. The optional imported Setup-world list is separate from
+live runtime state. Setup configures the instance, not a required cache.
+
 Core starts monitoring Foundry at service startup, including when Foundry is in
 Setup and no SheetDelver browser is open. Setup status is checked every five
 seconds; a launched world enters the normal service-account connection and

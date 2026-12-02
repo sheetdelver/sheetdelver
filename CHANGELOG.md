@@ -1,6 +1,7 @@
 # Releases
 
 ## Unreleased
+- Start without cached worlds
 - Restore disabled-module Core fallback
 - Require explicit module enablement
 - Recover renamed development imports

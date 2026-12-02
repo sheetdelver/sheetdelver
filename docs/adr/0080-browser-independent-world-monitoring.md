@@ -78,3 +78,25 @@ SheetDelver browser tabs closed, then inspection of the already-prepared runtime
 Public API/SDK/configuration contracts and versions are unchanged. Architecture and
 configuration guidance describe the new ownership and monitoring cadence. No UI
 or screenshot changes are required.
+
+## Addendum — fresh-instance startup, 2026-12-02
+
+The manager still refused to launch Core/Next unless cache/core/worlds.json
+already existed. Its suggestion to run setup was incorrect: setup configures
+the instance and Admin bootstrap, not world snapshots. This gate prevented the
+independent monitor from running on a fresh instance.
+
+Remove the manager gate; retain SetupManager's existing empty-cache behavior and
+optional snapshot-import persistence. Live bootstrap seeds WorldStateStore rather
+than writing this imported world list. Missing cache is an expected debug message,
+not a warning requiring intervention. Service-account, admission, maintenance and
+readiness checks remain with their existing owners.
+
+The managed-bootstrap regression reproduces the former failure, then verifies
+both dev and start reach Core/Next launch with no worlds cache. Child launches
+are intercepted in a copied workspace, so this does not claim a native Foundry
+or production-build test. A separate subprocess uses the real SetupManager to
+load the empty cache and persist/reload an optional imported world. The existing
+timer-driven Setup-to-world test also passes without browser requests. Existing
+review data and user services are left intact; native operator acceptance remains
+as described above.

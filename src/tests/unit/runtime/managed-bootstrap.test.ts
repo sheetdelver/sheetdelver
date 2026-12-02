@@ -39,7 +39,58 @@ export function run(): void {
             assert.equal(fs.existsSync(path.join(upgrades, 'maintenance.json')), false, 'generation must not restore runtime maintenance');
             if (existingJournal) assert.equal(fs.readFileSync(path.join(upgrades, 'jobs/pending.json'), 'utf8'), 'unreadable legacy fixture');
         }
+        fs.rmSync(upgrades, { recursive: true, force: true });
+        // Exercise the real manager up to its child-launch boundary. Intercept
+        // spawn before either service can open ports or contact an upstream.
+        const launchProbe = path.join(workspace, 'launch-probe.mjs');
+        fs.writeFileSync(launchProbe, `
+import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+import { EventEmitter } from 'node:events';
+let launches = 0;
+childProcess.spawn = (command, args, options) => {
+    assert.equal(options.env.SHEET_DELVER_DATA, process.env.SHEET_DELVER_DATA);
+    if (++launches === 1) {
+        assert.equal(command, 'npx');
+        assert.equal(args.at(-1), 'src/server/index.ts');
+        return new EventEmitter();
+    }
+    assert.match(command, /node_modules[/\\\\].bin[/\\\\]next$/);
+    assert.equal(args[0], process.argv[2]);
+    console.log('CACHELESS_SERVICE_LAUNCH_PASS');
+    process.exit(0);
+};
+syncBuiltinESMExports();
+`);
+        for (const command of ['dev', 'start']) {
+            assert.equal(fs.existsSync(path.join(dataDir, 'cache/core/worlds.json')), false);
+            const result = spawnSync(process.execPath, ['--import', launchProbe, '--import', 'tsx', 'src/scripts/start-server.ts', command], {
+                cwd: workspace, env: { ...env, NODE_ENV: 'test', SHEET_DELVER_DATA: dataDir }, encoding: 'utf8', timeout: 30_000,
+            });
+            assert.equal(result.status, 0, `${command} failed without cached worlds:\n${result.stdout}\n${result.stderr}`);
+            assert.match(result.stdout, /CACHELESS_SERVICE_LAUNCH_PASS/);
+        }
+        // The optional import cache must accept absence and a later snapshot.
+        const cacheProbe = path.join(workspace, 'cache-probe.ts');
+        fs.writeFileSync(cacheProbe, `
+import assert from 'node:assert/strict';
+import { initDataDir } from './src/server/core/paths';
+import { SetupManager } from './src/server/core/world/SetupManager';
+initDataDir(process.env.SHEET_DELVER_DATA!);
+assert.deepEqual(await SetupManager.loadCache(), { worlds: {}, currentWorldId: null });
+const world = { worldId: 'new-world', worldTitle: 'New world', systemId: 'fixture',
+    worldDescription: null, backgroundUrl: null, users: [{ _id: 'gm', name: 'GM', role: 4 }],
+    lastUpdated: new Date().toISOString() };
+await SetupManager.saveCache(world);
+assert.deepEqual(await SetupManager.loadCache(), { worlds: { 'new-world': world }, currentWorldId: 'new-world' });
+`);
+        const cacheResult = spawnSync(process.execPath, ['--import', 'tsx', cacheProbe], {
+            cwd: workspace, env: { ...env, NODE_ENV: 'test', SHEET_DELVER_DATA: dataDir }, encoding: 'utf8', timeout: 30_000,
+        });
+        assert.equal(cacheResult.status, 0, `empty-cache snapshot persistence failed:\n${cacheResult.stdout}\n${cacheResult.stderr}`);
         console.log('managed-bootstrap: clean alias generation and runtime-recovery isolation PASS');
+        console.log('managed-bootstrap: cacheless dev/start launch and optional snapshot persistence PASS');
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
 }
 

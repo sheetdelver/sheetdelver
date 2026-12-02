@@ -130,6 +130,11 @@ without duplicating validation or changing maintenance admission (CR64-28).
 
 ### 3.3 World-Ready Bootstrap Gates
 
+Process startup does not require a cached world snapshot. `SetupManager` treats
+an absent cache as an empty world list; Core's independent transport controller
+discovers Foundry and initiates the existing bootstrap owner. Cache presence is
+neither a startup prerequisite nor evidence of live readiness.
+
 `SystemService.bootstrap()` blocks world readiness on the data the platform needs before serving user workflows:
 
 1. Module discovery and compendium hydration from each module's `info.json`.

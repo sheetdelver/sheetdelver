@@ -4,7 +4,7 @@ import path from 'path';
 import yaml from 'js-yaml';
 import { config as loadDotEnv } from 'dotenv';
 import { spawn, ChildProcess } from 'child_process';
-import { resolveDataDir, initDataDir, getConfigFilePath, getCacheDir, getDataDir } from '../server/core/paths';
+import { resolveDataDir, initDataDir, getConfigFilePath, getDataDir } from '../server/core/paths';
 import { configureServerFileLogging } from '../server/observability/ServerFileLogger';
 import { resolveAdminOrigin } from '../shared/security/adminOrigin';
 import { generateModuleUIRegistry, watchModuleUIRegistry } from './module-ui-registry';
@@ -90,18 +90,8 @@ if (command !== 'build' && command !== MANAGED_CONFIG_COMMAND) {
 // inherited NODE_ENV. The manager owns the npm command-to-environment mapping.
 const runtimeNodeEnv = command === 'dev' ? 'development' : 'production';
 
-// Build/config generation do not start Core and therefore need no world cache.
-if (command !== 'build' && command !== MANAGED_CONFIG_COMMAND) {
-    const CACHE_PATH = path.join(getCacheDir(), 'core', 'worlds.json');
-
-    if (!fs.existsSync(CACHE_PATH)) {
-        logger.error('\n\x1b[31m[CRITICAL] Cache Missing: World data not found.\x1b[0m');
-        logger.error('The application cannot start without initial world data.');
-        logger.error('Please run the setup script to initialize the cache:');
-        logger.error('\n    \x1b[36mnpm run setup\x1b[0m\n');
-        process.exit(1);
-    }
-}
+// Cached worlds are optional snapshots. Core owns live discovery and must start
+// even on first use, while Foundry is in Setup or temporarily unavailable.
 
 let coreProcess: ChildProcess | null = null;
 let shellProcess: ChildProcess | null = null;

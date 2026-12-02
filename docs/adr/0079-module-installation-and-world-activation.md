@@ -222,9 +222,10 @@ or manifest was modified to compensate for host behavior.
 
 The independent world monitor is tracked separately in
 [ADR-0080](0080-browser-independent-world-monitoring.md). A fresh data directory
-also exposed a manager prerequisite for cache/core/worlds.json: startup fails
-before Core can discover Foundry. Copying a previous local review cache unblocked
-testing only; removing that prerequisite remains an open lifecycle follow-up.
+also exposed an obsolete manager prerequisite for cache/core/worlds.json. Copying
+a previous local review cache initially unblocked testing. The December 2
+ADR-0080 addendum removes that prerequisite and verifies cacheless startup;
+copying or importing worlds is no longer required.
 
 These addenda amend the earlier closeout and manual-restart limitation. They do
 not mark the entire operator acceptance checklist complete or authorize a release.
