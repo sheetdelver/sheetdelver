@@ -1,8 +1,11 @@
 import { strict as assert } from 'node:assert';
+import express from 'express';
+import type { AddressInfo } from 'node:net';
 import type { AppConfig } from '@shared/interfaces';
 import {
     getAdminLoginRateLimitSettings,
     isAdminLoginProtectionEnabled,
+    createAdminModuleMutationLimiter,
 } from '@server/middleware/rateLimiters';
 
 const testConfig: AppConfig = {
@@ -88,6 +91,43 @@ async function runAdminRateLimiterTests(): Promise<void> {
         'An unspecified environment should fail closed instead of assuming development'
     );
 
+    // Real HTTP middleware: all module mutation aliases share one budget, while
+    // polling and another verified client remain available. Raw headers cannot
+    // replace the address established by the trusted ingress middleware.
+    const app = express();
+    const config = structuredClone(testConfig);
+    let address: string | undefined = '192.0.2.1';
+    let downstream = 0;
+    app.use((req, _res, next) => { req.clientAddress = address; next(); });
+    app.use(['/modules', '/manager', '/lifecycle', '/catalog'], createAdminModuleMutationLimiter(config));
+    app.use((_req, res) => { downstream++; res.sendStatus(401); });
+    const server = app.listen(0, '127.0.0.1');
+    try {
+        await new Promise<void>(resolve => server.once('listening', resolve));
+        const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+        const request = (route: string, method = 'POST', headers = {}) => fetch(url + route, { method, headers });
+        for (let i = 0; i < 30; i++) {
+            assert.equal((await request(i % 2 ? '/modules/rescan' : '/manager/fixture/install')).status, 401);
+        }
+        const blocked = await request('/lifecycle/fixture/enable', 'POST', {
+            'X-Forwarded-For': '127.0.0.1', 'X-Real-IP': '127.0.0.1',
+        });
+        assert.equal(blocked.status, 429);
+        assert.equal(downstream, 30, 'exhausted budget rejects before auth or filesystem work');
+        assert.ok(Number(blocked.headers.get('retry-after')) > 0);
+        assert.equal((await request('/catalog/fixture', 'DELETE')).status, 429);
+        assert.equal((await request('/modules', 'GET')).status, 401, 'polling remains available');
+        address = '192.0.2.2';
+        assert.equal((await request('/modules/rescan')).status, 401);
+        address = undefined;
+        assert.equal((await request('/modules/rescan')).status, 401, 'unresolved clients have a shared budget');
+        address = '192.0.2.1';
+        config.security.rateLimit.enabled = false;
+        assert.equal((await request('/modules/rescan')).status, 401, 'explicit global switch is honored');
+    } finally {
+        server.closeAllConnections();
+        await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    }
     console.log('  All admin rate limiter tests passed!');
 }
 

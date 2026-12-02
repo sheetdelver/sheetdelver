@@ -47,6 +47,21 @@ export function createCspReportLimiter(config: AppConfig) {
     });
 }
 
+/** Shared budget for module mutations, before authentication and filesystem work. */
+export function createAdminModuleMutationLimiter(config: AppConfig) {
+    return rateLimit({
+        keyGenerator: req => req.clientAddress ?? 'unresolved',
+        windowMs: 60 * 1000,
+        max: 30,
+        message: { error: 'Too many module changes. Please retry after the indicated delay.' },
+        standardHeaders: true,
+        legacyHeaders: false,
+        // Status polling does not consume the mutation budget. Development keeps
+        // this protection too; only the explicit global switch disables it.
+        skip: req => !config.security.rateLimit.enabled || ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
+    });
+}
+
 export function getAdminLoginRateLimitSettings(config: AppConfig): { windowMinutes: number; maxAttempts: number } {
     const windowMinutes = Math.max(1, Math.floor(config.security.rateLimit.windowMinutes));
     const maxAttempts = Math.max(1, Math.floor(config.security.rateLimit.maxAttempts / 2));

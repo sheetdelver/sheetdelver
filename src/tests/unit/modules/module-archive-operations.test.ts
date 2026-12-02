@@ -44,12 +44,11 @@ function createArchive(tempRoot: string, version: string, adminRoutes = false): 
     const source = path.join(tempRoot, `source-${version}`);
     const archive = path.join(tempRoot, `collision-module-${version}.tgz`);
     writePackagedModule(source, version, adminRoutes);
-    tar.create({
+    tar.createSync({
         cwd: source,
         file: archive,
         gzip: true,
         portable: true,
-        sync: true,
     }, fs.readdirSync(source));
     return archive;
 }

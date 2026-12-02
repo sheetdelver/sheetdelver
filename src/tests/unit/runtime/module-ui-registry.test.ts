@@ -38,6 +38,29 @@ export async function run(): Promise<void> {
         assert.ok(!read().includes('new-name'), 'a directory rename cannot invent manifest identity');
         fixture('new-name'); // Correct the manifest to match the renamed checkout.
         await waitFor(() => read().includes('new-name'));
+        // A manifest filename must remain data, even with JS/HTML delimiters.
+        fixture('quoted');
+        const unusual = 'module/";globalThis.registryInjected=true;`<script>\u2028\u2029.js';
+        fs.renameSync(path.join(local, 'quoted/module/ui.js'), path.join(local, 'quoted', unusual));
+        fs.writeFileSync(path.join(local, 'quoted/info.json'), JSON.stringify({
+            id: 'quoted', title: 'Quoted', manifest: { ui: unusual, logic: 'module/logic.js' },
+        }));
+        generateModuleUIRegistry(managed, local, data);
+        assert.ok(!read().includes('<script>'));
+        assert.ok(!/[\u2028\u2029]/.test(read()));
+        const source = ts.createSourceFile('registry.ts', read(), ts.ScriptTarget.Latest, true);
+        const imports: string[] = [];
+        const visit = (node: ts.Node) => {
+            if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+                assert.equal(node.arguments.length, 1);
+                assert.ok(ts.isStringLiteral(node.arguments[0]), 'import paths must remain string literals');
+                imports.push(node.arguments[0].text);
+            }
+            ts.forEachChild(node, visit);
+        };
+        visit(source);
+        assert.ok(imports.includes(`../local/quoted/${unusual}`), 'escaping must preserve the exact source path');
+        assert.equal(source.statements.length, 2, 'filenames cannot inject statements');
         // Recompile the generated graph with Next's actual Webpack after rename.
         // A stale literal import is a build error even when it is never called.
         const { webpack } = createRequire(import.meta.url)('next/dist/compiled/webpack/webpack');

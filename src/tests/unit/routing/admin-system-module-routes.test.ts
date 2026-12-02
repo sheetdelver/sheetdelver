@@ -251,11 +251,19 @@ async function runAdminModuleRouteSmokeTests() {
     ensureDataDirInitialized();
     const routeMap = createRouteMap();
     const broadcasts: Array<{ event: string; data: unknown }> = [];
+    const moduleMutationLimiter: RequestHandler = (_req, _res, next) => next();
     registerAdminModuleRoutes({
         adminRouter: createRouterStub(routeMap) as any,
+        moduleMutationLimiter,
         requireAdminAccountExists: requireAdminAccountExists as any,
         requestServerRestart: (reason, detail) => broadcasts.push({ event: 'serverRestarting', data: { reason, ...detail } }),
     });
+
+    const [paths, limiter, captureImpact] = routeMap.use[0];
+    assert.deepEqual(paths, ['/modules', '/lifecycle', '/manager', '/catalog']);
+    assert.equal(limiter, moduleMutationLimiter,
+        'module mutation limiter must precede authorization and impact capture');
+    assert.equal(typeof captureImpact, 'function');
 
     assert.equal(routeMap.get.has('/lifecycle'), true);
     assert.equal(routeMap.post.has('/lifecycle/:moduleId/enable'), true);

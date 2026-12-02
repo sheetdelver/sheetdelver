@@ -1194,6 +1194,12 @@ operations above.
 
 ## Module rescan and runtime impact
 
+Mutations under `/admin/modules`, `/admin/lifecycle`, `/admin/manager` and
+`/admin/catalog` share a 30-request/minute budget per verified client address.
+Exhaustion returns `429` with `Retry-After`, before authentication or mutation work.
+GET/HEAD/OPTIONS are excluded. The global `security.rate-limit.enabled` switch
+controls this limit in both development and production; login limits are separate.
+
 `POST /admin/modules/rescan` re-reads module sources and returns `changed` module
 IDs and `restartScheduled`. `POST /admin/modules/:moduleId/forget-local` removes
 metadata for a missing local directory only; a present directory returns `409`.

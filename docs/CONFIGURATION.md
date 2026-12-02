@@ -160,7 +160,7 @@ ignored. Use `npm run admin:bootstrap` or `npm run admin:recover` instead.
 
 | Setting | Required/default | Purpose |
 | --- | --- | --- |
-| `security.rate-limit.enabled` | Optional; default `true` | Enables player-login rate limiting outside explicit `NODE_ENV=development`. Admin login has additional controls described in the security runbook. |
+| `security.rate-limit.enabled` | Optional; default `true` | Enables player-login rate limiting outside explicit `NODE_ENV=development`, plus CSP-report and Admin module-mutation limits in all modes. Admin login has additional controls described in the security runbook. |
 | `security.rate-limit.window-minutes` | Optional; default `1` | Failed-login window per IP, in minutes. Existing explicit values are preserved; change a migrated `15` to `1` to shorten it. |
 | `security.rate-limit.max-attempts` | Optional; default `5` | Maximum failed player-login attempts per IP in one window. Successful logins do not count. |
 | `security.body-limit` | Optional; default `10mb` | Upper JSON-body ceiling. Sensitive routes impose smaller route-specific limits. |

@@ -33,12 +33,11 @@ function writeModule(root: string, version = '1.0.0'): SystemModuleInfo {
 }
 
 function createArchive(source: string, archivePath: string, entries = fs.readdirSync(source)): void {
-    tar.create({
+    tar.createSync({
         cwd: source,
         file: archivePath,
         gzip: true,
         portable: true,
-        sync: true,
     }, entries);
 }
 
@@ -85,12 +84,11 @@ export async function run() {
         assert.throws(() => inspectModuleArchive(duplicateArchive), /duplicate path/);
 
         const traversalArchive = path.join(tempRoot, 'traversal.tgz');
-        tar.create({
+        tar.createSync({
             cwd: source,
             file: traversalArchive,
             gzip: true,
             preservePaths: true,
-            sync: true,
         }, ['../test-module-1.0.0.tgz']);
         assert.throws(() => inspectModuleArchive(traversalArchive), /unconfined path/);
 

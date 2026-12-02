@@ -38,6 +38,7 @@ async function scenario() {
         const routes = createRouteMap();
         const restarts: string[] = [];
         registerAdminModuleRoutes({ adminRouter: createRouterStub(routes) as never,
+            moduleMutationLimiter: (_req, _res, next) => next(),
             requireAdminAccountExists: (_req, _res, next) => next(),
             requestServerRestart: reason => restarts.push(reason),
         });

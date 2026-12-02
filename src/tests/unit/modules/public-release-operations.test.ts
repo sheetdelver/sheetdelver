@@ -50,7 +50,7 @@ function createPackage(root: string) {
     fs.writeFileSync(path.join(source, 'info.json'), JSON.stringify(info));
     fs.writeFileSync(path.join(source, 'dist', 'logic.js'), 'export class Adapter {}\n');
     fs.writeFileSync(path.join(source, 'dist', 'ui.js'), 'export const UI = {};\n');
-    tar.create({ cwd: source, file: archive, gzip: true, portable: true, sync: true }, fs.readdirSync(source));
+    tar.createSync({ cwd: source, file: archive, gzip: true, portable: true }, fs.readdirSync(source));
     const body = fs.readFileSync(archive);
     const integrity = `sha256:${crypto.createHash('sha256').update(body).digest('hex')}`;
     const manifest = createModuleReleaseManifest(info, {

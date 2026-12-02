@@ -8,6 +8,12 @@ import { logger } from '../shared/utils/logger';
 
 const scanDiagnostics = new Map<string, string>();
 
+/** Encode a JavaScript string literal, including HTML delimiters and line separators. */
+function codeString(value: string): string {
+    return JSON.stringify(value).replace(/[<>\u2028\u2029]/g,
+        char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
 /**
  * Scans the local-dev and managed-install module directories and emits
  * `.managed/module-ui-registry.ts` with one explicit `import()` per discovered
@@ -69,13 +75,13 @@ export function generateModuleUIRegistry(managedDir: string, localModulesDir: st
     // stripping it could make Webpack select a different adjacent .ts/.js file.
     // This generated registry is @ts-nocheck and Next compiles source extensions.
     const toRelative = (baseDir: string, moduleId: string, entry: string) => {
-        const rel = path.relative(managedDir, path.join(baseDir, moduleId, entry)).replace(/\\/g, '/');
+        const rel = path.relative(managedDir, path.join(baseDir, moduleId, entry)).split(path.sep).join('/');
         const importPath = rel.startsWith('.') ? rel : `./${rel}`;
         return importPath;
     };
 
     const localEntries = localModules
-        .map(({ id, entry }) => `    ${JSON.stringify(id)}: () => import(${JSON.stringify(toRelative(localModulesDir, id, entry))}),`)
+        .map(({ id, entry }) => `    ${codeString(id)}: () => import(${codeString(toRelative(localModulesDir, id, entry))}),`)
         .join('\n');
 
     const content = [

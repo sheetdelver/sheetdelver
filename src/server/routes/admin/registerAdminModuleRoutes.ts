@@ -35,6 +35,7 @@ import { archiveUpgradeReview } from '@server/services/world/migrations/upgradeR
 
 export interface RegisterAdminModuleRoutesOptions {
     adminRouter: express.Router;
+    moduleMutationLimiter: express.RequestHandler;
     requireAdminAccountExists: express.RequestHandler;
     requestServerRestart: (reason: string, detail?: Record<string, unknown>) => void;
     broadcastModuleChange?: (moduleId: string) => void;
@@ -44,7 +45,7 @@ export function registerAdminModuleRoutes(opts: RegisterAdminModuleRoutesOptions
     const { adminRouter, requireAdminAccountExists } = opts;
     // Capture selection before deletion/switching, after authentication. All mutation
     // entrypoints share the same world-impact decision, including legacy manager routes.
-    adminRouter.use(['/modules', '/lifecycle', '/manager', '/catalog'], (req, res, next) => {
+    adminRouter.use(['/modules', '/lifecycle', '/manager', '/catalog'], opts.moduleMutationLimiter, (req, res, next) => {
         if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
         requireAdminAuth(req, res, () => requireAdminCsrf(req, res, () => {
             try {

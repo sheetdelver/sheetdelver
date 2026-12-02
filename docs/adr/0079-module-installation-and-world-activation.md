@@ -273,8 +273,9 @@ instead of relying on discovery to enable a module.
 
 ### Security review
 
-Review of the branch's Admin, package, discovery, activation and monitoring changes
-found no new security regression within this scope. Real HTTP acceptance rejects
+The initial review covered Admin authorization, package confinement, discovery,
+activation and monitoring. It missed the rate-limiting and generated-code findings
+reported below; its earlier no-regression conclusion was too broad. Real HTTP acceptance rejects
 anonymous rescan/forget requests and authenticated browser requests with missing
 or invalid CSRF. Admin origin/network checks and the shell peer stamp remain in
 the existing ingress path. Direct unstamped loopback Core requests fail closed.
@@ -292,5 +293,31 @@ Inactive package-update continuity is covered by isolated registry/route/client
 tests, not a new production sheet session. No native Foundry world was mutated;
 no new screenshot set or production rollout is claimed. Source-code errors,
 multiple Core writers and general adapter hot reload remain excluded. No remaining
-implementation blocker was found. SDK improvements are a separate next objective;
+implementation blocker was found in that initial review. SDK improvements remain deferred;
 release, push and compatibility/version changes are not part of this closeout.
+
+### PR security and dependency follow-up — December 2
+
+PR #68's CodeQL review identified missing throttling on the shared module-mutation
+middleware (alert 16) and JSON-only encoding of generated import paths (alert 15).
+Module mutations now share a 30/minute budget per verified ingress address, before
+authorization and impact capture. Read-only polling is excluded; the global rate-limit
+switch remains authoritative. Auth, CSRF, origin and network gates are unchanged.
+
+Generated source now additionally escapes angle brackets and Unicode line separators,
+and normalizes only the platform's directory separator. Exact import identity and
+realpath confinement remain intact. Tests parse the generated source and compile
+filenames containing quotes, JavaScript-like text, HTML delimiters and Unicode line
+separators with Next's Webpack. The finding did not establish an HTML injection path:
+this registry is a compiled source file, not an inline script element.
+
+CI also failed its production dependency audit for `tar` 7.5.22. The lock now selects
+8.0.5; archive inspection and fixtures use its explicit synchronous APIs. Existing
+archive limits, confinement, integrity and promotion checks remain enforced.
+Local validation and remote CodeQL results are separate: remote alerts must be
+rechecked after the operator pushes this correction. No alert was dismissed.
+
+Follow-up verification passed: full unit/integration suites, TypeScript, ESLint,
+ADR metadata, Node 22 archive regressions and the real isolated manager/Core/Next
+acceptance scenario above. The production npm audit reports zero vulnerabilities
+for the updated lock. These results do not substitute for the pending remote scan.

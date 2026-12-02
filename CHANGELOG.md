@@ -1,6 +1,9 @@
 # Releases
 
 ## Unreleased
+- Throttle module administration mutations
+- Escape generated module imports
+- Patch archive parsing vulnerabilities
 - Start without cached worlds
 - Restore disabled-module Core fallback
 - Require explicit module enablement

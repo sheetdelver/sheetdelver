@@ -67,7 +67,7 @@ export async function run(): Promise<void> {
         const source = path.join(root, 'replacement');
         const archivePath = path.join(root, 'replacement.tgz');
         writePackage(source, '1.1.0', '>=3.0.0 <4.0.0');
-        tar.create({ cwd: source, file: archivePath, gzip: true, portable: true, sync: true }, fs.readdirSync(source));
+        tar.createSync({ cwd: source, file: archivePath, gzip: true, portable: true }, fs.readdirSync(source));
         const input = { archivePath, expectedModuleId: moduleId };
         const installPreview = await dryRunLocalModuleArchive('install', input);
         assert.equal(installPreview.wouldProceed, false);
@@ -99,7 +99,7 @@ export async function run(): Promise<void> {
         const disabledReplacement = path.join(root, 'disabled-replacement');
         const disabledArchive = path.join(root, 'disabled-replacement.tgz');
         writePackage(disabledReplacement, '1.1.0', '>=3.0.0 <4.0.0', disabledId);
-        tar.create({ cwd: disabledReplacement, file: disabledArchive, gzip: true, portable: true, sync: true }, fs.readdirSync(disabledReplacement));
+        tar.createSync({ cwd: disabledReplacement, file: disabledArchive, gzip: true, portable: true }, fs.readdirSync(disabledReplacement));
         const disabledUpgrade = await applyLocalModuleArchive('upgrade', {
             archivePath: disabledArchive, expectedModuleId: disabledId,
         });
@@ -128,7 +128,7 @@ export async function run(): Promise<void> {
             const packageDir = path.join(root, `${id}-replacement`);
             const packageArchive = path.join(root, `${id}-replacement.tgz`);
             writePackage(packageDir, '1.1.0', '>=3.0.0 <4.0.0', id);
-            tar.create({ cwd: packageDir, file: packageArchive, gzip: true, portable: true, sync: true }, fs.readdirSync(packageDir));
+            tar.createSync({ cwd: packageDir, file: packageArchive, gzip: true, portable: true }, fs.readdirSync(packageDir));
             const preview = await dryRunLocalModuleArchive(operation, { archivePath: packageArchive, expectedModuleId: id });
             assert.equal(preview.wouldProceed, true, preview.blockingReasons.join('; '));
             assert.ok(preview.archive?.warnings.some(warning => warning.includes('repair incomplete')));

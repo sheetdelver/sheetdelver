@@ -113,7 +113,7 @@ export async function run(): Promise<void> {
         const modules = path.join(root, 'modules'); fs.mkdirSync(modules);
         const previous = path.join(modules, 'fixture'); fs.mkdirSync(previous); fs.writeFileSync(path.join(previous, 'prior.txt'), 'retained');
         const archive = path.join(root, 'candidate.tgz');
-        tar.create({ cwd: candidate.root, gzip: true, file: archive, sync: true }, fs.readdirSync(candidate.root));
+        tar.createSync({ cwd: candidate.root, gzip: true, file: archive }, fs.readdirSync(candidate.root));
         const staged = await prepareModuleArchive({ archivePath: archive, stagingRoot: root, coreVersion: '0.18.1' });
         const journal = new UpgradeJournal(path.join(root, 'journal'));
         let promoted = false; let restarts = 0; let first = true;

@@ -129,13 +129,12 @@ export function inspectModuleArchive(
     const paths: string[] = [];
     const seenPaths = new Set<string>();
 
-    tar.list({
+    tar.listSync({
         file: archivePath,
-        sync: true,
         strict: true,
         maxDecompressionRatio: limits.maxDecompressionRatio,
-        onReadEntry(entry) {
-            if (entry.meta) return;
+        onEntry(entry) {
+            // tar 8 resolves PAX/GNU metadata before exposing file entries.
             entryCount += 1;
             if (entryCount > limits.maxEntries) {
                 throw new Error(`Archive exceeds the ${limits.maxEntries} entry limit`);

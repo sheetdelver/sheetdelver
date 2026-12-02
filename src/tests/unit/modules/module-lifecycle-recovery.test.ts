@@ -81,7 +81,7 @@ async function runScenario() {
         fs.writeFileSync(path.join(source, 'dist/logic.js'), 'export default class Adapter {}');
         fs.writeFileSync(path.join(source, 'dist/ui.js'), 'export default {}');
         const archivePath = path.join(root, 'candidate.tgz');
-        tar.create({ cwd: source, file: archivePath, gzip: true, sync: true }, fs.readdirSync(source));
+        tar.createSync({ cwd: source, file: archivePath, gzip: true }, fs.readdirSync(source));
         const preview = await dryRunLocalModuleArchive('install', { archivePath });
         assert.equal(preview.wouldProceed, true, preview.blockingReasons.join('; '));
         assert.equal(preview.migration, undefined, 'installation does not check an unrelated world');
