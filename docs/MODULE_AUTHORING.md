@@ -890,12 +890,12 @@ Bounded `reads.relations` require module-api 1.6; existing catalogs retain their
 
 The [four-issue G8 correction amendment](adr/0064-module-world-context-and-data-migrations.md#g8-integration-correction-amendment--october-18-2026)
 tracks CG-7 pack defaults, CG-9 access-driven refresh, CG-10 managed SDK errors and
-CG-5 shared roll-dialog keyboard behavior. They are not fixed in 0.19.1. Module
-work is held for the supporting point release; the selected Core implementation,
-independent/native acceptance and responsive UI follow-up are closed.
-Keep module requirements and historical hooks unchanged during that Core task;
-choose the published supporting minimum and CI/release pins during later module
-resumption. Do not work around these findings with advisory required migrations,
+CG-5 shared roll-dialog keyboard behavior. They are absent from 0.19.1 and
+included in Core 0.19.7. The selected Core implementation, independent/native
+acceptance and responsive UI follow-up are closed; there is no publication hold.
+Systems adopting these corrections must declare a supporting Core minimum and
+align their CI/release toolchain. Preserve historical migration hooks. Do not work
+around these findings with advisory required migrations,
 privileged reads, polling, message-based error classification or duplicated UI.
 CG-5 is not a migration blocker. The prior native Core evidence does not establish
 full module acceptance.
@@ -972,7 +972,8 @@ Keep historical steps needed for supported skipped-version upgrades and test
 restored/mixed/custom data. First install, source switch and later world activation
 also require checks. Ordinary startup cannot authorize new repairs. The settings/
 reference refresh contract is required for same-world recovery, which does
-not rerun adapter initialization. Module adoption is separately authorized G8.
+not rerun adapter initialization. Each system owns its adoption and verification;
+the historical G8 Core publication hold is closed.
 
 Core's configured Foundry service account must be full **Gamemaster** in each world.
 ADR-0064 G0a requires connection/reconnect/demotion checks before module readiness;

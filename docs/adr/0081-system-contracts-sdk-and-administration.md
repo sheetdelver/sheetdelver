@@ -298,10 +298,9 @@ a coordinated update does not automatically make them stable published systems.
 
 Provisional application target: **Core 0.24.0**, a feature release rather than a
 0.23.x maintenance-only release. Final version/publication requires separate approval.
-Do not pre-bump package metadata. Contract target numbers remain undecided until C0
-classifies additive versus breaking changes. Record explicit baseline-to-final SDK,
-module API and UI API versions in the release closeout; roll-engine API changes only
-if its actual contract changes. New manifest consumers must require a Core/contract
+Do not pre-bump package metadata. Implemented additive contracts are SDK **3.8.0 → 3.9.0**, module API
+**1.7.0 → 1.8.0** and UI API **3.6.0 → 3.7.0**. The roll-engine API remains
+**1.0.0**. Application metadata remains 0.23.0 until authorized release preparation. New manifest consumers must require a Core/contract
 floor that enforces their declarations, rather than an older host silently ignoring
 them. Unadopted optional features alone do not require raising unrelated floors.
 
@@ -761,3 +760,33 @@ the implemented contracts. README/release procedure need no new content. C3 is
 complete on the Core branch; C7 owns system adoption, final integration review and
 the coordinated publication matrix. Contract versions remain SDK3.9/module-api1.8/
 UI3.7 versus release baselines3.8/1.7/3.6. Application metadata remains0.23.0.
+
+## C7 adoption inventory — December 2
+
+Core checkpoints C0–C6 are implemented and locally committed. System adoption
+remains open; the following inventory does not claim those repositories changed.
+
+| Integration | Current module version | Current Core minimum | Current module / UI API minimum | Adoption boundary |
+| --- | --- | --- | --- | --- |
+| Shadowdark | 1.0.3 | 0.22.3 | 1.7 / 3.6 | Preserve the parked native 4.1 mechanics plan; declare native prerequisites and verified optional community content/artwork. |
+| Mörk Borg | 1.0.4 | 0.19.3 | 1.5 / 3.2 | Declare native prerequisites and existing packs; use explicit linked dice intent for ordered combat rolls. |
+| D&D | 0.4.1, experimental | 0.19.3 | 1.5 / 3.1 | Preserve the rules catalog and sheet work; adopt manifest/content contracts and applicable editor/effect/clock capabilities with module-owned verification. |
+| CoC7 | 0.0.1, experimental | 0.22.3 | 1.7 / 3.6 | Preserve the current development scope; explicitly match case-sensitive native ID `CoC7`. No invented pack or paid-content support. |
+
+All explicit native prerequisite/category declarations require module API 1.8;
+the proposed supporting Core floor is 0.24.0, contingent on its publication.
+Direct editor consumers require UI API 3.7. Other optional capabilities do not
+automatically raise the UI or roll-engine floor. Each owning repository must
+record its actual baseline-to-final changes, checks and remaining acceptance.
+Core must publish before adopting system releases. Stable system release numbers
+and publication remain separately authorized; experimental integrations stay so.
+
+Only verified package IDs, schemas and consumer support qualify for declarations.
+Categories are not a reason to add unused packs or declare all paid supplements
+supported. Optional dashboard status must use substantiated module rules; absence
+remains silent. Clock availability does not establish native timed-effect parity
+or complete the concentration dependency graph.
+
+Documentation reconciliation also closes stale publication wording for ADR-0077
+(Core 0.22.4 tag/changelog and operator release report) and the authoring guide's
+old G8 hold (supporting Core 0.19.7). Historical verification limits remain.
