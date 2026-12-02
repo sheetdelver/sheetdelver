@@ -495,3 +495,13 @@ content recheck is a bounded, authenticated action for the displayed selected wo
 it reuses lifecycle recovery rather than browser-driven bootstrap. Provider references
 are external links, not server-fetch inputs. Supplemental exclusions remove content
 from caller-visible discovery and UUID resolution; they do not replace permissions.
+
+### RichTextEditor (UI extension 3.7)
+
+The host and SDK injection use the same exported `RichTextEditorProps`/`RichTextTheme`.
+Default behavior is preview-first; `initialEditing` starts an editor already opened
+by a modal's Edit action. Save awaits `onSave` (or legacy save alias `onChange`),
+disables controls while pending and retains the draft with retry guidance if rejected.
+Cancel discards the draft and optionally invokes `onCancel`. Modules must propagate
+the persistence Promise. Core JournalModal adopts direct editing and propagates
+failures. See the [authoring contract](MODULE_AUTHORING.md#shared-rich-text-editing).

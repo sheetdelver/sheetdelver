@@ -505,3 +505,21 @@ fallback suppression. Existing freshness/retirement and authorization suites rem
 green. All seven installed/local manifests validate under the additive rules.
 Admin panel rendered at390/1280 with blocked network; recheck action, no overflow and
 both screenshots inspected. This is isolated UI acceptance, not a live Foundry test.
+
+## C4a editor checkpoint
+
+The exported/injected/host editor props now share a checked contract. Optional direct
+editing removes the redundant Edit step. Save awaits persistence, disables controls
+and retains the draft on rejection; cancel restores the latest supplied content.
+Dirty drafts survive external updates and cannot silently overwrite them. No-op HTML
+preserves source bytes and actual edits retain Secret wrappers. Legacy preview-first
+behavior and the advertised onChange save alias remain supported. Core's journal
+wrapper returns errors and uses direct mode; D&D adoption still belongs to C7.
+
+SDK remains3.9.0; UI extension changes3.6.0→3.7.0 on the unreleased branch, without an
+application version bump. Opt-in adopters require UI3.7; existing packages need no
+floor increase merely to retain old behavior. Browser acceptance uses the actual
+component with network blocked: direct/preview modes, single pending save, retained
+failed draft, retry, source-byte/Secret preservation, external conflict and cancel.
+TypeScript and production lint pass; styled retry state inspected in isolation.
+Effects/keep-ID work is the next C4a subcheckpoint, not included here.

@@ -1541,3 +1541,8 @@ The Admin lifecycle response includes `contentWorldId` and `contentAvailability`
 entitlement. Unavailable supplemental packs are excluded; essential failures retain
 preparation diagnostics. Public discovery and request-bound reads still apply native
 caller permissions and current-world fences.
+
+The shared rich-text UI contract is UI extension3.7 (SDK3.9). No REST route changes
+are required: editor callbacks must return their existing authenticated mutation
+Promise. Rejected persistence keeps the local draft and does not imply a successful
+write or trigger automatic replay.

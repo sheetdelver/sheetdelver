@@ -85,9 +85,31 @@ export interface SharedContentModalProps {
     onClose: () => void;
 }
 
+export interface RichTextTheme {
+    container: string;
+    toolbar: {
+        container: string;
+        button: string;
+        buttonActive: string;
+        separator: string;
+        actionButton: string;
+        saveButton: string;
+    };
+    editor: string;
+    editButton: string;
+}
+
 export interface RichTextEditorProps {
     content: string;
-    onChange: (content: string) => void;
+    /** Return the persistence Promise; failure keeps the editor and draft open. */
+    onSave?: (content: string) => void | Promise<void>;
+    /** Compatibility save callback, used only when onSave is absent. */
+    onChange?: (content: string) => void | Promise<void>;
+    /** Initial mode only. Remount when switching the edited document. */
+    initialEditing?: boolean;
+    onCancel?: () => void;
+    editButtonText?: string;
+    theme?: RichTextTheme;
     placeholder?: string;
     className?: string;
     minHeight?: number;

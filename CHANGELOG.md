@@ -2,10 +2,11 @@
 
 ## Unreleased
 
+- Await shared rich-text saves
 - Provider-linked content recovery
 - Explicit native system prerequisites
 - System readiness and recovery guidance
-- SDK 3.8.0 → 3.9.0; module-api 1.7.0 → 1.8.0
+- SDK 3.8.0 → 3.9.0; module-api 1.7.0 → 1.8.0; UI 3.6.0 → 3.7.0
 - Preserve typed world-context conflicts
 - Stabilize migration hook packaging
 

@@ -3,6 +3,7 @@ import type { ComponentType, RefObject } from 'react';
 import type { RealtimeActorChangedPayload } from './contracts';
 import type { ClientDocumentSource } from './client-documents';
 import type { PageHeaderProps } from './page-header';
+import type { RichTextEditorProps } from './ui';
 import type { SdkEvents } from './events';
 import type { NotificationAPI } from './notifications';
 
@@ -72,9 +73,8 @@ export interface SDKContextValue extends NotificationAPI {
 // ---------------------------------------------------------------------------
 // SDK components value — platform UI components injected at runtime
 //
-// Components are typed as ComponentType<any> because their internal prop
-// interfaces exceed the stable surface documented in @sheet-delver/sdk.
-// Use the *Props interfaces exported from this package for documentation.
+// PageHeader and RichTextEditor use their shared, checked prop contracts.
+// Remaining legacy injections retain broad types until their interfaces are reconciled.
 // ---------------------------------------------------------------------------
 
 export interface SDKComponentsValue {
@@ -83,7 +83,7 @@ export interface SDKComponentsValue {
     LoadingModal: ComponentType<any>;
     RollDialog: ComponentType<any>;
     ConfirmationModal: ComponentType<any>;
-    RichTextEditor: ComponentType<any>;
+    RichTextEditor: ComponentType<RichTextEditorProps>;
     SharedContentModal: ComponentType<any>;
 }
 

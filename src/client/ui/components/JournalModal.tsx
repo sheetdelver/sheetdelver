@@ -142,7 +142,7 @@ export default function JournalModal() {
     useEffect(() => { setImageFailed(false); }, [activePageId]);
 
     const handleSave = async (html: string) => {
-        if (!journal || !canEdit) return;
+        if (!journal || !canEdit) throw new Error('Journal editing is unavailable');
         const request = requestRevision.current;
 
         try {
@@ -166,6 +166,7 @@ export default function JournalModal() {
             setIsEditing(false);
         } catch (error) {
             logger.error('Failed to save journal:', error);
+            throw error;
         }
     };
 
@@ -245,6 +246,8 @@ export default function JournalModal() {
                             {isEditing && canEdit ? (
                                 <div className="flex-1 overflow-hidden h-full">
                                     <RichTextEditor
+                                        initialEditing
+                                        onCancel={() => setIsEditing(false)}
                                         content={rawContent}
                                         onSave={handleSave}
                                     />

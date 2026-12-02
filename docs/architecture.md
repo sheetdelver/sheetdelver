@@ -866,3 +866,8 @@ Request authorization remains independent of availability. Admin content recheck
 uses SystemService's existing recovery owner and requires the displayed world to
 match the selected integration. It never installs native content or grants migration
 approval. See [ADR-0081](adr/0081-system-contracts-sdk-and-administration.md).
+
+The shared rich-text editor's injected type and host implementation now use one
+SDK prop contract (UI extension3.7). Core owns edit/save/pending/error presentation;
+the caller owns authenticated persistence and must return its Promise. Draft state
+is local and is not an alternative document cache or mutation transport.

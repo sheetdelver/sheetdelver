@@ -8,6 +8,6 @@ export const SYSTEM_MANIFEST_API_MINIMUM = '1.8.0';
 
 export const API_CONTRACT_VERSIONS = {
     'module-api': '1.8.0',
-    'ui-extension-api': '3.6.0',
+    'ui-extension-api': '3.7.0',
     'roll-engine-api': '1.0.0',
 } as const;

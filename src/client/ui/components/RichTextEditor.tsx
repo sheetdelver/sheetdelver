@@ -6,22 +6,11 @@ import StarterKit from '@tiptap/starter-kit';
 // import Link from '@tiptap/extension-link';
 import Image from '@tiptap/extension-image';
 import TextAlign from '@tiptap/extension-text-align';
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef, type ReactNode } from 'react';
 import { JournalSecret } from './journalSecretNode';
 
-export interface RichTextTheme {
-    container: string;
-    toolbar: {
-        container: string;
-        button: string;
-        buttonActive: string;
-        separator: string;
-        actionButton: string;
-        saveButton: string;
-    };
-    editor: string;
-    editButton: string;
-}
+import type { RichTextEditorProps, RichTextTheme } from '@shared/sdk/ui';
+export type { RichTextTheme } from '@shared/sdk/ui';
 
 export const DASHBOARD_THEME: RichTextTheme = {
     container: 'sd-ui-panel relative group h-full flex flex-col rounded-lg overflow-hidden',
@@ -37,15 +26,9 @@ export const DASHBOARD_THEME: RichTextTheme = {
     editButton: 'sd-ui-button px-4 py-2 text-sm font-medium rounded-md transition-colors flex items-center gap-2 shadow-sm backdrop-blur-sm'
 };
 
-interface RichTextEditorProps {
-    content: string;
-    onSave: (html: string) => void;
-    editButtonText?: string;
-    theme?: RichTextTheme;
-}
-
-const ToolbarButton = ({ onClick, isActive, children, title, theme }: any) => (
+const ToolbarButton = ({ onClick, isActive, children, title, theme }: { onClick: () => void; isActive?: boolean; children: ReactNode; title: string; theme: RichTextTheme }) => (
     <button
+        type="button"
         onClick={onClick}
         title={title}
         className={isActive ? theme.toolbar.buttonActive : theme.toolbar.button}
@@ -56,12 +39,18 @@ const ToolbarButton = ({ onClick, isActive, children, title, theme }: any) => (
 
 export default function RichTextEditor({
     content,
-    onSave,
+    onSave, onChange, onCancel, initialEditing = false, className, minHeight, placeholder,
     editButtonText = 'Edit Note',
     theme = DASHBOARD_THEME
 }: RichTextEditorProps) {
-    const [isEditing, setIsEditing] = useState(false);
-    const sourceBaseline = useRef<{ source: string; parsed: string; editor: unknown } | null>(null);
+    const [isEditing, setIsEditing] = useState(initialEditing);
+    const [isSaving, setIsSaving] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
+    const [isEmpty, setIsEmpty] = useState(false);
+    const saving = useRef(false);
+    const mounted = useRef(true);
+    useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+    const sourceBaseline = useRef<{ source: string; observed: string; parsed: string; editor: unknown } | null>(null);
 
     const extensions = useMemo(() => [
         StarterKit,
@@ -79,54 +68,81 @@ export default function RichTextEditor({
     const editor = useEditor({
         extensions,
         content: content,
-        editable: isEditing,
+        editable: isEditing && !isSaving,
+        onUpdate: ({ editor }) => setIsEmpty(editor.isEmpty),
+        onCreate: ({ editor }) => setIsEmpty(editor.isEmpty),
         editorProps: {
             attributes: {
                 // Tailwind preflight flattens semantic headings and list markers;
                 // this stable class restores them without coupling module themes to Core CSS.
                 class: `${theme.editor} rich-text-content`,
+                ...(typeof minHeight === 'number' && Number.isFinite(minHeight) && minHeight >= 0 ? { style: `min-height: ${minHeight}px` } : {}),
             },
         },
         immediatelyRender: false,
-    }, [extensions, theme]); // Re-create editor if theme changes to update classes
+    }, [extensions]); // Theme changes must not discard an unsaved draft.
 
     // Update content if prop changes externally
     useEffect(() => {
-        if (editor && (sourceBaseline.current?.source !== content || sourceBaseline.current.editor !== editor)) {
+        if (editor && (sourceBaseline.current?.observed !== content || sourceBaseline.current.editor !== editor)) {
+            if (saving.current || (isEditing && sourceBaseline.current?.editor === editor && editor.getHTML() !== sourceBaseline.current.parsed)) return;
             if (content !== editor.getHTML()) editor.commands.setContent(content);
-            sourceBaseline.current = { source: content, parsed: editor.getHTML(), editor };
+            sourceBaseline.current = { source: content, observed: content, parsed: editor.getHTML(), editor };
         }
-    }, [content, editor]);
+    }, [content, editor, isEditing, isSaving]);
 
     // Update editable state
     useEffect(() => {
         if (editor) {
-            editor.setEditable(isEditing);
+            editor.setEditable(isEditing && !isSaving);
         }
-    }, [isEditing, editor]);
+    }, [isEditing, isSaving, editor]);
 
     if (!editor) {
         return null;
     }
 
-    const handleSave = () => {
+    const handleSave = async () => {
+        if (saving.current) return;
+        const save = onSave ?? onChange;
+        if (!save) { setSaveError('No save action is available.'); return; }
+        if (sourceBaseline.current?.observed !== content) {
+            setSaveError('This content changed elsewhere. Copy your draft if needed, then cancel to load the latest version.');
+            return;
+        }
         const html = editor.getHTML();
-        // A no-op edit must not replace original source with parser-normalized
-        // HTML. Actual edits preserve Secret nodes, including nested wrappers.
-        onSave(html === sourceBaseline.current?.parsed ? sourceBaseline.current.source : html);
-        setIsEditing(false);
+        const source = html === sourceBaseline.current?.parsed ? sourceBaseline.current.source : html;
+        saving.current = true;
+        setIsSaving(true);
+        setSaveError(null);
+        try {
+            await save(source);
+            if (mounted.current) {
+                sourceBaseline.current = { source, observed: sourceBaseline.current?.observed ?? content, parsed: html, editor };
+                setIsEditing(false);
+            }
+        } catch {
+            if (mounted.current) setSaveError('Could not save your changes. Your draft is still here; try again.');
+        } finally {
+            saving.current = false;
+            if (mounted.current) setIsSaving(false);
+        }
     };
 
     const handleCancel = () => {
+        if (saving.current) return;
         editor.commands.setContent(content);
+        sourceBaseline.current = { source: content, observed: content, parsed: editor.getHTML(), editor };
+        setSaveError(null);
         setIsEditing(false);
+        onCancel?.();
     };
 
     return (
-        <div className={theme.container}>
+        <div className={`${theme.container} ${className ?? ''}`} aria-busy={isSaving}>
             {/* Toolbar - Only visible when editing */}
             {isEditing && (
-                <div className={theme.toolbar.container}>
+                <fieldset disabled={isSaving} className={`${theme.toolbar.container} min-w-0`}>
                     <ToolbarButton
                         onClick={() => editor.chain().focus().toggleBold().run()}
                         isActive={editor.isActive('bold')}
@@ -204,31 +220,36 @@ export default function RichTextEditor({
 
                     {/* Action Buttons */}
                     <button
+                        type="button"
                         onClick={handleCancel}
                         className={theme.toolbar.actionButton}
                     >
-                        Close
+                        Cancel
                     </button>
                     <button
-                        onClick={handleSave}
+                        type="button"
+                        onClick={() => void handleSave()}
                         className={theme.toolbar.saveButton}
                     >
                         <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" /></svg>
-                        Save
+                        {isSaving ? 'Saving…' : 'Save'}
                     </button>
-                </div>
+                </fieldset>
             )}
+            {saveError && <p role="alert" className="p-3 text-sm">{saveError}</p>}
 
             {/* Editor Content */}
             <div className={`flex-1 overflow-y-auto scrollbar-hide ${!isEditing ? 'cursor-default' : 'bg-white/5'}`}>
-                <EditorContent editor={editor} className="h-full" />
+                {isEditing && isEmpty && placeholder && <p className="px-4 pt-2 text-sm opacity-60">{placeholder}</p>}
+                <EditorContent editor={editor} className="h-full" style={minHeight !== undefined ? { minHeight } : undefined} />
             </div>
 
             {/* Edit Button - Visible when not editing */}
             {!isEditing && (
                 <div className="p-4 z-10 w-full flex justify-center lg:justify-end">
                     <button
-                        onClick={() => setIsEditing(true)}
+                        type="button"
+                        onClick={() => { setSaveError(null); setIsEditing(true); }}
                         className={`w-full lg:w-auto justify-center ${theme.editButton}`}
                     >
                         {editButtonText}

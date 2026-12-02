@@ -20,7 +20,7 @@ The current released host is Core **0.22.3**. Its provided contracts are:
 | --- | --- |
 | SDK | 3.9.0 |
 | `module-api` | 1.8.0 |
-| `ui-extension-api` | 3.6.0 |
+| `ui-extension-api` | 3.7.0 |
 | `roll-engine-api` | 1.0.0 |
 
 Verify against [package.json](../package.json) and the canonical
@@ -1227,3 +1227,19 @@ rows. Keep base behavior usable when a supplemental query returns no rows. See
 [manifest content availability](MODULE_MANIFEST.md#declared-content-availability).
 Do not use persisted rows, a fully qualified UUID or browser-side fetch to bypass
 an exclusion. Package presence is not a promise that native scripts are running.
+
+### Shared rich-text editing
+
+Require `ui-extension-api: >=3.7.0 <4.0.0` when using direct editing or awaited saves.
+`useSDKComponents().RichTextEditor` and exported `RichTextEditorProps` now share one
+checked contract. Set `initialEditing` when an existing Edit action opens your modal;
+leave it unset for preview-first behavior. Return the persistence Promise from
+`onSave` and let failures reject. Core disables editing while pending and retains
+the draft for retry on failure. Do not catch-and-discard that rejection in a wrapper.
+`onCancel` can close your surrounding modal. Remount with a document key when changing
+the target. Unmodified HTML, including Secret wrappers, is passed through unchanged.
+
+The legacy advertised `onChange` prop is a save-callback alias when `onSave` is absent;
+it is not a keystroke persistence hook. `placeholder`, `className`, `minHeight`,
+`editButtonText` and `theme: RichTextTheme` are supported. External content changes
+never silently overwrite a dirty draft; cancellation loads the latest supplied value.
