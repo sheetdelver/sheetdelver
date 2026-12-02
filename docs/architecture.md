@@ -85,6 +85,7 @@ graph TD
 - **Foundry Event Ingress (`src/server/services/world/FoundryEventIngress.ts`)**:
     - Subscribes to neutral Foundry socket events and applies application semantics such as document routing, user presence, and runtime teardown. `SharedContentIngress` receives selected media through each authenticated user session; `AppSocketGateway` forwards the matching Store projection.
 - **Foundry Sockets (`@core/foundry/sockets`)**:
+    - World snapshot reads recognize native `retryAfter` acknowledgements in milliseconds. Only that read retries, at most three attempts within its original ten-second budget and on the same connection generation. Empty/error acknowledgements are unavailable data, not role evidence. The lifecycle owner and full-GM verification remain unchanged.
     - **CoreSocket**: A singleton service-account transport. Emits protocol facts and raw dispatch helpers; controller/ingress services own policy and Store mutation.
     - **ClientSocket**: A per-user transport. Receives neutral Foundry protocol events and performs user-authorized writes after identity is resolved by services.
 - **Compendium Store / Discovery Shards**: Centralized services cache broad pack indices for name lookup and module-declared hydrated shards for compendium UUID document reads. Live Foundry pack-document fallback is diagnostic opt-in only.

@@ -337,7 +337,8 @@ isolated data/config and local test services; never default production-connected
 - [x] C5 optional status and explicitly linked dice presentation.
 - [x] C6 cleanup/settings investigation; reuse bounded tools, no broad purge selected.
 - [x] C7 system adoption, public guides, isolated integration checks and release matrix.
-- [ ] Live operator review of provider/content choices and shared presentation.
+- [x] Automated local live Admin recovery and provider/content checks.
+- [ ] User review of shared presentation and optional-provider installation scenarios.
 - [ ] Separately authorized coordinated publication and remote CI.
 
 The original planning baseline used read-only source inspection and isolated packaging
@@ -843,3 +844,40 @@ implementation is complete. Publication remains separate. Module-specific timed
 effects and Unconscious's Prone rider still require rules work despite the now
 available clock/keepId capabilities; the concentration graph remains partial.
 Do not convert these limitations into an automatic new Core or module work queue.
+
+
+## C7 live acceptance correction — native snapshot cooldown
+
+Automated Admin testing against local Foundry 14.371 / Shadowdark 4.1.2 found that
+an immediate recheck after a successful save could falsely report
+`service-account-gm-required`. Foundry's world-data socket returns a millisecond
+`retryAfter` acknowledgement during its per-user cooldown. Core had passed that
+control response to the identity verifier as if it were a world snapshot.
+
+CoreSocket now retries only the world read, honoring a finite positive delay,
+with at most three attempts inside the original ten-second deadline. Transport
+identity and connection generation must still match. Disconnects, late replies,
+malformed/excessive delays and empty/error acknowledgements yield unavailable
+data. Real user/role data still goes through the unchanged full-GM authority gate.
+No lifecycle owner, poller, role fallback, cached-authority substitute or write
+retry was introduced. This is an internal correction with no contract/version bump.
+
+The corrected candidate passed actual browser Admin login and enablement, followed
+by deselect/save, page reload, defaults/save and immediate content recheck. All 15
+essential Shadowdark packs were freshly available; the absent community-content
+provider produced non-blocking diagnostics with mitigation instructions. Selection
+choices persisted and Core retained the same PID across save/restore/recheck.
+Unrelated Mörk Borg enable/disable returned no restart, restored its disabled state,
+and a recheck for that unrelated system was rejected. Stale revision, missing CSRF
+and undeclared-pack requests returned 409, 403 and 400 respectively without changing
+saved intent. Final phone/desktop controls were inspected with no page errors or
+phone horizontal overflow. Full Core unit tests, typing and focused transport lint
+pass, including cooldown, timeout, retirement and role-change regression cases.
+
+The live host was an isolated copy of the branch with candidate 0.24.0 metadata,
+fresh data and a temporary Admin, using ports 8100/8101 and the approved local
+Foundry world. Real repository versions and user configuration were not changed.
+No native characters, packages, permissions or migration data were modified.
+This verifies the absent-provider recovery path, not installation/activation of a
+previously absent Foundry package or gameplay parity for every system. User review,
+remote CI and coordinated publication remain separate.

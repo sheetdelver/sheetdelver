@@ -1562,7 +1562,9 @@ session, CSRF, mutation rate limiting and audit logging. Stale/unrelated selecti
 returns 409 without restarting or preparing that world. The existing world recovery
 owner re-reads native metadata and declared contents; migration and integrity gates
 remain in force. A successful response means recovery completed, not that every
-supplemental pack is available. Refresh lifecycle diagnostics afterward.
+supplemental pack is available. Closely spaced rechecks may wait for Foundry’s
+world-read cooldown within the existing bounded snapshot timeout; no native write
+is retried and no process restart is needed. Refresh lifecycle diagnostics afterward.
 
 The Admin lifecycle response includes `contentWorldId` and `contentAvailability`.
 `present` describes native catalog presence, not hydration, script execution or player

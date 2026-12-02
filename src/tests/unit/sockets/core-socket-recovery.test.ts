@@ -273,7 +273,76 @@ async function nextSocket(socket: TestCoreSocket, count: number): Promise<FakeSo
     return socket.sockets[count - 1];
 }
 
+class SnapshotSocket extends EventEmitter {
+    connected = true;
+    requests = 0;
+    pending?: (data: unknown) => void;
+    constructor(private readonly replies: unknown[]) { super(); }
+    override emit(event: string, ...args: any[]): boolean {
+        if (event !== 'world') return super.emit(event, ...args);
+        this.requests += 1;
+        this.pending = args[0];
+        const reply = this.replies.shift();
+        if (reply !== undefined) this.pending?.(reply);
+        return true;
+    }
+}
+
+class SnapshotCoreSocket extends CoreSocket {
+    attach(socket: SnapshotSocket, budget = 1000) {
+        this.socket = socket as unknown as Socket;
+        this.worldSnapshotTimeoutMs = budget;
+    }
+}
+
+async function runWorldSnapshotCooldown(): Promise<void> {
+    const data = { userId: 'gm', users: [{ _id: 'gm', name: 'GM', role: 4 }],
+        world: { id: 'world-one' }, system: { id: 'test' }, scenes: [{ _id: 'scene-one' }] };
+    const core = new SnapshotCoreSocket({ url: 'http://foundry.test' });
+    const throttled = new SnapshotSocket([{ retryAfter: 2 }, data]);
+    core.attach(throttled);
+    const snapshot = await core.getBootstrapSnapshot();
+    assert.deepEqual(snapshot?.gameData, data, 'cooldown is not passed to the authority verifier as world data');
+    assert.deepEqual(snapshot?.sceneData, { 'scene-one': { _id: 'scene-one' } });
+    assert.equal(throttled.requests, 2, 'only the read is retried');
+    assert.equal(throttled.listenerCount('disconnect'), 0);
+
+    for (const reply of [{}, { error: 'unavailable' }, { retryAfter: -1 }, { retryAfter: '2' },
+        { retryAfter: Infinity }, { retryAfter: 60_000 }, [], null]) {
+        const socket = new SnapshotSocket([reply]); core.attach(socket);
+        assert.equal(await core.getBootstrapSnapshot(), null, 'malformed or excessive cooldown must fail closed');
+        assert.equal(socket.requests, 1);
+        assert.equal(socket.listenerCount('disconnect'), 0);
+    }
+    const repeated = new SnapshotSocket(Array.from({ length: 4 }, () => ({ retryAfter: 1 })));
+    core.attach(repeated);
+    assert.equal(await core.getBootstrapSnapshot(), null);
+    assert.equal(repeated.requests, 3, 'repeated throttling has a finite attempt budget');
+
+    const retired = new SnapshotSocket([{ retryAfter: 2 }, data]);core.attach(retired);
+    const oldRequest = core.getBootstrapSnapshot();
+    const replacement = new SnapshotSocket([data]);core.attach(replacement);
+    assert.equal(await oldRequest, null);
+    assert.equal(retired.requests, 1, 'a retired transport cannot retry');
+    assert.equal(replacement.requests, 0, 'an old request cannot move onto a new connection');
+
+    const disconnected = new SnapshotSocket([{ retryAfter: 20 }, data]);core.attach(disconnected);
+    const interrupted = core.getBootstrapSnapshot();
+    disconnected.connected = false;disconnected.emit('disconnect');
+    assert.equal(await interrupted, null);assert.equal(disconnected.requests, 1);
+    const silent = new SnapshotSocket([]);core.attach(silent, 10);
+    assert.equal(await core.getBootstrapSnapshot(), null, 'unanswered reads retain a bounded timeout');
+    silent.pending?.(data);
+    assert.equal(silent.listenerCount('disconnect'), 0, 'late acknowledgement cannot retain listeners');
+
+    const demoted = { ...data, users: [{ _id: 'gm', name: 'GM', role: 3 }] };
+    core.attach(new SnapshotSocket([demoted]));
+    assert.deepEqual((await core.getBootstrapSnapshot())?.gameData, demoted,
+        'actual role changes still reach the unchanged authority gate');
+}
+
 export async function run(): Promise<void> {
+    await runWorldSnapshotCooldown();
     await runBoundedStatusAndProbeFallback();
     await runHandshakeClassification();
     await runStaleStatusAndLoginDiagnostics();

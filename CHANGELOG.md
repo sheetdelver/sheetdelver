@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Respect native snapshot cooldowns
 - Select supported world content
 - Stage explicitly linked dice
 - Optional dashboard status badges
