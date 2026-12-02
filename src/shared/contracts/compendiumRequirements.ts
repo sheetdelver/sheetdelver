@@ -1,6 +1,8 @@
 import type { CompendiumPackDeclaration } from '../sdk/interfaces';
 import type { NativeRequirementsResult, NativeSystemRequirements } from './systemRequirements';
 import { isNativePackageId } from './systemRequirements';
+import { validateCompendiumCategories } from './compendiumSelections';
+import type { CompendiumPackConfig } from '../sdk/interfaces';
 
 export interface CompendiumAvailabilityDiagnostic {
     id: string;
@@ -43,6 +45,7 @@ export function validateCompendiumRequirements(value: unknown, foundry?: NativeS
         if (!providers?.some(provider => providerRef.kind === 'system' ? provider.id.toLowerCase() === String(providerRef.id).toLowerCase() : provider.id === providerRef.id)) errors.push(`${path}.provider is not declared in foundry prerequisites`);
         if (typeof row.id === 'string' && row.id.split('.')[0].toLowerCase() !== String(row.provider.id).toLowerCase()) errors.push(`${path}.id must belong to its declared provider`);
     }
+    if (!errors.length) errors.push(...validateCompendiumCategories(value.categories, value as unknown as CompendiumPackConfig));
     return errors;
 }
 

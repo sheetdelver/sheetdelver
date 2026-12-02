@@ -13,6 +13,7 @@ import type { CompendiumPackConfig, CompendiumPackDeclaration } from '@shared/sd
 import { isSdkError, SdkError } from '@shared/sdk/errors';
 import { compendiumProviderState } from '@shared/contracts/compendiumRequirements';
 import type { NativeRequirementsResult } from '@shared/contracts/systemRequirements';
+import { compendiumDocumentMatchesCategory, type CompendiumCategory } from '@shared/contracts/compendiumSelections';
 
 export interface CompendiumTransport {
     isConnected: boolean;
@@ -165,6 +166,10 @@ function indexMatchesRequest(index: unknown[], fields?: readonly string[] | null
 /** Read-only pack hydration. Persisted rows are snapshots, not freshness proof.
  * Lifecycle hydration reads the declared contents from Foundry; ordinary SDK
  * reads remain cache-only. See ADR-0075 for the replaced ID/name hash policy. */
+class CompendiumSchemaError extends Error {
+    constructor() { super('Selected pack does not match its supported category schema'); }
+}
+
 export class CompendiumService {
     private readonly transport: CompendiumTransport;
     private readonly store: CompendiumStore;
@@ -215,7 +220,8 @@ export class CompendiumService {
 
         for (const declaration of config.packs) {
             try {
-                const result = await this.hydrateWithPolicy(systemId, declaration, newManifest);
+                const result = await this.hydrateWithPolicy(systemId, declaration, newManifest,
+                    config.categories?.find(category => category.packs.includes(declaration.id)));
                 if (result === 'hydrated') hydrated++;
                 else if (result === 'skipped') skipped++;
                 else if (result === 'missing') missing++;
@@ -262,7 +268,7 @@ export class CompendiumService {
         return result;
     }
 
-    private async hydrateWithPolicy(systemId: string, declaration: CompendiumPackDeclaration, manifest: CompendiumPackManifest): Promise<'hydrated' | 'skipped' | 'missing'> {
+    private async hydrateWithPolicy(systemId: string, declaration: CompendiumPackDeclaration, manifest: CompendiumPackManifest, category?: CompendiumCategory): Promise<'hydrated' | 'skipped' | 'missing'> {
         const provider = compendiumProviderState(declaration, this.nativeRequirements());
         const metadata = this.store.getPackMetadata(declaration.id);
         const unavailable = provider !== 'available' ? `provider-${provider}`
@@ -276,13 +282,13 @@ export class CompendiumService {
         // Never publish the last good snapshot after a failed optional read.
         // The existing world gate owns readiness during this bounded refresh.
         try {
-            const result = await this.hydrateDeclaration(systemId, declaration, manifest);
+            const result = await this.hydrateDeclaration(systemId, declaration, manifest, category);
             this.store.restorePack(declaration.id);
             return result;
         } catch (error) {
             // Retirement/conflict is never an optional content failure.
             if (isSdkError(error) && ['conflict', 'not_ready'].includes(error.code)) throw error;
-            this.store.excludePack(declaration.id, 'read-failed');
+            this.store.excludePack(declaration.id, error instanceof CompendiumSchemaError ? 'schema-mismatch' : 'read-failed');
             if (declaration.availability !== 'supplemental') throw error;
             logger.warn(`CompendiumService | Supplemental pack ${declaration.id} unavailable; excluded until a successful refresh.`);
             return 'missing';
@@ -296,6 +302,7 @@ export class CompendiumService {
         systemId: string,
         declaration: CompendiumPackDeclaration,
         manifest: CompendiumPackManifest,
+        category?: CompendiumCategory,
     ): Promise<'hydrated' | 'skipped' | 'missing'> {
         const packId = declaration.id;
         const assertCurrent = this.captureScope(packId);
@@ -320,6 +327,9 @@ export class CompendiumService {
                 index: true, fields: packFields, metadata: this.getDeclarationMetadata(declaration),
             });
         }
+        // Validate every fresh row before deduplication, index publication or a
+        // persisted-content comparison; never publish a partly compatible pack.
+        if (category && documents.some(document => !compendiumDocumentMatchesCategory(document, category))) throw new CompendiumSchemaError();
         documents = dedupeById(documents);
         assertCurrent();
         if (declaration.hydrate) {

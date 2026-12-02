@@ -496,6 +496,13 @@ it reuses lifecycle recovery rather than browser-driven bootstrap. Provider refe
 are external links, not server-fetch inputs. Supplemental exclusions remove content
 from caller-visible discovery and UUID resolution; they do not replace permissions.
 
+The selected source can also show **World content choices** when its manifest supports
+categories. Shared Admin controls show candidate state and additional/alternative
+selection behavior. Defaults remain checked for additional categories. Save awaits
+recovery, disables overlapping changes and retains the draft on failure. A new review
+revision resets the form from current server state. These are Core preferences, not
+module settings tabs or native package installation controls.
+
 ### RichTextEditor (UI extension 3.7)
 
 The host and SDK injection use the same exported `RichTextEditorProps`/`RichTextTheme`.

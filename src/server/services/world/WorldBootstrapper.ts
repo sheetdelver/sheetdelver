@@ -1,6 +1,7 @@
 import { evaluateNativeRequirements, selectSystemIntegration } from '@shared/contracts/systemRequirements';
 import { projectNativePackages } from './FoundryPackageService';
 import { resolveRegistrySystem } from '@modules/registry/core/systemResolution';
+import { selectedWorldCompendiumConfig } from '@server/services/compendium/contentSelections';
 import { runModuleCommand } from '@modules/registry/core/commands';
 import { refreshRegistry } from '@modules/registry/core/bootstrap';
 import { assertModuleRevision, ModuleRevisionRestartRequired } from '@modules/registry/core/revisions';
@@ -483,6 +484,7 @@ export class WorldBootstrapper {
                 packConfig = this.activeAdapter.getCompendiumPackConfig();
             }
             if (packConfig) {
+                packConfig = selectedWorldCompendiumConfig(moduleInfo?.id ?? nextSystemId, packConfig, true);
                 await this.hydrateCompendiumPacks(nextSystemId, packConfig, this.createCompendiumService(transport));
                 this.assertCurrentConnection(transport, epoch, connectionEpoch);
             }
@@ -602,7 +604,8 @@ export class WorldBootstrapper {
                 const registered = this.getRegisteredModules();
                 const moduleInfo = this.selectAvailableIntegration(registered, sysId, snapshot.gameData);
                 this.activeModuleId = moduleInfo?.id;
-                const compendiumPackConfig = moduleInfo?.compendiumPacks;
+                const compendiumPackConfig = moduleInfo?.compendiumPacks
+                    ? selectedWorldCompendiumConfig(moduleInfo.id, moduleInfo.compendiumPacks, true) : undefined;
 
                 phase = timings.phase('compendiums');
                 if (compendiumPackConfig) {
@@ -629,7 +632,7 @@ export class WorldBootstrapper {
                     this.assertCurrentEpoch(epoch);
                 }
                 if (!compendiumPackConfig && hasCompendiumPackConfig(adapter)) {
-                    await this.hydrateCompendiumPacks(sysId, adapter.getCompendiumPackConfig(), compendiumService);
+                    await this.hydrateCompendiumPacks(sysId, selectedWorldCompendiumConfig(moduleInfo?.id ?? sysId, adapter.getCompendiumPackConfig(), true), compendiumService);
                     this.assertCurrentEpoch(epoch);
                 }
 
@@ -757,8 +760,9 @@ export class WorldBootstrapper {
 
     public refreshWorldContext(packId?: string): Promise<void> {
         if (!this.ready || !this.activeAdapter) return Promise.resolve();
-        const config = this.getRegisteredModules().find(row => row.id === this.activeModuleId)?.compendiumPacks
+        const declared = this.getRegisteredModules().find(row => row.id === this.activeModuleId)?.compendiumPacks
             ?? (hasCompendiumPackConfig(this.activeAdapter) ? this.activeAdapter.getCompendiumPackConfig() : undefined);
+        const config = declared ? selectedWorldCompendiumConfig(this.activeModuleId ?? this.activeSystemId!, declared, true) : undefined;
         if (packId && !config?.packs.some(row => row.id === packId)) return Promise.resolve();
         this.contextRequestSerial += 1;
         if (this.recoveryPromise) return Promise.resolve(); // recovery fences this notification before publication

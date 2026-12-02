@@ -1,6 +1,6 @@
 import type { CompendiumPackConfig, CompendiumPackDocumentType } from '../sdk/interfaces';
 
-/** Internal C3b policy. Not a manifest/SDK surface until lifecycle and Admin adopt it. */
+/** Author-supported, structurally checked optional content choices. */
 export interface CompendiumCategory {
     id: string;
     label: string;
@@ -16,6 +16,16 @@ export interface CompendiumCategory {
 }
 
 export interface CompendiumCategorySelection { categoryId: string; packIds: string[] }
+
+export interface CompendiumSelectionReview {
+    revision: string;
+    issues: string[];
+    categories: Array<Pick<CompendiumCategory, 'id' | 'label' | 'mode' | 'defaults'> & {
+        packIds: string[];
+        needsReview: boolean;
+        candidates: Array<{ id: string; label: string; state: string }>;
+    }>;
+}
 
 const record = (value: unknown): value is Record<string, unknown> =>
     !!value && typeof value === 'object' && !Array.isArray(value);
@@ -72,16 +82,50 @@ export function validateCompendiumCategories(value: unknown, config: CompendiumP
 /** Submitted selections are strict. Stale persisted choices need explicit review,
  * not silent coercion to another category or accidental ingestion of every pack. */
 export function parseCompendiumSelections(value: unknown, categories: readonly CompendiumCategory[]): CompendiumCategorySelection[] {
+    const parsed = parseStoredCompendiumSelections(value);
+    for (const row of parsed) {
+        const category = categories.find(category => category.id === row.categoryId);
+        if (!category || row.packIds.some(pack => !category.packs.includes(pack))) throw new Error('Content selection no longer matches its system category; review the supported packs');
+    }
+    return parsed;
+}
+
+/** Storage validates shape separately so removed categories remain available for review. */
+export function parseStoredCompendiumSelections(value: unknown): CompendiumCategorySelection[] {
     if (!Array.isArray(value) || value.length > 32) throw new Error('Content selections must be an array of at most 32 entries');
     const seen = new Set<string>();
     return value.map(raw => {
         if (!record(raw) || unknownKeys(raw, ['categoryId', 'packIds']) || !id(raw.categoryId) || seen.has(raw.categoryId)
             || !uniqueList(raw.packIds, packId, 128)) throw new Error('Content selection is malformed or duplicated');
-        const category = categories.find(category => category.id === raw.categoryId);
-        if (!category || raw.packIds.some(pack => !category.packs.includes(pack))) throw new Error('Content selection no longer matches its system category; review the supported packs');
         seen.add(raw.categoryId);
         return { categoryId: raw.categoryId, packIds: [...raw.packIds] };
     });
+}
+
+/** Stale optional intent is quarantined, without blocking required world data. */
+export function reconcileCompendiumSelections(config: CompendiumPackConfig, selections: unknown, storageError?: string) {
+    const categories = config.categories ?? [];
+    const issues: string[] = storageError ? [storageError] : [];
+    let parsed: CompendiumCategorySelection[] = [];
+    try { parsed = parseStoredCompendiumSelections(selections); }
+    catch { issues.push('Saved content selections are malformed. Review and save the choices again.'); }
+    const invalid = new Set<string>();
+    if (issues.length) categories.forEach(category => invalid.add(category.id));
+    for (const row of parsed) {
+        const category = categories.find(category => category.id === row.categoryId);
+        if (!category) issues.push(`Saved category ${row.categoryId} is no longer supported. Save reviewed choices to remove it.`);
+        else if (row.packIds.some(pack => !category.packs.includes(pack))) {
+            invalid.add(category.id);
+            issues.push(`${category.label} contains a removed candidate. Its content is excluded until reviewed.`);
+        }
+    }
+    const safe = parsed.filter(row => categories.some(category => category.id === row.categoryId) && !invalid.has(row.categoryId));
+    const resolved = resolveCompendiumSelections(config, categories, safe);
+    const invalidPacks = new Set(categories.filter(category => invalid.has(category.id)).flatMap(category => category.packs));
+    resolved.config.packs = resolved.config.packs.filter(pack => !invalidPacks.has(pack.id));
+    resolved.excludedPackIds = [...new Set([...resolved.excludedPackIds, ...invalidPacks])];
+    resolved.categories = resolved.categories.map(row => invalid.has(row.categoryId) ? { ...row, packIds: [] } : row);
+    return { ...resolved, issues, invalidCategoryIds: [...invalid] };
 }
 
 /** Pure, deterministic plan; never mutates the manifest, canonical UUIDs or input.

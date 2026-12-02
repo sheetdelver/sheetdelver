@@ -159,7 +159,10 @@ export interface CompendiumPackDeclaration {
 
 export interface CompendiumPackConfig {
     packs: CompendiumPackDeclaration[];
+    /** Optional author-supported content choices; never replace essential inputs. */
+    categories?: import('../contracts/compendiumSelections').CompendiumCategory[];
 }
+export type { CompendiumCategory, CompendiumCategorySelection } from '../contracts/compendiumSelections';
 
 // ---------------------------------------------------------------------------
 // Module info.json manifest

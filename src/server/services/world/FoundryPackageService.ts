@@ -43,7 +43,7 @@ export class FoundryPackageService extends EventEmitter {
     private scope = '';
     private assets = new Map<string, { expires: number; pending: Promise<Mapping | null>; controller: AbortController }>();
     constructor(private readonly settings: Pick<SettingStore, 'getValueByKey' | 'isReady'> = settingStore,
-        private readonly packs: Pick<CompendiumStore, 'listPackMetadata' | 'getPackMetadata'> = compendiumStore,
+        private readonly packs: Pick<CompendiumStore, 'listPackMetadata' | 'getPackMetadata'> & Partial<Pick<CompendiumStore, 'getPackExclusion'>> = compendiumStore,
         private readonly request: typeof fetch = (...args) => fetch(...args), private readonly now = Date.now) { super(); }
 
     configure(instanceUrl: string, data: Pick<GameData, 'world' | 'system' | 'modules'> | undefined, runtimeEpoch = 0): void {
@@ -106,7 +106,7 @@ export class FoundryPackageService extends EventEmitter {
             if (this.current.status !== 'ready') return freezeWorldValue({ ...this.current });
             const metadata = this.packs.listPackMetadata();
             const project = (pkg: FoundryPackageDescriptor): FoundryPackageDescriptor => ({ ...pkg,
-                packs: metadata.filter(pack => pack.packageType === pkg.kind && (pack.packageName ?? pack.moduleId) === pkg.id && allowed(String(pack.id)))
+                packs: metadata.filter(pack => pack.packageType === pkg.kind && (pack.packageName ?? pack.moduleId) === pkg.id && !this.packs.getPackExclusion?.(String(pack.id)) && allowed(String(pack.id)))
                     .map(pack => ({ id: String(pack.id), label: String(pack.label ?? pack.id), type: String(pack.type ?? pack.documentName ?? '') })) });
             return freezeWorldValue({ ...this.current, system: project(this.current.system), modules: this.current.modules.map(project) });
         }, resolve: async (uuid: string, kind: CompendiumArtworkKind = 'image') => {
@@ -172,7 +172,7 @@ export class FoundryPackageService extends EventEmitter {
         const packId = `${parts[1]}.${parts[2]}`;
         const visible = () => {
             const metadata = this.packs.getPackMetadata(packId);
-            return allowed(packId) && !!metadata && (metadata.type ?? metadata.documentName) === parts[3];
+            return !this.packs.getPackExclusion?.(packId) && allowed(packId) && !!metadata && (metadata.type ?? metadata.documentName) === parts[3];
         };
         if (!visible()) return unavailable('not-visible');
         if (generation !== 13 && generation !== 14) return unavailable('unsupported-version');

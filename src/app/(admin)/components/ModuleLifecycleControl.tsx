@@ -24,6 +24,8 @@ import {
 } from '../lib/adminApi';
 import ModuleDetailPanel from './ModuleDetailPanel';
 import NativePrerequisitesPanel from './NativePrerequisitesPanel';
+import CompendiumSelectionPanel from './CompendiumSelectionPanel';
+import type { CompendiumCategorySelection } from '@shared/contracts/compendiumSelections';
 import Button from './ui/Button';
 import EmptyState from './ui/EmptyState';
 import ErrorState from './ui/ErrorState';
@@ -195,6 +197,20 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
         }
         setOperationInProgress(null);
     };
+    const saveContent = async (mod: ModuleLifecycleInfo, selections: CompendiumCategorySelection[]) => {
+        setOperationInProgress(`content:${mod.moduleId}`);
+        try {
+            const result = await adminFetch(`/lifecycle/${encodeURIComponent(mod.moduleId)}/content-selections`, {
+                method: 'POST', body: JSON.stringify({ worldId: mod.contentWorldId, revision: mod.contentSelections?.revision, selections }),
+            });
+            if (result.sessionExpired) logout();
+            else await loadModules();
+            if (!result.ok) {
+                const message = result.error ?? 'Content choices could not be applied';
+                setError(message); throw new Error(message);
+            }
+        } finally { setOperationInProgress(null); }
+    };
     useEffect(() => {
         if (modules.length > 0 && onModulesLoaded) onModulesLoaded(modules);
     }, [modules, onModulesLoaded]);
@@ -292,6 +308,7 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
                             activeSystemId={activeSystemId}
                             operationInProgress={Boolean(operationInProgress)}
                             onRecheck={() => void recheckContent(entry.mod)}
+                            onSaveContent={selections => saveContent(entry.mod, selections)}
                             onToggle={() => handleToggle(entry)}
                             onForget={() => void recoverSources(entry.mod.moduleId)}
                             onOpenDetail={() => selectManually(entry.key)}
@@ -331,6 +348,7 @@ interface ModuleCardProps {
     activeSystemId: string | null;
     operationInProgress: boolean;
     onRecheck: () => void;
+    onSaveContent: (selections: CompendiumCategorySelection[]) => Promise<void>;
     onToggle: () => void;
     onForget: () => void;
     onOpenDetail: () => void;
@@ -338,7 +356,7 @@ interface ModuleCardProps {
 
 function ModuleCard({
     entry, activeSystemId, operationInProgress,
-    onToggle, onOpenDetail, onForget, onRecheck,
+    onToggle, onOpenDetail, onForget, onRecheck, onSaveContent,
 }: ModuleCardProps) {
     const { mod, cardSource, sourceEnabled, otherSourceEnabled, status, health } = entry;
     const isLocal = cardSource === ModuleSourceCategory.Local;
@@ -429,6 +447,8 @@ function ModuleCard({
                     {(!cardSource || cardSource === mod.activeSource) && mod.nativeRequirements && <NativePrerequisitesPanel
                         requirements={mod.nativeRequirements} supportedSystems={mod.supportedSystems} enabled={mod.enabled}
                         content={mod.contentAvailability} onRecheck={onRecheck} busy={Boolean(operationInProgress)} />}
+                    {(!cardSource || cardSource === mod.activeSource) && mod.contentSelections && <CompendiumSelectionPanel
+                        key={mod.contentSelections.revision} review={mod.contentSelections} onSave={onSaveContent} busy={operationInProgress} />}
 
                     {/* Health */}
                     {cardSource && cardSource !== mod.activeSource && <p className="mt-2 text-sm font-semibold">Inactive {cardSource} source — {mod.activeSource ?? 'another source'} is selected</p>}

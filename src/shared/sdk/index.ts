@@ -53,6 +53,8 @@ export type {
     ModuleTrustTier,
     ModuleManifest,
     CompendiumPackConfig,
+    CompendiumCategory,
+    CompendiumCategorySelection,
     CompendiumPackDeclaration,
     CompendiumPackDocumentType,
     RollMode,

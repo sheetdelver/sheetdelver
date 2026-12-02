@@ -119,6 +119,7 @@ import { run as runCompendiumStore } from './compendium/compendium-store.test';
 import { run as runCompendiumService } from './compendium/compendium-service.test';
 import { run as runCompendiumAvailability } from './compendium/compendium-availability.test';
 import { run as runCompendiumSelections } from './compendium/compendium-selections.test';
+import { run as runCompendiumSelectionIntegration } from './compendium/compendium-selection-integration.test';
 import { run as runCompendiumHydrate } from './compendium/compendium-hydrate.test';
 import { run as runModuleContextCompendiumPacks } from './compendium/module-context-compendium-packs.test';
 
@@ -307,6 +308,7 @@ async function runAllUnitTests() {
     await runCompendiumHydrate();
     await runCompendiumAvailability();
     await runCompendiumSelections();
+    await runCompendiumSelectionIntegration();
     await runModuleContextCompendiumPacks();
     await runClientSocketTransport();
     runDisconnectDiagnostics();

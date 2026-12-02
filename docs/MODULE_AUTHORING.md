@@ -1282,6 +1282,20 @@ rows. Keep base behavior usable when a supplemental query returns no rows. See
 Do not use persisted rows, a fully qualified UUID or browser-side fetch to bypass
 an exclusion. Package presence is not a promise that native scripts are running.
 
+To offer world-specific content choices, declare supported categories under
+`compendiumPacks.categories` ([schema and limits](MODULE_MANIFEST.md#supported-content-categories)).
+Keep each candidate supplemental and provide structural checks for your consumers.
+Admin selections affect hydration and the existing `runtime.compendium.findAll`,
+`findOne` and bare-ID query scope; long-lived runtime handles observe new choices.
+Use these readers instead of copying category defaults into private pack lists.
+Request runtimes still filter by current native pack permission. Fully qualified
+UUIDs keep their original identity and cannot bypass an exclusion.
+
+Handle empty/failed optional content and use `onWorldContextChanged` to rebuild any
+module-owned prepared context after recovery. Do not keep stale rows as a fallback.
+Core owns preference persistence and recovery; modules must not write the preference
+file or start a second refresh service. Modules without categories need no changes.
+
 ### Shared rich-text editing
 
 Require `ui-extension-api: >=3.7.0 <4.0.0` when using direct editing or awaited saves.

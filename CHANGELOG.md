@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Select supported world content
 - Stage explicitly linked dice
 - Optional dashboard status badges
 - Read-only world clock snapshots

@@ -10,6 +10,7 @@ import type { GameData } from '@server/core/world/types';
 import type { SystemModuleInfo } from '@modules/registry/core/types';
 import { createScopedCompendiumPacks } from '@server/shared/utils/createModuleRuntime';
 import type { CompendiumStore } from '@server/core/compendium/CompendiumStore';
+import { moduleWorldContext } from '@server/services/world/ModuleWorldContextService';
 
 export async function run() {
     const before = { plugins: new Map(pluginMap), adapters: new Map(adapterInstances), lifecycle: lifecycleStore.modules,
@@ -44,6 +45,8 @@ export async function run() {
         info.compendiumPacks = { packs: [{ id: 'rules.items', type: 'Item', hydrate: true }] };
         let packNamespace = '';
         const packStore = { findAll: async (system: string) => { packNamespace = system; return []; } } as unknown as CompendiumStore;
+        moduleWorldContext.configure('http://localhost:30000', { worldId: 'fixture-world', systemId: 'coc7', systemVersion: '1.0.1',
+            foundryGeneration: 14, foundryBuild: '371', runtimeEpoch: 1 });
         const packs = await createScopedCompendiumPacks(info.id, { packStore });
         await packs.findAll('Item');
         assert.equal(packNamespace, 'coc7', 'pack reads use native hydration namespace, not integration dataStore identity');
@@ -69,6 +72,7 @@ export async function run() {
         assert.equal(affectsWorld(impact, 'sd-fixture'), true);
         assert.equal(affectsWorld({ ...impact, systemId: 'wrong-world' }, 'sd-fixture'), false);
     } finally {
+        moduleWorldContext.clear();
         pluginMap.clear(); before.plugins.forEach((value, key) => pluginMap.set(key, value));
         adapterInstances.clear(); before.adapters.forEach((value, key) => adapterInstances.set(key, value));
         lifecycleStore.modules = before.lifecycle; setInitialized(before.initialized);

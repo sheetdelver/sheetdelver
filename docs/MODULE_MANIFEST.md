@@ -107,8 +107,55 @@ access. Admin shows provider/content diagnostics and can recheck the selected
 world through normal recovery, without a process restart or new migration approval.
 Package installation/enablement remains a Foundry operation. This does not grant
 entitlements, execute provider scripts, ingest undeclared content, or offer arbitrary
-Admin pack substitution. Supported category selections are the next ADR-0081 C3
-subcheckpoint, not part of this contract yet.
+Admin pack substitution.
+
+### Supported content categories
+
+SDK 3.9.0 / module-api 1.8.0 adds optional `compendiumPacks.categories`. A category
+names finite candidate packs from the same `packs` declaration, with a label,
+document type, defaults and a structural schema. Every candidate must be fully
+hydrated, provider-linked and `supplemental`; a pack can belong to only one category.
+Essential and legacy packs cannot be substituted or disabled through these choices.
+Providers still need their explicit `foundry` declaration. For example, after
+declaring both supported Item packs, a category could be:
+
+```json
+{
+  "id": "gear",
+  "label": "Equipment",
+  "type": "Item",
+  "mode": "alternative",
+  "packs": ["your-system.gear", "your-content.gear"],
+  "defaults": ["your-system.gear"],
+  "schema": {
+    "documentTypes": ["equipment", "weapon"],
+    "requiredFields": [
+      { "path": "name", "type": "string" },
+      { "path": "system", "type": "object" }
+    ]
+  }
+}
+```
+
+Use native subtype names and field shapes appropriate to your system; this example
+does not establish compatibility with an arbitrary pack. `additional` unions choices
+with defaults; `alternative` replaces category defaults and allows an empty choice.
+An absent override uses defaults. Candidates not selected are excluded until selected
+and freshly hydrated. Each fresh document must satisfy all required paths/types and
+the optional `documentTypes` list before any rows are published. One bad row excludes
+the whole supplemental pack; an empty pack is valid. This checks structure, not
+native hooks or equivalent game rules. Canonical UUIDs are never rewritten.
+
+Limits: 32 categories; 128 unique candidates per category; 1–32 required fields;
+optional 1–64 native subtypes. Field types are `string`, finite `number`, `boolean`,
+non-null `object` or `array`. Prototype paths and unknown category/schema properties
+are rejected. Labels are plain text, up to 80 characters. Pack declaration limits
+still apply. No categories means existing pack behavior is unchanged.
+
+Admin choices are separate Core preferences scoped to instance/world/integration.
+Removed saved candidates exclude the affected optional category and prompt review;
+they never waive essential inputs or silently select an unrelated replacement.
+Only current, supported categories are submitted when an Admin saves reviewed choices.
 
 
 ## Operating Modes
@@ -421,6 +468,7 @@ for posting recorded rolls without changing the display-summary contract.
 | `compatibility.coreVersion` | No | SemVer range for the SheetDelver host version. |
 | `compatibility.apiContracts` | No | SemVer ranges for named SDK contract versions. |
 | `compendiumPacks.packs` | No | Compendium packs the host should index, optionally hydrate, and expose through `runtime.compendium`. |
+| `compendiumPacks.categories` | No | Supported optional pack choices with defaults and structural checks; module-api 1.8.0. |
 | `settings` | No | Client setting declarations consumed by `useModuleSettings()`. |
 | `combatTracking.attributes` | No | Suggested read-only GM Combat Manager stats from prepared Actor paths. GM world/module selection overrides these defaults. |
 | `dashboardStatus` | No | `true` enables optional status entries from `getActorCardData`. Absent/false produces no status UI. |

@@ -332,7 +332,7 @@ isolated data/config and local test services; never default production-connected
 - [x] C0 contracts, nomenclature, adoption and compatibility inventory recorded below.
 - [x] C1 corrections with preserved history and typed outcomes.
 - [x] C2 system declarations and configuration transition.
-- [ ] C3 provider/pack availability and Admin reconciliation.
+- [x] C3 provider/pack availability, supported content selections and Admin reconciliation.
 - [x] C4a editor and effect-ID capabilities, including local native ID acceptance.
 - [x] C4b clock/context and dependency coverage decisions; bounded stored-clock API.
 - [x] C5 optional status and explicitly linked dice presentation.
@@ -723,3 +723,41 @@ ID; deletion was verified by fresh readback. Finally, the uniquely marked dispos
 Item and all remaining effects were deleted, and absence was confirmed. The process
 disconnected successfully. This closes C4a's native ID gate; D&D-specific condition
 semantics and adoption still belong to C7 and the owning system repository.
+
+## C3b integration checkpoint — world content choices
+
+`compendiumPacks.categories` now adopts the bounded policy in manifest validation,
+effective hydration declarations and Admin Systems. Core stores preferences in an
+owner-only, bounded configuration file keyed by instance/world/integration, separately
+from caches and author manifests. Revisions prevent stale concurrent saves. Removed
+candidate selections remain stored for review; their affected optional categories
+are excluded without suppressing required inputs. Invalid storage is not silently
+replaced, and its optional categories remain excluded with diagnostics.
+
+Initial bootstrap, recovery and pack-change refresh use the same selected declaration.
+Fresh full documents pass structural checks before index or row publication. A failed
+schema excludes the whole supplemental pack until a successful fresh read; empty
+packs are valid. Existing runtime query handles resolve current choices on every
+read and fence context changes across awaits. Package/artwork projections, discovery,
+cached UUID reads and caller-bound filtering retain exclusions and native permissions.
+
+The new Admin mutation uses the existing auth, CSRF, audit and rate-limit chain.
+ContentSelectionService validates the displayed world/source/context/preference
+revision, fences overlapping mutations, persists choices and delegates to existing
+world recovery. It does not introduce a lifecycle owner or process restart. An
+uncertain or failed recovery reports whether choices were saved; no mutation is
+replayed and another owner's maintenance gate is never released. Admin UI retains
+failed drafts, disables pending controls and resets only on a new review revision.
+
+Full unit validation passes, including isolated persistence/scope, symlink rejection,
+stale/concurrent saves, post-await retirement, failure/gate ownership, selected-only
+hydration, schema rejection/restoration and changed long-lived query scope. The real
+Admin panel was rendered and exercised in isolated Chromium at 390px dark and 1280px
+light; both captures were visually inspected. This is component/service acceptance,
+not native installation or live operator acceptance of a system's categories.
+
+Manifest, authoring, API, configuration, UI and architecture guides are updated with
+the implemented contracts. README/release procedure need no new content. C3 is
+complete on the Core branch; C7 owns system adoption, final integration review and
+the coordinated publication matrix. Contract versions remain SDK3.9/module-api1.8/
+UI3.7 versus release baselines3.8/1.7/3.6. Application metadata remains0.23.0.

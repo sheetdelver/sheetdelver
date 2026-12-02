@@ -1570,6 +1570,26 @@ entitlement. Unavailable supplemental packs are excluded; essential failures ret
 preparation diagnostics. Public discovery and request-bound reads still apply native
 caller permissions and current-world fences.
 
+For a selected, available integration with supported categories and a current world
+context, lifecycle also returns optional `contentSelections`: an opaque `revision`,
+review `issues`, and category labels, modes, defaults, effective `packIds`,
+`needsReview` and candidate labels/statuses. This is Admin-only configuration metadata.
+
+`POST /admin/lifecycle/:moduleId/content-selections` (browser proxy prefix `/api/admin`)
+accepts `{ "worldId": "…", "revision": "…", "selections": [{ "categoryId": "gear",
+"packIds": ["provider.pack"] }] }`. It uses the same Admin session, CSRF, audit and
+mutation limiter. Only declared category candidates are accepted. The revision fences
+world/runtime, source, context and preference changes; stale or overlapping saves
+return 409, and invalid choices return 400. No mutation is automatically replayed.
+
+Successful saves persist world-scoped choices and run existing world recovery without
+a process restart. Response `{ "success": true, "saved": true }` means recovery
+finished; optional pack/schema failures still appear in lifecycle diagnostics. A 409
+with `saved: true` means choices persisted but recovery failed or runtime changed:
+refresh diagnostics and recheck content rather than repeating the save. Required
+maintenance gates remain owned by their original workflows. No new migration approval
+or native package installation is granted.
+
 The shared rich-text UI contract is UI extension3.7 (SDK3.9). No REST route changes
 are required: editor callbacks must return their existing authenticated mutation
 Promise. Rejected persistence keeps the local draft and does not imply a successful

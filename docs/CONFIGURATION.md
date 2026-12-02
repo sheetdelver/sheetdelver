@@ -363,3 +363,16 @@ recovery for that displayed world; it does not restart unrelated services or app
 a migration. Missing supplemental packs reduce available choices. Essential failures
 must be resolved using the displayed prerequisites/world preparation diagnostics.
 These policies come from the integration manifest; no additional YAML is required.
+
+When an integration declares supported categories, **World content choices** lets an
+Admin select those packs for the current world. **Use defaults** edits the draft;
+**Save and recheck content** persists it and refreshes preparation. Missing providers
+still need installation/enablement in Foundry. Stale choices remain visible for review
+and exclude only their affected optional categories. Required packs cannot be removed.
+
+Core stores these preferences in `<DATA_DIR>/config/content-selections.json`, separately
+from caches and author manifests, scoped by Foundry instance, world and integration.
+Back it up with configuration. No credentials are stored there. The file is owner-only
+and bounded to 256 scopes/2 MB; malformed or unsafe storage is not overwritten.
+If the file needs repair, optional categories remain excluded while base content can
+prepare. Existing YAML and modules without categories need no changes.
