@@ -284,6 +284,26 @@ Migration-bearing modules must exclude module-api 1.4 and older. Their release
 manifest uses `sheet-delver-release.v2` with a **derived** catalog digest/count;
 uploaded/public archives verify parity. Migration-free releases remain v1.
 
+### Reproducible packaging and published hook retention
+
+New hook source builds use the module root as their build working directory and
+an explicit compiler configuration, independent of checkout location or inherited
+application tsconfig files. Package with the supported pinned toolchain; this does
+not promise identical output across different esbuild versions.
+
+The packager's reserved output name is `<step-id>.<check|plan|verify>.cjs`. A hook
+already declared with that exact name is treated as a retained packaged artifact:
+it is copied byte-for-byte instead of bundled again. Keep the published definition
+and all three published hook files for historical steps. Compile new/changed source
+under new stable step IDs; do not overwrite a historical step to normalize its
+compiler output. Ordinary `.ts`, `.js` and other `.cjs` source entries still bundle
+confined relative helpers. Retained artifacts must already be standalone sandbox
+hooks; no runtime `require` or external dependency is supplied.
+
+The existing catalog/step digests and historical verification remain authoritative.
+Rebuilding old source with a new compiler policy does not make its changed digest
+acceptable. Installed archives are never rewritten by this correction.
+
 ## Admin operation
 
 Uploaded/public archive dry-runs include package governance. They include a

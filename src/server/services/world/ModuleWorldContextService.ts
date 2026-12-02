@@ -7,6 +7,7 @@ import { resolveModuleCompatibility } from '@modules/registry/lifecycle/compatib
 import { compendiumStore } from '@server/core/compendium/CompendiumStore';
 import { FoundryPackageService } from './FoundryPackageService';
 import type { GameData } from '@server/core/world/types';
+import { SdkError } from '@shared/sdk/errors';
 
 export function versionMatches(version: string, range: string): boolean {
     return resolveModuleCompatibility({ coreVersion: version, requiredCoreVersion: range, providedApiContracts: {} }).compatible;
@@ -58,19 +59,19 @@ export class ModuleWorldContextService extends EventEmitter {
         return { changedKeys, dependenciesChanged, affectsPreparation: this.declarations.some(row => row.affectsPreparation && changedKeys.includes(row.key)) };
     }
     snapshot(): Readonly<ModuleWorldSnapshot> {
-        if (!this.current) throw new Error('World context unavailable');
+        if (!this.current) throw new SdkError('not_ready', 'World context unavailable');
         return this.current;
     }
     handle(): ModuleWorldContext {
         const epoch = this.epoch;
         const snapshot = () => {
-            if (epoch !== this.epoch) throw new Error('World context retired');
+            if (epoch !== this.epoch) throw new SdkError('conflict', 'World context retired; refresh before another action');
             return this.snapshot();
         };
         return Object.freeze({ snapshot, settings: Object.freeze({ get: (key: string) => snapshot().settings[key]
             ?? Object.freeze({ status: 'unavailable' as const, reason: 'undeclared' as const }) }),
         assertRevision: (revision: number) => {
-            if (snapshot().identity.contextRevision !== revision) throw new Error('World context changed; refresh this action');
+            if (snapshot().identity.contextRevision !== revision) throw new SdkError('conflict', 'World context changed; refresh this action');
         } });
     }
     project(role: number): Readonly<ModuleWorldSnapshot> {

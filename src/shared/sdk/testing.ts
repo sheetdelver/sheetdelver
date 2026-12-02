@@ -8,6 +8,7 @@
 // ---------------------------------------------------------------------------
 
 import { createElement } from 'react';
+import { SdkError } from './errors';
 import type { ComponentType, ReactNode } from 'react';
 import type {
     ModuleRequestRuntime,
@@ -123,7 +124,7 @@ export function createMockModuleRuntime(opts: MockRuntimeOptions = {}): ModuleRe
     return {
         moduleId: opts.moduleId ?? 'mock',
         world: { snapshot: () => world, settings: { get: key => world.settings[key] ?? { status: 'unavailable', reason: 'undeclared' } },
-            assertRevision: revision => { if (revision !== world.identity.contextRevision) throw new Error('World context changed'); } },
+            assertRevision: revision => { if (revision !== world.identity.contextRevision) throw new SdkError('conflict', 'World context changed; refresh this action'); } },
         foundryUrl: opts.foundryUrl ?? 'http://localhost:30000',
         packages: { snapshot: () => freezeWorldValue(structuredClone(opts.packages ?? { status: 'unavailable', reason: 'not-ready' })) },
         artwork: { resolve: async uuid => structuredClone(opts.artwork?.[uuid] ?? { status: 'none' }) },

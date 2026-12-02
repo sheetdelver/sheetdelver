@@ -22,6 +22,7 @@ import { worldStateStore } from '@server/core/world/WorldStateStore';
 import { canReadNativePack } from '@server/core/documents/primary/base/nativePackPermissions';
 import { createActorService } from '@server/services/actors/ActorService';
 import { createDocumentStore, createModuleRequestRuntime } from '@server/shared/utils/moduleDocumentServices';
+import { isSdkError } from '@shared/sdk/errors';
 
 export function fixture(root: string): UpgradeCandidate {
     fs.mkdirSync(path.join(root, 'migrations/1.0.0'), { recursive: true });
@@ -73,8 +74,14 @@ export async function run(): Promise<void> {
         assert.deepEqual(context.handle().settings.get('fixture.default'), { status: 'registered-default', value: false });
         assert.equal(context.project(1).settings['fixture.zero'], undefined);
         assert.equal(first.settings['fixture.false'].status, 'unavailable', 'old snapshots do not mutate');
-        assert.throws(() => context.handle().assertRevision(first.identity.contextRevision), /changed/);
-        const retired = context.handle(); context.clear(); assert.throws(() => retired.snapshot(), /retired/);
+        const isConflict = (error: unknown) => isSdkError(error) && error.code === 'conflict' && error.status === 409;
+        assert.throws(() => context.handle().assertRevision(first.identity.contextRevision), isConflict);
+        const racedRuntime = createModuleRequestRuntime({ world: context.handle() } as never, { userId: 'player' } as never,
+            async () => { await Promise.resolve(); context.touchDependencies(); });
+        await assert.rejects(racedRuntime.documents.get('Actor', 'a'), isConflict,
+            'world change during the readiness await retains a typed conflict instead of an internal error');
+        const retired = context.handle(); context.clear(); assert.throws(() => retired.snapshot(), isConflict);
+        assert.throws(() => context.snapshot(), error => isSdkError(error) && error.code === 'not_ready' && error.status === 503);
 
         const authority = new ServiceAccountAuthority();
         for (const role of [0, 1, 2, 3, undefined]) assert.throws(() => authority.verify({ userId: 's', users: [{ _id: 's', name: 'service', role }] }, 'service', 's'), /gm-required/);
@@ -156,6 +163,12 @@ export async function run(): Promise<void> {
         await coordinator.resume(job.jobId, candidate);
         assert.equal(writes, 1, 'readback reconciles applied timeout without duplicate dispatch');
         assert.equal(initialized, 1); assert.equal(journal.job(job.jobId).phase, 'completed'); assert.equal(gate.isOpen(), true);
+        const historicalHook = path.join(candidate.root, catalog.steps[0].entries.check.path);
+        const historicalBytes = fs.readFileSync(historicalHook);
+        fs.appendFileSync(historicalHook, '\n// changed published hook');
+        await assert.rejects(coordinator.preview(candidate), /Historical migration step removed or changed/,
+            'packaging corrections must not waive a completed step digest');
+        fs.writeFileSync(historicalHook, historicalBytes);
         targets[0].source.system = { fixed: false };
         assert.equal(planWorldMigrations(candidate.root, catalog, world, targets, true).blockers.length, 1, 'external restore detected despite completed journal');
 

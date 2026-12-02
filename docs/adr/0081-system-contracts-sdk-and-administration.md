@@ -315,7 +315,7 @@ isolated data/config and local test services; never default production-connected
 
 - [x] Record full scope, source findings, ownership and work order.
 - [x] C0 contracts, nomenclature, adoption and compatibility inventory recorded below.
-- [ ] C1 corrections with preserved history and typed outcomes.
+- [x] C1 corrections with preserved history and typed outcomes.
 - [ ] C2 system declarations and configuration transition.
 - [ ] C3 provider/pack availability and Admin reconciliation.
 - [ ] C4a editor and effect-ID capabilities.
@@ -380,3 +380,30 @@ C0 verification: read current manifest/matching/dependency/dice/editor/package s
 recorded caller/host ownership, and checked current manifests for dependency usage.
 ADR metadata and documentation links pass. No runtime test or native parity claim
 is needed for this inventory checkpoint. Next: C1 correctness implementation.
+
+## C1 checkpoint — context conflicts and packaging
+
+Context revision and retired-handle failures now use existing SdkError conflict/409;
+missing current context uses not_ready/503. The SDK testing host matches the conflict
+contract. No new taxonomy or contract version is needed. Existing route error handling
+recognizes actual host errors through packaged modules without leaking untyped errors.
+
+New migration-source compilation fixes absWorkingDir to the source root and supplies
+an explicit tsconfig, so checkout paths and inherited application options do not
+change hook output. Reserved `<step-id>.<hook>.cjs` inputs are retained packaged
+artifacts and copied exactly. Their original definitions/digests stay authoritative;
+changed historical hooks still fail coordinator preview. Authors must preserve old
+published artifacts, not rebuild and silently bless changed historical source.
+
+Verification: world/migration unit suite including an awaited context race and
+completed-history mutation rejection; isolated packaged-route HTTP acceptance across
+managed/external/local installations; deterministic build comparison across checkout
+depths and conflicting inherited compiler options; exact retained-artifact digest;
+TypeScript and focused lint (tests excluded by existing lint config). No live Foundry
+connection or native write. Earlier standalone unit harness attempts lacked the
+normal test data initialization; the corrected isolated harness passes.
+
+Docs updated: API.md, MODULE_MIGRATIONS.md and terse Unreleased changelog. Checked
+manifest/authoring/UI/architecture guidance: no export, signature, rendering or ownership
+change in C1 requires updates there. Their broader terminology/contract work remains
+C2–C7. No screenshot or application/SDK version change.

@@ -1293,6 +1293,12 @@ inputs do not create another revision.
 SDK taxonomy and integer error status400–599. Custom error statuses and subclasses
 are supported; use this helper rather than constructor identity. Ordinary objects,
 message matching, malformed errors and unbranded exceptions are not typed errors.
+`runtime.world.assertRevision()` reports changed or retired contexts as
+`SdkError("conflict", ...)` / HTTP 409, including changes detected after an awaited
+operation. An unavailable current context reports `not_ready` / 503. Refresh context
+before another action; do not automatically retry a mutation with an uncertain
+outcome. Existing pre-request revision headers retain their response codes.
+
 Unknown module-route exceptions return sanitized500/internal while diagnostic
 details stay in server logs. Legitimate nonowner404 concealment remains unchanged.
 

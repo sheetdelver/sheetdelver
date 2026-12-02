@@ -1,5 +1,9 @@
 # Releases
 
+## Unreleased
+- Preserve typed world-context conflicts
+- Stabilize migration hook packaging
+
 ## 0.23.0
 - Throttle module administration mutations
 - Escape generated module imports
