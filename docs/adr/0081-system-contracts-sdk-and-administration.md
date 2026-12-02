@@ -333,14 +333,14 @@ isolated data/config and local test services; never default production-connected
 - [x] C1 corrections with preserved history and typed outcomes.
 - [x] C2 system declarations and configuration transition.
 - [ ] C3 provider/pack availability and Admin reconciliation.
-- [ ] C4a editor and effect-ID capabilities.
+- [x] C4a editor and effect-ID capabilities, including local native ID acceptance.
 - [x] C4b clock/context and dependency coverage decisions; bounded stored-clock API.
 - [x] C5 optional status and explicitly linked dice presentation.
 - [x] C6 cleanup/settings investigation; reuse bounded tools, no broad purge selected.
 - [ ] C7 system adoption, public guides, final acceptance and release matrix.
 
-Current evidence is read-only source inspection and the previously isolated packaging
-reproduction; no new runtime, native or UI acceptance is claimed by this ADR. Planning
+The original planning baseline used read-only source inspection and isolated packaging
+reproduction. Implementation and acceptance evidence is recorded in the checkpoints below. Planning
 validation is ADR metadata and document-link checks. No application/SDK/system version
 has changed.
 
@@ -524,7 +524,7 @@ failed draft, retry, source-byte/Secret preservation, external conflict and canc
 TypeScript and production lint pass; styled retry state inspected in isolation.
 Effects/keep-ID work is the next C4a subcheckpoint, not included here.
 
-## C4a effect creation checkpoint — native acceptance pending
+## C4a effect creation checkpoint
 
 Added create-only EffectCreateOptions.keepId with strict native ID shape, existing
 sibling conflict, owner recheck after parent read and exact acknowledgement. Default
@@ -533,12 +533,10 @@ rejects duplicate preserved IDs; it does not imply native authorization parity.
 Isolated full unit suite and typing verify dispatch, owner/collision/malformed-ID
 denial, context conflict and uncertain acknowledgement without retry.
 
-Native local Foundry14.371 was observed in Setup on December2; no world/account
-was commandeered. A disposable Item/effect acceptance is pending the operator
-launching a test world and identifying a free passwordless GM. Existing local Core
-8100/8101 and Foundry30000 listeners were inspected only, not started/stopped. The
-contract remains unreleased SDK3.9/module-api1.8; do not claim native verification or
-close C4a until the fixture acknowledges the ID and cleanup is confirmed.
+Native acceptance initially waited for the operator to launch a test world and
+provide an available account. The later local acceptance below closes this gate.
+The contract remains unreleased SDK3.9/module-api1.8; no production or all-system
+acceptance is implied.
 
 ## C4b decision checkpoint — reuse stored time; bound dependency coverage
 
@@ -590,7 +588,8 @@ design; no new generic graph or delete-all API is justified by this investigatio
 Local acceptance attempt: the operator launched `shadowdark-test` on port 30000.
 Gamemaster was already active; the free `doratheexplorer` account rejected a blank
 password. No Item/effect was created, no account was changed and the existing Core
-connection was not displaced. Native effect-ID acceptance remains pending.
+connection was not displaced. This unsuccessful attempt preceded the successful
+Warden acceptance recorded below.
 
 ### C4b implementation checkpoint
 
@@ -708,3 +707,19 @@ subtype/field validation and immutable input. C3b remains open for durable scope
 preferences, lifecycle hydration/exclusion, caller-filtered category reads and the
 Admin selection flow. Public guides describe only implemented capabilities until
 those owners adopt the policy; this checkpoint adds no public contract or version.
+
+## C4a native acceptance — local Shadowdark
+
+On December 2, the operator-launched `shadowdark-test` world used Foundry 14.371
+and Shadowdark 4.1.2. The free passwordless Warden account (Assistant role) could
+create and own the disposable Item under native permissions; this was an ordinary
+test user transport, not Core's service account. Core retained its existing full
+Gamemaster connection. No accounts, permissions, characters or services changed.
+
+The fixture exercised the real SDK document store and native socket transport:
+explicit `keepId` preserved a valid supplied effect ID on acknowledgement and fresh
+readback; duplicate creation was rejected; default creation generated a different
+ID; deletion was verified by fresh readback. Finally, the uniquely marked disposable
+Item and all remaining effects were deleted, and absence was confirmed. The process
+disconnected successfully. This closes C4a's native ID gate; D&D-specific condition
+semantics and adoption still belong to C7 and the owning system repository.
