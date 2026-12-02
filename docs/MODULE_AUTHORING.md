@@ -1243,3 +1243,14 @@ The legacy advertised `onChange` prop is a save-callback alias when `onSave` is 
 it is not a keystroke persistence hook. `placeholder`, `className`, `minHeight`,
 `editButtonText` and `theme: RichTextTheme` are supported. External content changes
 never silently overwrite a dirty draft; cancellation loads the latest supplied value.
+
+### Canonical effect identifiers
+
+Use `documents.effects.create(parent, { _id: canonicalId, ...effect }, { keepId: true })`
+only when the system defines a stable16-character alphanumeric ID and the parent has
+complete current effect data. This is SDK3.9/module-api1.8 opt-in. Handle an existing
+ID as conflict and refresh; choose an explicit update separately when your system's
+rules require one. Default creation continues to let Foundry allocate an ID. Return
+the mutation Promise and never retry automatically after uncertain acknowledgement.
+The mock host keeps sibling-ID collisions and separate parent namespaces; it does
+not simulate native ownership or replace the native acceptance requirement.

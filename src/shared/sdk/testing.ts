@@ -9,6 +9,7 @@
 
 import { createElement } from 'react';
 import { SdkError } from './errors';
+import { requestedEffectId } from './effectCreation';
 import type { ComponentType, ReactNode } from 'react';
 import type {
     ModuleRequestRuntime,
@@ -110,9 +111,21 @@ export function createMockModuleRuntime(opts: MockRuntimeOptions = {}): ModuleRe
             return out;
         },
         effects: {
-            async create(parent, dataIn) { return documents.create(`${parent.type}.Effect`, dataIn); },
-            async update(parent, effectId, updates) { return documents.patch(`${parent.type}.Effect`, effectId, updates); },
-            async delete(parent, effectId) { return documents.delete(`${parent.type}.Effect`, effectId); },
+            async create(parent, dataIn, options) {
+                const id = requestedEffectId(dataIn, options);
+                const type = `${parent.type}.${parent.id}.ActiveEffect`;
+                const parts = `${parent.type}.${parent.id}`.split('.');
+                let parentDoc = bucket(parts[0])[parts[1]];
+                for (let index = 2; parentDoc && index < parts.length; index += 2) {
+                    const collection = parts[index] === 'Item' ? parentDoc.items : undefined;
+                    parentDoc = Array.isArray(collection) ? collection.find(row => row?._id === parts[index + 1]) : undefined;
+                }
+                const seeded = Array.isArray(parentDoc?.effects) && parentDoc.effects.some(row => row?._id === id);
+                if (id && (bucket(type)[id] || seeded)) throw new SdkError('conflict', 'An effect with this ID already exists on the parent');
+                return documents.create(type, { ...dataIn, _id: id ?? nextId() });
+            },
+            async update(parent, effectId, updates) { return documents.patch(`${parent.type}.${parent.id}.ActiveEffect`, effectId, updates); },
+            async delete(parent, effectId) { return documents.delete(`${parent.type}.${parent.id}.ActiveEffect`, effectId); },
         },
         items: {
             async create(parent, dataIn) { return documents.create(`${parent.type}.Item`, dataIn); },

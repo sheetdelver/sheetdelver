@@ -871,3 +871,8 @@ The shared rich-text editor's injected type and host implementation now use one
 SDK prop contract (UI extension3.7). Core owns edit/save/pending/error presentation;
 the caller owns authenticated persistence and must return its Promise. Draft state
 is local and is not an alternative document cache or mutation transport.
+
+Canonical effect-ID creation remains in the existing owner-bound DocumentStore.
+Only validated keepId is dispatched; duplicate sibling IDs are not upserts, and
+acknowledgement must confirm the exact ID. No transport, rule mapping or general
+native-options passthrough was introduced.

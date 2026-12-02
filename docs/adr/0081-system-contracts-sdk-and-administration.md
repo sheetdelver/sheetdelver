@@ -523,3 +523,19 @@ component with network blocked: direct/preview modes, single pending save, retai
 failed draft, retry, source-byte/Secret preservation, external conflict and cancel.
 TypeScript and production lint pass; styled retry state inspected in isolation.
 Effects/keep-ID work is the next C4a subcheckpoint, not included here.
+
+## C4a effect creation checkpoint — native acceptance pending
+
+Added create-only EffectCreateOptions.keepId with strict native ID shape, existing
+sibling conflict, owner recheck after parent read and exact acknowledgement. Default
+creation remains native-generated. The mock uses separate parent namespaces and
+rejects duplicate preserved IDs; it does not imply native authorization parity.
+Isolated full unit suite and typing verify dispatch, owner/collision/malformed-ID
+denial, context conflict and uncertain acknowledgement without retry.
+
+Native local Foundry14.371 was observed in Setup on December2; no world/account
+was commandeered. A disposable Item/effect acceptance is pending the operator
+launching a test world and identifying a free passwordless GM. Existing local Core
+8100/8101 and Foundry30000 listeners were inspected only, not started/stopped. The
+contract remains unreleased SDK3.9/module-api1.8; do not claim native verification or
+close C4a until the fixture acknowledges the ID and cleanup is confirmed.

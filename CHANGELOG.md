@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preserve explicit effect IDs
 - Await shared rich-text saves
 - Provider-linked content recovery
 - Explicit native system prerequisites

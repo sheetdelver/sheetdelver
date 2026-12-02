@@ -1,4 +1,5 @@
 import { createChatCardMessage } from '@shared/sdk/chatCard';
+import { requestedEffectId } from '@shared/sdk/effectCreation';
 import { canReadNativePack } from '@server/core/documents/primary/base/nativePackPermissions';
 /**
  * Server-side backing for `ModuleRuntime.documents` (ADR-0027 decisions 5/6).
@@ -437,7 +438,18 @@ export function createDocumentStore(
         effects: {
             create: async (parent, data, opts) => {
                 await assertParentWriteable(parent, opts);
-                return one(await c.dispatchDocument('ActiveEffect', 'create', { data: [data] }, parent));
+                const id = requestedEffectId(data, opts);
+                if (id) {
+                    const document = await fetchByUuid(`${parent.type}.${parent.id}`, opts);
+                    if (!document) throw new SdkError('not_found', 'Effect parent is unavailable');
+                    if (!Array.isArray(document.effects)) throw new SdkError('not_ready', 'Effect parent data is incomplete; refresh before creating the effect');
+                    if (document.effects.some(effect => effect && typeof effect === 'object' && (effect as Record<string, unknown>)._id === id)) throw new SdkError('conflict', 'An effect with this ID already exists on the parent');
+                    // The read may have yielded across a context/permission change.
+                    await assertParentWriteable(parent, opts);
+                }
+                const created = one(await c.dispatchDocument('ActiveEffect', 'create', { data: [data], ...(id ? { keepId: true } : {}) }, parent));
+                if (id && created?._id !== id) throw new SdkError('conflict', 'Effect creation did not acknowledge the requested ID. Refresh the parent before another action; do not automatically retry.');
+                return created;
             },
             update: async (parent, effectId, updates, opts) => {
                 await assertParentWriteable(parent, opts);

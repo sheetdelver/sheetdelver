@@ -31,6 +31,7 @@ export type {
     DocumentQuery,
     DocumentListResult,
     DocumentOpOptions,
+    EffectCreateOptions,
     ModuleOwnershipLevel,
     RollResult,
     RollOptions,

@@ -1546,3 +1546,16 @@ The shared rich-text UI contract is UI extension3.7 (SDK3.9). No REST route chan
 are required: editor callbacks must return their existing authenticated mutation
 Promise. Rejected persistence keeps the local draft and does not imply a successful
 write or trigger automatic replay.
+
+### Preserving an effect ID on creation
+
+`runtime.documents.effects.create(parent, data, { keepId: true })` (SDK3.9 /
+module-api1.8) preserves a supplied16-character alphanumeric `data._id`. This narrow
+`EffectCreateOptions` flag applies only to creation; omitted/false keeps native random
+ID behavior. Parent ownership is checked before dispatch and after the collision read.
+Malformed IDs report validation; existing sibling IDs report conflict. Core forwards
+only keepId, not arbitrary native operation options. The native acknowledgement must
+contain the requested ID. A mismatched/missing acknowledgement reports conflict with
+refresh guidance; the result may be uncertain, so do not automatically retry.
+No update/upsert or delete-all-dependent behavior is implied. Native acceptance for
+this unreleased checkpoint is pending a disposable local-world fixture.
