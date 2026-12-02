@@ -24,7 +24,7 @@ import { SDKContext, SDKComponentsContext } from './react';
 import type { SDKContextValue, SDKComponentsValue } from './react';
 import type { ClientDocumentSource, DocumentSnapshot } from './client-documents';
 import type { SdkEvents, SdkSignal, SdkSignalHandler, SdkSignalPayloads } from './events';
-import { freezeWorldValue, type ModuleWorldSnapshot } from './world';
+import { freezeWorldValue, type ModuleWorldSnapshot, type WorldClockSnapshot } from './world';
 import type { FoundryPackageSnapshot, CompendiumArtworkResult } from './packages';
 
 type Doc = Record<string, unknown>;
@@ -32,6 +32,8 @@ type DocSeed = Record<string, Record<string, Doc>>; // type -> id -> document
 
 export interface MockRuntimeOptions {
     world?: ModuleWorldSnapshot;
+    /** Stored native seconds; omitted means not observed, never assumed zero. */
+    worldTime?: number;
     packages?: FoundryPackageSnapshot;
     artwork?: Record<string, CompendiumArtworkResult>;
     moduleId?: string;
@@ -61,6 +63,10 @@ export function createMockModuleRuntime(opts: MockRuntimeOptions = {}): ModuleRe
     const world = freezeWorldValue(structuredClone(opts.world ?? { identity: { instanceId: 'mock', worldId: 'mock',
         systemId: opts.moduleId ?? 'mock', systemVersion: '1.0.0', foundryGeneration: 14, foundryBuild: '367', runtimeEpoch: 1,
         contextRevision: 1 }, settings: {} }));
+    const clock: Readonly<WorldClockSnapshot> = Object.freeze(opts.worldTime === undefined
+        ? { status: 'unavailable', reason: 'not-observed' }
+        : Number.isSafeInteger(opts.worldTime) ? { status: 'ready', seconds: opts.worldTime, revision: 'mock-clock:1' }
+            : { status: 'unavailable', reason: 'invalid-value' });
 
     const bucket = (type: string): Record<string, Doc> => (store[type] ??= {});
     let idCounter = 0;
@@ -136,7 +142,10 @@ export function createMockModuleRuntime(opts: MockRuntimeOptions = {}): ModuleRe
 
     return {
         moduleId: opts.moduleId ?? 'mock',
-        world: { snapshot: () => world, settings: { get: key => world.settings[key] ?? { status: 'unavailable', reason: 'undeclared' } },
+        world: { snapshot: () => world, clock: { snapshot: () => clock, assertRevision: revision => {
+            if (clock.status !== 'ready') throw new SdkError('not_ready', 'World time unavailable; refresh before this action');
+            if (revision !== clock.revision) throw new SdkError('conflict', 'World time changed; refresh this action');
+        } }, settings: { get: key => world.settings[key] ?? { status: 'unavailable', reason: 'undeclared' } },
             assertRevision: revision => { if (revision !== world.identity.contextRevision) throw new SdkError('conflict', 'World context changed; refresh this action'); } },
         foundryUrl: opts.foundryUrl ?? 'http://localhost:30000',
         packages: { snapshot: () => freezeWorldValue(structuredClone(opts.packages ?? { status: 'unavailable', reason: 'not-ready' })) },

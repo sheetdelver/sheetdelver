@@ -334,7 +334,7 @@ isolated data/config and local test services; never default production-connected
 - [x] C2 system declarations and configuration transition.
 - [ ] C3 provider/pack availability and Admin reconciliation.
 - [ ] C4a editor and effect-ID capabilities.
-- [ ] C4b clock/context and dependency coverage decisions; implement only agreed gaps.
+- [x] C4b clock/context and dependency coverage decisions; bounded stored-clock API.
 - [ ] C5 optional status and linked dice presentation.
 - [ ] C6 cleanup/settings investigation and disposition of concrete proposals.
 - [ ] C7 system adoption, public guides, final acceptance and release matrix.
@@ -591,3 +591,18 @@ Local acceptance attempt: the operator launched `shadowdark-test` on port 30000.
 Gamemaster was already active; the free `doratheexplorer` account rejected a blank
 password. No Item/effect was created, no account was changed and the existing Core
 connection was not displaced. Native effect-ID acceptance remains pending.
+
+### C4b implementation checkpoint
+
+The selected server-only clock surface now uses SettingStore's per-key revisions,
+strict reconciliation readiness and context suspension/retirement. It exports
+`ModuleWorldClock` / `WorldClockSnapshot`; the mock accepts optional `worldTime`.
+Unobserved or invalid time remains unavailable; no initialization query or polling
+was added. Focused tests cover zero, backward changes, user-scoped exclusion,
+invalid values, change/revert, unrelated settings, suspension, repair and retired
+handles. General world-context preparation revisions remain independent.
+
+Public API, authoring and architecture guides describe the contract. No manifest,
+configuration, UI or release-procedure change is needed for this server capability.
+SDK 3.9 / module-api 1.8 are the existing branch targets; Core remains 0.23.0.
+Dependency findings close the investigation, not D&D automatic-cleanup coverage.

@@ -529,6 +529,14 @@ dependencies.
 
 ## Module world context and maintenance
 
+The server SDK's read-only world clock uses the existing SettingStore's observed
+`core.time`, reconciliation state and per-key revision. It has its own revision
+fence and the world context's retirement lifetime; clock-only changes do not
+rebuild prepared Actors. There is no second time observer or polling service.
+Missing values remain unavailable. Systems own duration and encounter relevance;
+Core exposes no automatic expiry or dependency-graph cleanup. See
+[ADR-0081's context decision](adr/0081-system-contracts-sdk-and-administration.md#c4b-decision-checkpoint--reuse-stored-time-bound-dependency-coverage).
+
 Admin address parsing and proxy trust live under `src/server/security`, not the
 browser-safe shared layer. Next's Node instrumentation overwrites the internal
 peer header before rewrites. Core requires that stamp on loopback Admin traffic;

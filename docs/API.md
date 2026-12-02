@@ -1268,6 +1268,22 @@ server contract changes. See [Notifications and Chat](NOTIFICATIONS.md).
 
 ## Module world-context and maintenance APIs
 
+SDK 3.9 / module-api 1.8 adds server-side `runtime.world.clock.snapshot()` and
+`runtime.world.clock.assertRevision(revision)`. A ready snapshot contains recorded
+native `seconds` and an opaque `revision`; unavailable results identify `not-ready`,
+`not-observed` or `invalid-value`. Missing `core.time` is not assumed zero. Only
+safe integer world-scoped values are accepted, including backward time changes.
+The snapshot is immutable and does not advance with wall-clock time.
+
+Clock assertions reject unavailable data with `not_ready` and changed observations
+with `conflict`. World replacement retires existing handles. A separate clock
+revision preserves change-and-revert detection without rebuilding all prepared
+Actors. It also retires after suspension/reconfiguration or store reconciliation.
+This adds no clock write, polling loop, raw Setting route or automatic effect expiry.
+It does not add clock values to client world-context projections. Combat remains
+available through existing caller-authorized document reads and invalidations;
+system integrations determine which encounter is relevant.
+
 [Core ADR-0064](adr/0064-module-world-context-and-data-migrations.md) implements
 authorized context projections and an **admin-owned upgrade job**. See
 [the complete contract](MODULE_MIGRATIONS.md). Existing request writes remain

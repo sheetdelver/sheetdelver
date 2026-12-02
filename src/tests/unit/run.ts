@@ -186,6 +186,7 @@ import { run as runModuleInitScaffold } from './modules/module-init-scaffold.tes
 import { run as runChatCardContract } from './sdk/chat-card.test';
 import { run as runSdkIntegrity } from './sdk/sdk-integrity.test';
 import { run as runEffectIdCreation } from './sdk/effect-id-creation.test';
+import { run as runWorldClock } from './sdk/world-clock.test';
 import { run as runModuleDocumentStore } from './sdk/module-document-store.test';
 import { run as runModuleDataStore } from './sdk/module-datastore.test';
 import { run as runSdkContract } from './sdk/contract.test';
@@ -350,6 +351,7 @@ async function runAllUnitTests() {
     await runChatCardContract();
     await runModuleDocumentStore();
     await runEffectIdCreation();
+    await runWorldClock();
     await runModuleDataStore();
     await runSdkContract();
     await runModuleInitScaffold();

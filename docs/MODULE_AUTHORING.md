@@ -882,6 +882,18 @@ use `runtime.world`; UI uses authorized prepared data or `useWorldSetting` from
 before prepared rebuilds, and fence setting-dependent actions with their context
 revision. Keep unavailable results distinct from stored and registered defaults.
 
+For time-dependent server actions (SDK 3.9 / module-api 1.8), read
+`runtime.world?.clock.snapshot()`. Proceed only with a `status: 'ready'` result,
+and use its recorded `seconds` according to the system's rules. Retain its opaque
+`revision` and call `clock.assertRevision(revision)` after awaited preparation,
+before the action's write. A conflict requires fresh review, not automatic replay.
+The fence cannot make multiple native writes atomic. Return an unavailable/manual
+outcome when time has not been observed; do not substitute zero or `Date.now()`.
+Clock changes do not trigger general Actor preparation. Reuse authorized Combat
+reads for encounter context, and existing document signals for encounter changes.
+Neither capability runs native timer hooks or proves automatic expiry parity.
+The SDK mock accepts `worldTime` to seed recorded seconds; omission is unknown.
+
 Implement `getSystemDataForUser` using its supplied caller-bound runtime. Non-full-GM
 `/api/system/data` returns 403 without it. Apply effective pack capabilities to
 all collections, indexes and resource routes; do not publish privileged warmed
