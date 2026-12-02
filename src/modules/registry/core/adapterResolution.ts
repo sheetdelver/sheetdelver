@@ -1,3 +1,4 @@
+import { ModuleRevisionRestartRequired } from './revisions';
 /**
  * Adapter resolution — JIT-loads logic adapters for discovered modules,
  * provides a generic fallback when no system match is found, and exposes
@@ -34,8 +35,10 @@ import { parseModuleId } from '@shared/security/moduleId';
  * Loads and instantiates the Logic Adapter for a given systemId.
  */
 export async function getAdapter(systemId: string): Promise<SystemAdapter | null> {
-    const id = parseModuleId(systemId);
-    if (!id) return FALLBACK_ADAPTER;
+    if (!isInitialized()) initializeRegistry();
+    const requestedId = parseModuleId(systemId);
+    if (!requestedId) return FALLBACK_ADAPTER;
+    const id = pluginMap.get(requestedId)?.info.id ?? [...pluginMap.values()].find(plugin => plugin.info.aliases?.includes(requestedId))?.info.id ?? requestedId;
 
     if (!isModuleEnabledForRuntime(id) && pluginMap.has(id)) {
         logger.warn(`Registry | Module ${id} is disabled or unavailable due to lifecycle state`);
@@ -82,6 +85,7 @@ export async function getAdapter(systemId: string): Promise<SystemAdapter | null
         adapterInstances.set(id, adapter);
         return adapter;
     } catch (e) {
+        if (e instanceof ModuleRevisionRestartRequired) throw e;
         logger.error(`Registry | Failed to JIT load adapter for ${id}:`, e);
         const message = e instanceof Error ? e.message : 'Unknown adapter load error';
         recordLifecycleRuntimeFailure(lifecycleStore, pluginId, message);
@@ -99,8 +103,9 @@ export async function getAdapter(systemId: string): Promise<SystemAdapter | null
 export async function getServerModule(systemId: string) {
     if (!isInitialized()) initializeRegistry();
 
-    const id = parseModuleId(systemId);
-    if (!id) return null;
+    const requestedId = parseModuleId(systemId);
+    if (!requestedId) return null;
+    const id = pluginMap.get(requestedId)?.info.id ?? [...pluginMap.values()].find(plugin => plugin.info.aliases?.includes(requestedId))?.info.id ?? requestedId;
     const plugin = pluginMap.get(id);
     if (!plugin || !plugin.getServer) return null;
     if (!isModuleEnabledForRuntime(id)) {
@@ -111,6 +116,7 @@ export async function getServerModule(systemId: string) {
     try {
         return await plugin.getServer();
     } catch (e) {
+        if (e instanceof ModuleRevisionRestartRequired) throw e;
         logger.error(`Registry | Failed to JIT load server module for ${systemId}:`, e);
         return null;
     }

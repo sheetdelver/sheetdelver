@@ -76,3 +76,17 @@ Automatic recovery of Next development compilation after deleting a source
 folder is excluded; the operator may restart development. Native browser runtime
 bridges and deferred SDK features remain separate. This work does not change
 system rules, install module dependencies into Core, or bypass package security.
+
+## Checkpoint 1 — persistence and discovery foundation
+
+Lifecycle/artifact stores now reject malformed documents and replace files
+atomically; uninstall compensation restores artifact metadata as well as lifecycle
+metadata. Rescans preserve unchanged adapters and selected-source intent. Missing
+local metadata can be forgotten independently of files. Revision tracking rejects
+reuse of a previously imported dependency graph after it changes; supervised
+activation and Admin controls are the next checkpoint.
+
+Verified: type check, existing lifecycle/manager suites, and an isolated recovery
+scenario covering alias resolution, unrelated adapter identity, changed code,
+missing-source removal and corrupt evidence preservation. No running services or
+user configuration were changed. Multi-file operation recovery remains pending.

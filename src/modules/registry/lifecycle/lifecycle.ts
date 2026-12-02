@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { readModuleStore, writeModuleStore } from '../persistence/jsonStore';
 import path from 'node:path';
 import { getModulesDataDir } from '@core/paths';
 import { LegacyModuleSourceCategory, ModuleLifecycleStatus, ModuleSourceCategory } from '@shared/types/modules';
@@ -185,46 +185,25 @@ export interface ModuleLifecycleClassificationInput {
 }
 
 export function loadLifecycleStore(stateFilePath = getDefaultLifecycleStateFilePath()): ModuleLifecycleStore {
-    if (!fs.existsSync(stateFilePath)) {
-        return createEmptyLifecycleStore();
-    }
-
-    try {
-        const raw = fs.readFileSync(stateFilePath, 'utf8');
-        const parsed = JSON.parse(raw) as Partial<ModuleLifecycleStore>;
-
-        if (parsed.version !== 1 || !parsed.modules || typeof parsed.modules !== 'object') {
-            return createEmptyLifecycleStore();
+    return readModuleStore(stateFilePath, createEmptyLifecycleStore, value => {
+        const parsed = value as Partial<ModuleLifecycleStore> | null;
+        if (!parsed || parsed.version !== 1 || !parsed.modules || typeof parsed.modules !== 'object' || Array.isArray(parsed.modules)) {
+            throw new Error('Invalid lifecycle store');
         }
-
         const modules: Record<string, ModuleLifecycleRecord> = {};
         for (const [id, record] of Object.entries(parsed.modules)) {
             const canonicalKey = parseModuleId(id);
-            const canonicalRecordId = isValidRecord(record) ? parseModuleId(record.moduleId) : null;
-            if (canonicalKey && canonicalRecordId && canonicalKey === canonicalRecordId) {
-                modules[canonicalKey] = normalizeLifecycleRecord({ ...record, moduleId: canonicalRecordId });
+            if (!canonicalKey || !isValidRecord(record) || canonicalKey !== parseModuleId(record.moduleId)) {
+                throw new Error('Invalid lifecycle record');
             }
+            modules[canonicalKey] = normalizeLifecycleRecord({ ...record, moduleId: canonicalKey });
         }
-
-        return {
-            version: 1,
-            modules
-        };
-    } catch {
-        return createEmptyLifecycleStore();
-    }
+        return { version: 1, modules };
+    });
 }
 
-export function saveLifecycleStore(
-    store: ModuleLifecycleStore,
-    stateFilePath = getDefaultLifecycleStateFilePath()
-): void {
-    const dir = path.dirname(stateFilePath);
-    if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-    }
-
-    fs.writeFileSync(stateFilePath, JSON.stringify(store, null, 2), 'utf8');
+export function saveLifecycleStore(store: ModuleLifecycleStore, stateFilePath = getDefaultLifecycleStateFilePath()): void {
+    writeModuleStore(stateFilePath, store);
 }
 
 export function upsertDiscoveredModule(

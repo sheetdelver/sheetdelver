@@ -26,6 +26,7 @@ export interface SystemPlugin {
     info: SystemModuleInfo;
     directory: string;
     source: ModuleSource;
+    revision?: string;
     getLogic: () => Promise<any>;
     getUI: () => Promise<any>;
     getServer?: () => Promise<any>;

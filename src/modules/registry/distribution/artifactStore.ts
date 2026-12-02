@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { readModuleStore, writeModuleStore } from '../persistence/jsonStore';
 import path from 'node:path';
 import { getModulesDataDir } from '@core/paths';
 import type { ModuleArtifactMetadata } from '../core/manager';
@@ -69,47 +69,25 @@ function isValidVerification(value: unknown): value is ArtifactVerificationOutco
 export function loadArtifactStore(
     filePath = getDefaultArtifactStoreFilePath()
 ): ModuleArtifactStore {
-    if (!fs.existsSync(filePath)) return createEmptyArtifactStore();
-
-    try {
-        const raw = fs.readFileSync(filePath, 'utf8');
-        const parsed = JSON.parse(raw) as Partial<ModuleArtifactStore>;
-
-        if (parsed.version !== 1 || !parsed.artifacts || typeof parsed.artifacts !== 'object') {
-            return createEmptyArtifactStore();
+    return readModuleStore(filePath, createEmptyArtifactStore, value => {
+        const parsed = value as Partial<ModuleArtifactStore> | null;
+        if (!parsed || parsed.version !== 1 || !parsed.artifacts || typeof parsed.artifacts !== 'object' || Array.isArray(parsed.artifacts)) {
+            throw new Error('Invalid artifact store');
         }
-
-        const artifacts: Record<string, ModuleArtifactMetadata> = {};
         for (const [id, artifact] of Object.entries(parsed.artifacts)) {
-            if (isValidArtifact(artifact)) {
-                artifacts[id] = artifact;
-            }
+            if (!isValidArtifact(artifact) || artifact.moduleId !== id) throw new Error('Invalid artifact record');
         }
-
-        const verifications: Record<string, ArtifactVerificationOutcome> = {};
-        if (parsed.verifications && typeof parsed.verifications === 'object') {
-            for (const [id, verification] of Object.entries(parsed.verifications)) {
-                if (isValidVerification(verification)) {
-                    verifications[id] = verification;
-                }
-            }
+        const verifications = parsed.verifications ?? {};
+        if (typeof verifications !== 'object' || !verifications || Array.isArray(verifications)) throw new Error('Invalid verifications');
+        for (const [id, verification] of Object.entries(verifications)) {
+            if (!isValidVerification(verification) || verification.moduleId !== id) throw new Error('Invalid verification');
         }
-
-        return { version: 1, artifacts, verifications };
-    } catch {
-        return createEmptyArtifactStore();
-    }
+        return { version: 1, artifacts: parsed.artifacts, verifications };
+    });
 }
 
-export function saveArtifactStore(
-    store: ModuleArtifactStore,
-    filePath = getDefaultArtifactStoreFilePath()
-): void {
-    const dir = path.dirname(filePath);
-    if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-    }
-    fs.writeFileSync(filePath, JSON.stringify(store, null, 2), 'utf8');
+export function saveArtifactStore(store: ModuleArtifactStore, filePath = getDefaultArtifactStoreFilePath()): void {
+    writeModuleStore(filePath, store);
 }
 
 export function upsertArtifact(

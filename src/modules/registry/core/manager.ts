@@ -373,8 +373,10 @@ export function uninstallModule(
         logger.info(`[ModuleManager] Uninstalled and purged module "${id}"`);
         return operationSuccess(id, 'uninstall', previousStatus, 'removed');
     } catch (err) {
-        // Rollback: restore prior record and artifact if it was removed already
+        // Restore both halves; never report rollback while losing installation metadata.
         lifecycleStore.modules[id] = { ...record, updatedAt: now };
+        if (artifact) upsertArtifact(artifactStore, artifact);
+        saveArtifactStore(artifactStore, artifactStoreFilePath);
         saveLifecycleStore(lifecycleStore, lifecycleStateFilePath);
 
         const message = err instanceof Error ? err.message : String(err);

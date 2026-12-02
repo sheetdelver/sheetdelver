@@ -1,3 +1,4 @@
+import { moduleRevision, importModuleRevision } from './revisions';
 import path from 'node:path';
 import fs from 'node:fs';
 import { logger } from '@shared/utils/logger';
@@ -44,12 +45,6 @@ export function initializeRegistry() {
         lifecycleStore.modules = loadedStore.modules;
         const coreVersion = getCoreVersion();
 
-        // Local source locations are discovery facts, not durable configuration.
-        // Clear stale paths before scanning so a removed dev checkout cannot keep
-        // the admin/runtime labelled as local while a package is actually loaded.
-        for (const record of Object.values(lifecycleStore.modules)) {
-            record.localDirectory = undefined;
-        }
 
         const dataModulesDir = getModulesDataDir();
         const localModulesDir = getLocalModulesDir();
@@ -232,19 +227,21 @@ export function initializeRegistry() {
                         continue;
                     }
 
+                    const revision = moduleRevision(modulePath);
                     const plugin: SystemPlugin = {
+                        revision,
                         info,
                         directory: modulePath,
                         source: scanDir.source,
                         // Keep blocked modules visible to admin without retaining an
                         // executable reference to an unconfined or missing entry.
                         getLogic: logicPath
-                            ? () => import(logicPath)
+                            ? () => importModuleRevision(primaryId, revision, () => import(logicPath))
                             : async () => { throw new Error('Module logic entry is unavailable'); },
                         getUI: uiPath
                             ? () => import(uiPath)
                             : async () => { throw new Error('Module UI entry is unavailable'); },
-                        getServer: serverPath ? () => import(serverPath) : undefined,
+                        getServer: serverPath ? () => importModuleRevision(primaryId, revision, () => import(serverPath)) : undefined,
                     };
 
                     if (!candidates.has(primaryId)) candidates.set(primaryId, new Map());
@@ -281,9 +278,8 @@ export function initializeRegistry() {
             const preferred = rec?.activeSource as SourceTag | undefined;
 
             const chosen =
-                (preferred && sources.get(preferred)) ??
-                sources.get(ModuleSourceCategory.Managed) ??
-                sources.get(ModuleSourceCategory.Local);
+                preferred ? sources.get(preferred) :
+                (sources.get(ModuleSourceCategory.Managed) ?? sources.get(ModuleSourceCategory.Local));
 
             if (!chosen) continue;
             pluginMap.set(id, chosen);
@@ -350,6 +346,19 @@ export function initializeRegistry() {
             }
         }
 
+        for (const record of Object.values(lifecycleStore.modules)) {
+            const selected = record.activeSource;
+            if (selected && !candidates.get(record.moduleId)?.has(selected)) {
+                const directory = selected === ModuleSourceCategory.Local ? record.localDirectory ?? record.directory : path.join(dataModulesDir, record.moduleId);
+                if (!fs.existsSync(directory)) {
+                    applyLifecycleClassification(lifecycleStore, record.moduleId, selected, {
+                        status: ModuleLifecycleStatus.Errored, enabled: false, preserveIntent: true,
+                        reason: 'Source directory missing. Restore it and rescan, select another source, or forget the unavailable local record.',
+                        manifestValid: false, compatible: false, coreVersion,
+                    });
+                }
+            }
+        }
         saveLifecycleStore(lifecycleStore, stateFilePath);
         setInitialized(true);
     } catch (err) {
@@ -360,8 +369,21 @@ export function initializeRegistry() {
 /**
  * Force a re-scan of module directories and update the internal registry map.
  */
-export function refreshRegistry(): void {
-    adapterInstances.clear();
+export function refreshRegistry(): string[] {
+    const previous = new Map(pluginMap);
     setInitialized(false);
     initializeRegistry();
+    const changed: string[] = [];
+    for (const id of new Set([...previous.keys(), ...pluginMap.keys()])) {
+        const before = previous.get(id);
+        const after = pluginMap.get(id);
+        if (before?.revision !== after?.revision || before?.source !== after?.source) {
+            changed.push(id);
+            adapterInstances.delete(id);
+        } else if (before && after) {
+            // Preserve loaded closures as well as adapter identity for unrelated work.
+            pluginMap.set(id, before);
+        }
+    }
+    return changed;
 }
