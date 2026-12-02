@@ -1,6 +1,6 @@
 # ADR-0080: Browser-independent world monitoring
 
-**Status:** Completed — isolated full-service verification; native rollout separate
+**Status:** Completed — released in Core 0.23.0; isolated full-service verification
 **Date:** 2026-12-01
 **Related:** ADR-0017, ADR-0021, ADR-0079
 
@@ -121,3 +121,7 @@ The implementation is complete. Earlier pending native acceptance is retained as
 a rollout limitation, not a claim that this test used a native Foundry installation.
 No production configuration, world data, SDK version or authentication policy
 changed. See ADR-0079 for the security review and reproducible service scenario.
+
+Published in [Core 0.23.0](https://github.com/sheetdelver/sheetdelver/releases/tag/v0.23.0)
+on December 2 after PR #68 passed all five checks and merged. The native-verification
+limitation above remains distinct from confirmed publication.

@@ -1,6 +1,6 @@
 # ADR-0079: Module installation and world activation
 
-**Status:** Completed — operator feedback and isolated service/security verification; publication separate
+**Status:** Completed — released in Core 0.23.0; operator feedback and isolated service/security verification
 **Date:** 2026-12-01
 
 ---
@@ -330,3 +330,14 @@ the actual registered routes to verify their shared budget and authentication
 rejection. This preserves the same policy and makes construction and registration
 visible together. Alert 17 still requires a remote scan of this follow-up; it has
 not been dismissed or claimed fixed based only on local checks.
+
+### Publication — December 2
+
+[Core 0.23.0](https://github.com/sheetdelver/sheetdelver/releases/tag/v0.23.0)
+was published after [PR #68](https://github.com/sheetdelver/sheetdelver/pull/68)
+merged as `41af5a1b`. All five final PR checks passed, including Node 22 validation,
+dependency review and the CodeQL security gate. CodeQL marked alert 17 fixed after
+the direct-construction correction; it was not dismissed. The earlier pending-scan
+notes above describe intermediate checkpoints, not outstanding release blockers.
+SDK and API contract versions are unchanged. Publication does not add native
+production verification beyond the operator feedback and isolated evidence recorded here.
