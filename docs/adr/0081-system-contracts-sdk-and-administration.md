@@ -1,0 +1,382 @@
+# ADR-0081: System contracts, SDK capabilities and administration
+
+**Status:** Accepted — implementation authorized in numbered checkpoints
+**Date:** 2026-12-02
+
+---
+
+## Purpose and baseline
+
+Organize the selected post-0.23.0 work into one coordinated Core and system-adoption
+programme. This includes system terminology and manifests, Foundry prerequisites,
+compendium recovery, deferred SDK capabilities, optional dashboard status, linked
+dice staging and two outstanding correctness findings. It is not limited to the
+manifest overhaul. Each workstream has a separate completion boundary below.
+
+Baseline: Core **0.23.0**, SDK **3.8.0**, module API **1.7.0**, UI extension API
+**3.6.0**, roll-engine API **1.0.0**. Branch: `feat/system-manifest-contracts`.
+The user authorized proceeding through the full plan with checkpoints. Checkpoint
+commits remain local; pushes, publication and release metadata changes require their
+separate authorization. Module adoption follows each repository’s branch guidance.
+
+The lifecycle ownership and recovery work in [ADR-0079](0079-module-installation-and-world-activation.md)
+and independent monitoring in [ADR-0080](0080-browser-independent-world-monitoring.md)
+remain the foundation. Do not introduce another registry, polling service, cache,
+transport or browser-dependent runtime. Core owns authorization/lifecycle and shared
+presentation; systems own rules, native data interpretation and their sheet content.
+
+## Work order and checkpoints
+
+| Checkpoint | Workstream | Selected outcome | Depends on |
+| --- | --- | --- | --- |
+| C0 | Contract and adoption inventory | Final field/terminology map, compatibility and release matrix | This proposal |
+| C1 | Core correctness | Typed context conflicts and deterministic migration packaging | C0 inventory; independent of new UI |
+| C2 | System manifests and configuration | Explicit system kind, native requirements, compatibility transition | C0 |
+| C3 | Content availability and Admin | Provider-linked packs, guided reconciliation, scoped optional degradation | C2; C1 packaging for adoption |
+| C4a | SDK editor and effect creation | Direct edit/save contract and validated effect ID preservation | C0; can progress independently of C2/C3 |
+| C4b | SDK context and graph coverage | Bounded time/context design and dependency-data findings | C0; evidence gate before new APIs |
+| C5a | Dashboard status | Optional manifest-enabled system-defined status presentation | C2 and existing actor-card projection |
+| C5b | Dice staging | Preserve intended linked roll stages; retain existing preferences | C0; independent of dashboard |
+| C6 | Administrative cleanup | Inventory existing recovery and select justified bounded tools | C3; evidence gate before tools |
+| C7 | Adoption and release | Existing system packages adopt approved contracts; coordinated acceptance | Completed selected checkpoints |
+
+Use small reviewable checkpoints; consolidate evidence here without marking
+investigations as implemented features. SDK/editor and dice work need not wait for
+unrelated Admin UI work, but avoid simultaneous incompatible changes to shared
+contracts. Record discovered constraints before widening scope.
+
+## C0 — terminology, configuration and compatibility inventory
+
+Current manifests use `id`/`aliases` for native system matching. Their `dependencies`
+array targets other SheetDelver packages, not Foundry add-ons. Local manifests for
+D&D, Shadowdark, Mörk Borg and CoC7 and the inspected managed copies have no nonempty
+interdependencies. External package usage is unknown.
+
+Distinguish three concepts:
+
+- **SheetDelver system integration:** rules, preparation, sheets and supported content
+  for a Foundry system. User-facing management calls these **Systems**.
+- **SheetDelver plugin:** future cross-system extension capability. No creation,
+  installation or execution framework is part of this release; do not advertise one.
+- **Foundry system/module:** native packages which an integration may require or use.
+
+Prepare a nomenclature map covering Admin navigation, diagnostics, manifest types,
+scaffolds/checkers, SDK exports, CLI, routes, storage paths, distribution metadata
+and authoring guides. Rename user-facing concepts coherently; do not mechanically
+rename every `module` identifier or move installed directories. Decide explicit
+aliases/migrations for public names before changing them. Preserve package IDs,
+source selection, enabled intent, historical migration identities and stored state.
+No new global YAML configuration should be introduced merely to duplicate manifests
+or existing world-scoped Admin selections.
+
+Legacy no-kind manifests remain systems during transition. New system-to-system
+dependency declarations are not the desired model. Identify/deprecate legacy use
+with actionable compatibility guidance; do not silently reinterpret existing IDs
+as future plugins. Plugin kind can be reserved in design, but must not be accepted
+as an executable package until a supported plugin contract exists.
+
+**Exit:** agreed manifest shape and compatibility policy; inventory of affected
+contracts/files and system adopters; no hidden directory migration or broad rename.
+
+## C1 — two outstanding correctness corrections
+
+### Typed mid-request context changes
+
+`ModuleWorldContextService.assertRevision` throws a plain Error, propagated by
+`moduleDocumentServices.ensureScope`. Existing route pre-request conflict checks do
+not fully represent world changes during awaited operations. Define a typed conflict
+and consistent SDK/HTTP presentation with refresh guidance. Do not automatically
+replay a mutation whose outcome is uncertain. Preserve authorization and revision
+checks around reads and dispatch.
+
+### Deterministic migration packaging
+
+The actual `packageMigrations` helper produced different hook bytes/hashes for
+identical synthetic sources built under different temporary checkout paths. Audit
+path/config-dependent compilation inputs, normalize them and specify compatibility
+with recorded migration digests. Never erase history, waive digest checks or rerun
+completed migrations merely because compilation changed. A format distinction or
+legacy verification path must be decided from artifact evidence before adoption.
+
+These findings should have been explicitly reconciled at the 0.23.0 closeout. That
+release does not contain these corrections; they belong to this next change.
+
+**Exit:** focused context-race regression and two-location packaging comparison,
+plus existing-history/recovery acceptance. No native migration write is implied.
+
+## C2 — explicit system and Foundry dependency contracts
+
+Provisional manifest shape, **not currently supported syntax**:
+
+```json
+{
+  "kind": "system",
+  "foundry": {
+    "systems": [{ "id": "shadowdark" }],
+    "modules": {
+      "required": [],
+      "optional": [
+        { "id": "shadowdark-community-content", "purpose": "Additional content" },
+        { "id": "shadowdark-community-tokens", "purpose": "Additional artwork" }
+      ]
+    }
+  }
+}
+```
+
+Entries may declare a minimum version and a publisher/installation reference.
+System entries are alternatives: match ONE native system, not all of them. No
+implicit maximum version. Verify actual package IDs/version requirements during
+adoption rather than turning illustrative examples into compatibility claims.
+
+Explicit native system lists become matching authority when present; id/aliases
+must not widen that list. Older manifests retain legacy matching until migrated.
+Audit client/server resolution, lifecycle relevance, adapter selection and source
+previews together. Ambiguous enabled integrations need a deliberate selection or
+conflict outcome, not arbitrary first-match resolution.
+
+Package installation, manual enablement and current-world readiness stay distinct.
+Allow managing an integration while Foundry is in Setup or another system is active.
+Required native prerequisites affect the matching integration's readiness, not all
+services. Optional packages never block base support. Distinguish missing, disabled,
+below-minimum and unknown metadata; absence of evidence is not proof of absence.
+Reuse authoritative observed package context and existing lifecycle owners.
+
+**Exit:** schema/checker/scaffold/distribution validation, old-manifest compatibility,
+explicit matching, minimum/unknown versions, setup/unrelated/matching world behavior,
+manual enablement and scoped fallback. Public name migration is documented.
+
+## C3 — provider-linked compendiums and Admin recovery
+
+Keep one explicit pack declaration list with type, hydration and requested fields.
+Associate entries with declared native providers, rather than duplicating pack
+lists inside dependencies. Determine a per-pack essential/supplemental distinction;
+a present optional provider does not automatically make all its packs essential.
+Do not ingest every pack from an installed package. Artwork-only providers need
+not declare packs, and package presence does not imply native script/hook support.
+
+Reuse `runtime.packages`, the compendium store, world context and scoped refresh.
+Extend their contracts only for demonstrated missing metadata. Preserve caller
+visibility, authorized UUID reads and current source-version fences. Paid D&D
+supplements are optional providers; declared availability is not entitlement and
+must not expose unavailable content or require buying books for base operation.
+
+Admin should show expected provider, observed state, affected feature/content,
+required minimum and actionable resolution. Guide installation/enablement through
+Foundry and provide recheck/refresh. Direct native package installation is not
+promised. Publisher URLs are references, not unrestricted server-fetch inputs.
+Allow additional/alternative packs only through system-supported categories and
+validated type/schema rules; do not rewrite canonical UUIDs or author manifests.
+
+Optional absence/exclusion must consistently affect discovery, hydration, cached
+availability, UUID resolution and consumers. Never present stale excluded content as
+current. Required data integrity/migration failures remain actionable gates; exclusion
+cannot silently waive them. Specify the narrow change to [ADR-0075](0075-compendium-content-freshness.md)
+for optional content, preserving fresh reads and failure handling for required inputs.
+Re-evaluate on relevant package/world changes, without new polling or global restarts.
+
+**Exit:** missing/disabled/restored/unauthorized/failed provider cases; declared-only
+loading; optional feature degradation; required-input recovery; cross-world isolation
+and one rendered Admin recovery flow. Native installation remains operator-managed.
+
+## C4 — SDK capabilities
+
+### C4a. Shared editor contract
+
+Exported RichTextEditor props and injected implementation currently differ. Provide
+one typed contract with opt-in direct editing, preview-first compatibility, awaited
+save, pending/error state, retained draft on failure and explicit cancellation.
+Preserve unchanged HTML including Secret nodes. Audit advertised legacy props rather
+than silently replacing them. D&D adoption must return/propagate its save Promise;
+Core alone does not fix a wrapper which discards it.
+
+### C4a. Canonical effect IDs
+
+Effect creation currently dispatches data/parent without a keep-ID option. Add only
+a narrow validated creation option through the existing owner-bound document service.
+Define malformed/colliding ID behavior; no implicit update, arbitrary native options
+or system-specific ID constants in Core. Existing random-ID behavior stays default.
+Native acknowledgement must confirm ID preservation in an authorized disposable
+local fixture before claiming native acceptance.
+
+### C4b. Read-only world time and combat context
+
+Combat reads/events already exist. Reuse them; add only missing typed read-only
+clock/context with readiness, freshness and revision semantics. Choose actor/action
+combat relevance, including multiple/no combats and hidden encounters. Missing time
+means unknown, not zero. Avoid invalidating every preparation context per tick.
+Systems own durations/rules; no automatic expiry, turn progression or browser runtime.
+Deliver the contract decision before implementing a clock surface.
+
+### C4b. Dependency coverage for concentration cleanup
+
+Native D&D combines forward references and a reverse dependency registry. Existing
+Actor/Item/effect reads/deletes do not prove a complete graph, particularly synthetic
+actors/scene data. First establish bounded authorized graph coverage and freshness.
+Only demonstrated generic identity/data gaps belong in Core; D&D owns interpretation
+and cleanup policy. No blind delete-all-dependents endpoint. Document partial failure,
+permission changes and unsupported roots; keep manual cleanup where coverage is not
+proven. A finding that needs broader scene support is a reassessment, not permission
+to introduce that support silently.
+
+**Exit:** focused typed-consumer/editor/dispatch tests and one editor visual check;
+qualified native ID acceptance; separate clock decision and graph-coverage report.
+Investigation completion does not assert full concentration/timed-effect parity.
+
+## C5 — shared presentation
+
+### Optional dashboard status
+
+An explicit info.json option enables system-supplied status. Absent/false declaration,
+missing optional hook or empty output means no status UI, no placeholder and no
+validation/bootstrap block. Reuse the existing actor-card projection where possible.
+Systems choose interpretation, labels, icons and supported display choices. Core
+provides accessible themed rendering; no arbitrary HTML or saved-name mutation.
+
+Foundry has common ActiveEffect status IDs and a prepared Actor status collection;
+that runtime collection is not guaranteed raw source data. Systems decide active,
+suppressed/transferred/derived semantics. Zero HP is not a universal dead status.
+Preserve permissions and avoid exposing hidden effect details. Start read-only;
+condition editing is outside this dashboard addition.
+
+### Linked dice stages
+
+Existing preferences (linger, immediate results, visual effects) and concurrent
+independent messages are already implemented. Preserve [ADR-0050](0050-dice-presentation-parity.md).
+The remaining source-confirmed gap is flattening multiple top-level Rolls in one
+message into one visual throw. Define intended linked stages, then start the next
+at settlement without waiting for linger. Do not blindly serialize all multi-roll
+messages or split advantage/critical children/percentile pairs. Use recorded structure
+and add optional intent metadata only if necessary. Optional extra inter-stage pause
+is a separate preference decision, not a replacement for existing display duration.
+
+No animation callback may gate authoritative rolls/writes. Preserve privacy, immediate
+result overrides, unrelated concurrency, failure release and teardown cancellation.
+
+**Exit:** no-status compatibility and representative accessible card check; linked
+roll grouping/settlement regression plus visual acceptance alongside concurrent rolls.
+No broad per-condition or per-die UI test matrix.
+
+## C6 — bounded administrative cleanup investigation
+
+Inventory existing rescan/prune, transaction recovery and cache rebuild behavior
+before adding tools. Explore rebuilding one derived pack index/cache, removing
+confirmed unreferenced failed-install staging, or rechecking stale discovery evidence.
+These are candidate use cases, not confirmed new defects. Each selected operation
+needs an identified target, impact preview, ownership checks, preserved source data
+and verified outcome. Prefer rebuild to deletion; never treat actors, settings,
+enabled intent or migration history/digests as disposable caches.
+
+Review general settings administration and recovery visibility for concrete gaps.
+Backups/restore/undo, offline database mutation, continuous repair and arbitrary
+scene/package writes are not automatically selected. Report justified bounded tools
+or close the investigation as already covered. User review chooses expanded scope.
+
+## C7 — existing system adoption and coordinated release
+
+Plan adoption for Shadowdark, Mörk Borg, D&D and CoC7 where present, including manifest
+kind, native requirements, provider-linked packs, terminology, applicable SDK consumers,
+scaffolds/CI and documentation. Module-owned work belongs in each repository under
+its own guidance/branch. This Core planning branch does not authorize changing their
+current worktrees. Preserve D&D's experimental work and CoC7's development status;
+a coordinated update does not automatically make them stable published systems.
+
+Provisional application target: **Core 0.24.0**, a feature release rather than a
+0.23.x maintenance-only release. Final version/publication requires separate approval.
+Do not pre-bump package metadata. Contract target numbers remain undecided until C0
+classifies additive versus breaking changes. Record explicit baseline-to-final SDK,
+module API and UI API versions in the release closeout; roll-engine API changes only
+if its actual contract changes. New manifest consumers must require a Core/contract
+floor that enforces their declarations, rather than an older host silently ignoring
+them. Unadopted optional features alone do not require raising unrelated floors.
+
+Recommended publication order: validate Core plus all adopting systems against the
+release candidate; publish approved Core/SDK support; publish each adopting system
+with stable host/toolchain requirements. Ensure old system releases work on the new
+host during the documented transition, and new system releases fail clearly on an
+unsupported old host. Final system release numbers depend on their own compatibility
+impact. No release is authorized merely by this ordering.
+
+## Documentation, verification and completion
+
+Update affected public guides in the implementation checkpoint: MODULE_MANIFEST.md,
+MODULE_AUTHORING.md, API.md, UI.md, architecture.md, configuration and maintenance
+instructions, contribution/scaffold guidance, AGENTS.md/CLAUDE.md and release
+procedures where their instructions change. Keep README concise and release procedure
+version-neutral. Reconcile stale ADR-index publication wording during documentation
+closeout; preserve dated history. Module guides/agent instructions stay module-owned.
+
+Reuse existing tests and focused boundary cases, then required Core/system CI at
+integration. Add one representative visual/native check where mocks cannot establish
+behavior. No new heavyweight permutation suite or normal runtime browser dependency.
+Preserve security: caller authorization before/after reads, safe labels/URLs/imports,
+mutation rate limits, world/session fences and exact maintenance approvals. Use
+isolated data/config and local test services; never default production-connected data.
+
+- [x] Record full scope, source findings, ownership and work order.
+- [x] C0 contracts, nomenclature, adoption and compatibility inventory recorded below.
+- [ ] C1 corrections with preserved history and typed outcomes.
+- [ ] C2 system declarations and configuration transition.
+- [ ] C3 provider/pack availability and Admin reconciliation.
+- [ ] C4a editor and effect-ID capabilities.
+- [ ] C4b clock/context and dependency coverage decisions; implement only agreed gaps.
+- [ ] C5 optional status and linked dice presentation.
+- [ ] C6 cleanup/settings investigation and disposition of concrete proposals.
+- [ ] C7 system adoption, public guides, final acceptance and release matrix.
+
+Current evidence is read-only source inspection and the previously isolated packaging
+reproduction; no new runtime, native or UI acceptance is claimed by this ADR. Planning
+validation is ADR metadata and document-link checks. No application/SDK/system version
+has changed.
+
+## Explicit exclusions and retained decisions
+
+Keep the verified Next development patch until an upstream replacement is validated.
+Do not build a SheetDelver plugin framework, Foundry browser companion or automatic
+native hook/scene engine. Shadowdark PDF/table import remains module-owned and deferred.
+Directed private roll requests, encounter history, grouped initiative and richer live
+combat cards remain separately unselected product choices. This full-audit scope
+includes their disposition, not their implementation. Completed lifecycle/security
+work is not reopened; regressions discovered here receive explicit evidence and scope.
+
+## C0 checkpoint — contract and transition decisions
+
+Proceed incrementally on the existing registry. The accepted target structure is
+`kind: "system"`, `foundry.systems` alternatives, and `foundry.modules.required` /
+`optional` native provider lists. Provider descriptors carry ID, optional minimum
+version, purpose and reference URL. Pack descriptors retain their existing fields
+and add an explicit provider reference and required/supplemental policy. Final
+validation bounds and default policy are documented with C2/C3 implementation.
+
+Compatibility decisions:
+- Missing kind/native tree preserves current system behavior. Explicit system lists
+  are authoritative and must also drive setting namespaces, migrations and lifecycle
+  relevance. New explicit systems cannot declare system-to-system dependencies.
+- Existing public SDK type names/import paths, `/api/modules` routes, module CLI
+  commands, storage directories and artifact IDs stay valid during this release.
+  Rename user-facing Admin concepts to Systems and clarify authoring terminology;
+  do not require a data-directory migration merely for nomenclature. Existing
+  `ModuleInfo` may gain a system-oriented alias without a breaking export removal.
+- Plugin kind remains unsupported at runtime with actionable validation. No plugin
+  scaffolder, dependency resolver or plugin launch path is added.
+- Legacy dependency fields are not reinterpreted as Foundry references; legacy
+  manifests retain their prior meaning while adopting explicit systems remove them.
+- New manifest behavior requires an explicit supported contract/Core floor. Target
+  additive contract increments if legacy behavior is preserved; finalize versions
+  when exports land, and record baseline-to-final changes before adoption.
+
+Affected surfaces: SDK ModuleInfo/compendium/world/editor/document types and testing
+helpers; shared system matching and manifest validator; registry selection/lifecycle;
+world context/bootstrap and compendium hydration; distribution/checker/scaffolds;
+Admin Systems/recovery; shared cards/dice; public guides and all adopting systems.
+Reusing SdkError(conflict) for C1 needs no new error taxonomy or contract bump.
+
+Adopters: Shadowdark and Mörk Borg published packages, plus D&D and CoC7 development
+packages without changing their experimental/publication status. Per-system native
+floors, provider IDs, consumer adaptations and stable-host CI pins are checked in
+those owning repositories at C7; no changes to their worktrees yet.
+
+C0 verification: read current manifest/matching/dependency/dice/editor/package sources,
+recorded caller/host ownership, and checked current manifests for dependency usage.
+ADR metadata and documentation links pass. No runtime test or native parity claim
+is needed for this inventory checkpoint. Next: C1 correctness implementation.
