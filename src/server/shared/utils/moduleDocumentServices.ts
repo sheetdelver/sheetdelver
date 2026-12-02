@@ -118,8 +118,9 @@ function defaultListVisibility(type: string): ResolvedDocumentOwnershipLevel {
 }
 
 /**
- * Type-keyed map of the implemented primary stores (ADR-0027 A8). Stub stores
- * (Scene, Adventure, Setting, FogExploration) are intentionally absent.
+ * Public SDK primary stores (ADR-0027 A8). Internal Scene and Setting stores
+ * remain unexposed here; their existence does not establish public visibility
+ * or synthetic-Actor identity contracts. Adventure/FogExploration are absent too.
  */
 const STORE_BY_TYPE: Record<string, ReadableStore> = {
     Actor: actorStore as unknown as ReadableStore,

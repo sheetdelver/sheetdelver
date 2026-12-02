@@ -539,3 +539,55 @@ launching a test world and identifying a free passwordless GM. Existing local Co
 8100/8101 and Foundry30000 listeners were inspected only, not started/stopped. The
 contract remains unreleased SDK3.9/module-api1.8; do not claim native verification or
 close C4a until the fixture acknowledges the ID and cleanup is confirmed.
+
+## C4b decision checkpoint — reuse stored time; bound dependency coverage
+
+Source inspection on December 2 used local Foundry 14.371 and D&D 6.1.2.
+This is source evidence, not native workflow acceptance. Foundry's
+`client/helpers/time.mjs` writes `core.time` through world settings; the
+`document:false` option controls the return shape, not whether a Setting is stored.
+`client/helpers/client-settings.mjs` creates or updates that Setting. Its separate
+`time` socket supplies initial canonical time, but no additional transport or polling
+is required to expose an already observed stored value.
+
+Selected clock contract:
+
+- Add a read-only `runtime.world.clock` snapshot and revision assertion. Reuse
+  `SettingStore`, its per-key revision and the existing world-context lifetime.
+- Report ready only for a current, ready store containing a safe integer
+  `core.time`. Absence, invalid data and unavailable context are distinct unknowns.
+  In particular, a newly created world without a stored value is not assumed zero.
+- Use a separate opaque revision covering context lifetime and the setting's
+  revision. A change and reversion must invalidate an earlier action. Ordinary
+  clock changes must not invalidate every prepared Actor or increment rule context.
+- Return recorded seconds, including backward changes. Do not interpolate with
+  wall-clock time, infer pause, advance combat or expire effects. No raw Setting
+  rows, clock writes or new browser event bus are exposed.
+- Keep Combat reads and existing document invalidations. Modules choose relevance
+  among caller-visible encounters; Core does not choose a globally current combat
+  from a viewer's scene. No encounter, multiple encounters and unavailable/hidden
+  encounters remain distinct from a proven active encounter.
+
+Initial canonical-time synchronization and native timer parity remain acceptance
+questions. This bounded API can honestly return unavailable without introducing a
+second observer. A new canonical initialization path requires demonstrated need.
+
+Dependency findings: D&D's `DependentDocumentMixin`, `ActiveEffect5e.getDependents`
+and `DependentsRegistry` combine explicit `dependents` with reverse `dependentOn`
+references, resolving relative and full UUIDs. Core's internal SceneStore already
+mirrors tokens and ActorDelta data; calling it an unimplemented stub was inaccurate.
+However, public SDK Scene/synthetic-Actor identity and visibility are intentionally
+unexposed. Existing authorized world Actor/Item/effect reads therefore cannot prove
+a complete graph across scenes, compendiums and caller-hidden documents.
+
+Keep dependency interpretation and cleanup in D&D. It may offer a bounded preview
+of known readable targets, deduplicate cycles, recheck each target before mutation
+and report each outcome without replaying uncertain writes. Missing or unsupported
+roots must be explicit omissions, never evidence of no dependents. Full automatic
+concentration cleanup requires a separately reviewed synthetic-identity/visibility
+design; no new generic graph or delete-all API is justified by this investigation.
+
+Local acceptance attempt: the operator launched `shadowdark-test` on port 30000.
+Gamemaster was already active; the free `doratheexplorer` account rejected a blank
+password. No Item/effect was created, no account was changed and the existing Core
+connection was not displaced. Native effect-ID acceptance remains pending.
