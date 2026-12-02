@@ -290,7 +290,7 @@ export function createMockSdkComponents(): SDKComponentsValue {
         LoadingModal: () => createElement('div', { 'data-mock': 'LoadingModal' }),
         RollDialog: passthrough,
         ConfirmationModal: passthrough,
-        RichTextEditor: passthrough,
+        RichTextEditor: () => null,
         SharedContentModal: () => null,
         PageHeader: ({ heading, context, onBack }) => createElement('div', { 'data-mock': 'PageHeader' },
             createElement('nav', { 'aria-label': 'Page navigation' },
