@@ -834,6 +834,12 @@ ChatMessage rolls; invalid card data fails before dispatch. Author, speaker,
 visibility and existing chat delivery remain unchanged. See the
 [authoring example](MODULE_AUTHORING.md#shared-dice-presentation).
 
+Optional `ChatCard.diceSequence: 'linked'` (SDK 3.9 / UI 3.7) marks ordered top-level
+recorded Rolls as presentation stages. It serializes to
+`flags.sheetDelver.diceSequence`; raw chat may set the same marker. The browser
+advances at settlement and keeps independent messages concurrent. Unmarked messages
+remain simultaneous; server execution and authorization never wait for animation.
+
 ---
 
 ## Admin API

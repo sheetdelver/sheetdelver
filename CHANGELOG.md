@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stage explicitly linked dice
 - Optional dashboard status badges
 - Read-only world clock snapshots
 - Preserve explicit effect IDs

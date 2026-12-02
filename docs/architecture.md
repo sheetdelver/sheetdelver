@@ -17,6 +17,7 @@ SheetDelver is designed as a **Headless Client Proxy** for Foundry VTT. It follo
 - **Player-page canvas**: The player layout owns one world-artwork loader. Shared CSS provides viewport-fixed backgrounds to dashboard, combat, future routes and SDK-hosted sheets/tools; optional module CSS color and the current player-theme canvas supply fallbacks. See [ADR-0070](adr/0070-module-tool-backgrounds.md).
 - **Client-Owned Presentation**: Module theme functions are loaded through the selected UI manifest, not JSON status or server adapter imports. Core applies the matching module CSS scope to its shared chat and dice controls. See [ADR-0044](adr/0044-client-owned-module-presentation.md).
 - **Optional dashboard status**: Systems opt in through `dashboardStatus` and the existing ActorCardData projection. Core filters entries by current detailed Actor access and renders bounded, accessible presentation choices. Systems own condition interpretation; there is no new status store, poller or write service.
+- **Linked roll presentation**: Explicit chat intent lets the existing dice queue stage top-level recorded Rolls at settlement. A single shared renderer retains unrelated-message concurrency; authoritative server execution never waits for animation. Unmarked messages keep simultaneous presentation.
 
 ---
 

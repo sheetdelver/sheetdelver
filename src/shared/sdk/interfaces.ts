@@ -317,6 +317,8 @@ export interface ChatCard {
     rolls?: ChatCardRoll[];
     /** Recorded RollResult.rolls JSON strings, posted unchanged as native ChatMessage rolls. */
     evaluatedRolls?: string[];
+    /** Animate top-level recorded Rolls in order, advancing on settlement. Default is one simultaneous throw. */
+    diceSequence?: 'linked';
     /** Interactive buttons rendered with `componentStyles.chat.button*`. */
     buttons?: ChatCardButton[];
     [key: string]: unknown;

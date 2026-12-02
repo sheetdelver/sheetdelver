@@ -335,7 +335,7 @@ isolated data/config and local test services; never default production-connected
 - [ ] C3 provider/pack availability and Admin reconciliation.
 - [ ] C4a editor and effect-ID capabilities.
 - [x] C4b clock/context and dependency coverage decisions; bounded stored-clock API.
-- [ ] C5 optional status and linked dice presentation.
+- [x] C5 optional status and explicitly linked dice presentation.
 - [x] C6 cleanup/settings investigation; reuse bounded tools, no broad purge selected.
 - [ ] C7 system adoption, public guides, final acceptance and release matrix.
 
@@ -651,3 +651,28 @@ indicators, unchanged navigation/delete behavior and phone/dark plus desktop/lig
 layout. Both rendered captures were inspected. Full unit suite, typing and focused
 lint pass. API/UI/manifest/authoring/architecture/changelog are updated; configuration
 and release procedures are unaffected. System adoption remains C7; C5b dice work is open.
+
+## C5b checkpoint — explicit linked Roll stages
+
+Optional `ChatCard.diceSequence: 'linked'` serializes separately from display-card
+data as `flags.sheetDelver.diceSequence`. Only explicit intent sequences top-level
+recorded Rolls; unmarked messages remain simultaneous. Nested Rolls, advantage,
+critical terms and percentile partners remain in their existing group. Constants
+create no throw and unsupported/oversized messages retain whole-message rejection.
+
+The existing queue reserves the whole message's physical-dice budget, admits one
+stage at a time and advances on settlement before linger. The final stage releases
+its card, subject to immediate-results preference. Unrelated messages retain shared
+scene concurrency. Failure/timeout releases the affected message without attempting
+later stages; edited content/intent, revoked visibility and session teardown retire
+queued work. No new renderer, preference, server callback or automatic module adoption.
+
+Focused grouping/queue and SDK serialization tests pass, including privacy, stale
+callbacks, cancellation, nested grouping and immediate results. The real shared
+renderer browser fixture used local assets and no service/Foundry connection: one
+canvas replayed 17, 4 and 9, the unrelated d12 started before the d20 settled, and the
+linked d6 began approximately 9 ms after d20 settlement rather than its five-second
+linger. All results released and cancellation removed remaining meshes. The settled
+capture was inspected. This is isolated acceptance, not a device-performance promise.
+Public authoring/API/UI/dice/architecture guides describe the optional intent;
+manifest/configuration/release procedures need no new fields for dice staging.

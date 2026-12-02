@@ -8,6 +8,14 @@ export function run() {
     const message = nestedDiceMessage();
     const present = (value: unknown) => toDicePresentation({ ...message, rolls: [value] });
     assert.equal(toDicePresentation(message)?.notation, '1d6+1d6+1d20+1d100+1d10@2,5,17,40,2');
+    const linked = {...message,flags:{sheetDelver:{diceSequence:'linked'}},rolls:[
+        roll([pool(roll([die(20,17)]),roll([die(20,3)]))]),roll([die(100,42)]),roll([{class:'NumericTerm',number:5}]),
+    ]};
+    assert.deepEqual(toDicePresentation(linked)?.stages,[
+        {notation:'1d20+1d20@17,3',physicalDiceCount:2},{notation:'1d100+1d10@40,2',physicalDiceCount:2},
+    ],'nested advantage and percentile partners stay together; constants create no throw');
+    assert.equal(toDicePresentation({...linked,flags:undefined})?.stages,undefined,'multiple Rolls alone do not imply sequencing');
+    assert.equal(toDicePresentation({...linked,isContentVisible:false}),null);
     for (const container of [pool, fn]) {
         assert.equal(present(roll([container(roll([die(8, 7)]), roll([die(8, 3)]))]))?.notation, '1d8+1d8@7,3');
     }

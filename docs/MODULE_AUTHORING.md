@@ -792,6 +792,21 @@ Only adopters need to raise their minimum contract. Do not use
 `displayChat: true` and also post the same roll as a card: that creates two
 independent messages.
 
+For an intentionally linked attack/damage (or similar) message, add
+`diceSequence: 'linked'` to the card alongside its ordered `evaluatedRolls`
+(SDK 3.9 / UI 3.7). Raw chat messages use
+`flags.sheetDelver.diceSequence: 'linked'`. Without the marker, multiple top-level
+Rolls retain one simultaneous throw. Nested advantage/critical terms and percentile
+pairs stay within their top-level stage; do not split them into new Rolls just for
+animation. A constant-only Roll creates no visual stage.
+
+The next stage starts at settlement, without waiting for linger. The message's card
+is held until its final stage settles, unless the viewer selected immediate results.
+Other messages remain concurrent. Failed stages release the message and cancel its
+remaining visuals. This is optional presentation intent, never a callback on which
+server action resolution, resource spending or persistence may depend. Older hosts
+may ignore the marker; no rules or recorded faces change.
+
 `ChatCard.rolls` remains display-only formula/total summaries. They stay in
 card flags, never native ChatMessage rolls, and cannot animate dice. Native
 rolls take display precedence when both fields are present. Summary-only cards

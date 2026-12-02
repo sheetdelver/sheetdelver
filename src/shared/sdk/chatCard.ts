@@ -23,7 +23,8 @@ export function serializeEvaluatedRolls(value: unknown): string[] {
 
 /** Shared by the real request runtime and the SDK test host; no transport or UI dependencies. */
 export function createChatCardMessage(card: ChatCard): Record<string, unknown> {
-    const { evaluatedRolls, ...displayCard } = card;
+    const { evaluatedRolls, diceSequence, ...displayCard } = card;
+    if (diceSequence !== undefined && diceSequence !== 'linked') throw new SdkError('validation', 'ChatCard.diceSequence must be linked when provided.');
     if (card.rolls !== undefined && (!Array.isArray(card.rolls) || card.rolls.some(roll =>
         !roll || typeof roll !== 'object' || typeof roll.formula !== 'string'
         || typeof roll.total !== 'number' || !Number.isFinite(roll.total)))) {
@@ -36,7 +37,7 @@ export function createChatCardMessage(card: ChatCard): Record<string, unknown> {
     const rolls = evaluatedRolls === undefined ? [] : serializeEvaluatedRolls(evaluatedRolls);
     return {
         content: String(card.content ?? card.flavor ?? card.title ?? ''),
-        flags: { sheetDelver: { chatCard: displayCard } },
+        flags: { sheetDelver: { chatCard: displayCard, ...(diceSequence ? { diceSequence } : {}) } },
         ...(card.flavor ? { flavor: card.flavor } : {}),
         ...(rolls.length ? { rolls } : {}),
     };

@@ -515,3 +515,11 @@ existing behavior. The server omits status entries for LIMITED viewers; Core sup
 themed icons, escaped labels and accessible indicator text. Updates use existing card
 refreshes, including removal when a status or its permission disappears. See the
 [bounded authoring contract](MODULE_AUTHORING.md#optional-dashboard-status).
+
+### Linked dice stages
+
+Optional `diceSequence: 'linked'` card intent uses the existing shared renderer and
+queue. Top-level recorded Rolls advance on settlement while independent messages
+remain concurrent; nested dice remain grouped. Linger, immediate results, privacy,
+resource bounds and teardown retain their existing behavior. There is no new timing
+preference or server callback. See [dice presentation](dice-presentation.md).

@@ -24,6 +24,7 @@ export async function run() {
     for (const card of [
         { title: 'Summary', rolls: [{ formula: '1d6', total: 0, flavor: 'Display' }] },
         { title: 'Recorded', evaluatedRolls: [json] },
+        { title: 'Linked', evaluatedRolls: [json, json], diceSequence: 'linked' },
         { content: '<b>Body</b>', flavor: 'Test', rolls: [{ formula: 'Summary', total: 99 }], evaluatedRolls: [json, json] },
         { title: 'Empty', rolls: [], evaluatedRolls: [] },
     ] satisfies ChatCard[]) {
@@ -37,6 +38,8 @@ export async function run() {
         assert.deepEqual(card, original, 'posting does not mutate the card');
         const flag = (actual.flags as { sheetDelver: { chatCard: ChatCard } }).sheetDelver.chatCard;
         assert.equal(flag.evaluatedRolls, undefined, 'recorded rolls are not duplicated into flags');
+        assert.equal(flag.diceSequence, undefined, 'sequence intent is separate from display-only card data');
+        assert.equal((actual.flags as {sheetDelver:{diceSequence?:string}}).sheetDelver.diceSequence, original.diceSequence);
         if (card.evaluatedRolls?.length) assert.deepEqual(actual.rolls, card.evaluatedRolls);
         else assert.equal(actual.rolls, undefined, 'summaries must not become native rolls');
     }
@@ -49,6 +52,7 @@ export async function run() {
         { evaluatedRolls: [JSON.stringify({ ...evaluated, total: null })] },
         { evaluatedRolls: [JSON.stringify({ ...evaluated, terms: null })] },
         { evaluatedRolls: [json, 'bad second roll'] },
+        { diceSequence: 'unknown', evaluatedRolls: [json] },
     ]) {
         const invalid = card as unknown as ChatCard;
         await assert.rejects(runtime.card(invalid), { code: 'validation', status: 400 });
