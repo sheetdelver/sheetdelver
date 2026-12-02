@@ -20,6 +20,7 @@ import { pluginMap, lifecycleStore, isInitialized } from './state';
 import { getLifecycleRecord, getLifecycleStateFilePathOverride } from './internals';
 import { unloadSystemModules } from './adapterResolution';
 import { initializeRegistry, refreshRegistry } from './bootstrap';
+import { checkCanEnableModule } from './lifecyclePreflight';
 
 /** A validation failure that must block selecting or enabling a source. */
 interface SourceBlock {
@@ -279,6 +280,7 @@ function performEnableModule(moduleId: string, source?: ModuleSourceCategory): b
         return false;
     }
 
+    if (!checkCanEnableModule(id).canEnable) return false;
     record.enabled = true;
     record.status  = 'validated';
     record.reason  = undefined;

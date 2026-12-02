@@ -110,7 +110,7 @@ export function FoundryProvider({ children }: { children: ReactNode }) {
         shareReceiptVersion.current++;
         setSharedContent(update);
     }, []);
-    const activeUIModule = useModuleHotReload({ appSocket, systemId: system?.id });
+    const activeUIModule = useModuleHotReload({ appSocket, systemId: system?.id, scope: JSON.stringify([lastWorldId, step, linkState]) });
 
     useEffect(() => {
         const unregister = registerLogoutCleanup(() => {

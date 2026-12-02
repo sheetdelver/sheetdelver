@@ -17,6 +17,7 @@ export default function ToolPageRouter({ params }: { params: Promise<{ systemId:
     const { systemId, toolId } = resolvedParams;
     const router = useRouter();
 
+    const [moduleId, setModuleId] = useState(systemId);
     const [ToolComponent, setToolComponent] = useState<any>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -32,6 +33,7 @@ export default function ToolPageRouter({ params }: { params: Promise<{ systemId:
                     return;
                 }
 
+                setModuleId(manifest.info.id);
                 const toolEntry = manifest.tools?.[toolId];
                 if (toolEntry) {
                     const Component = typeof toolEntry === 'function'
@@ -51,7 +53,7 @@ export default function ToolPageRouter({ params }: { params: Promise<{ systemId:
 
     const Loading = <LoadingModal message="Loading Tool..." />;
     return (
-        <SurfaceHost key={`${systemId}/${toolId}`} moduleId={systemId} surface="tools" loading={Loading}>
+        <SurfaceHost key={`${systemId}/${toolId}`} moduleId={moduleId} surface="tools" loading={Loading}>
             {error ? (
                 <div className="min-h-screen flex items-center justify-center p-4">
                     <div className="sd-ui-panel-raised text-center p-8 rounded max-w-md">

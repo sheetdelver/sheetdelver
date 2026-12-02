@@ -22,6 +22,7 @@ import {
     type ModuleLifecycleInfo,
 } from '../lib/adminApi';
 import ModuleDetailPanel from './ModuleDetailPanel';
+import NativePrerequisitesPanel from './NativePrerequisitesPanel';
 import Button from './ui/Button';
 import EmptyState from './ui/EmptyState';
 import ErrorState from './ui/ErrorState';
@@ -170,7 +171,7 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
             setError(null);
             const result = await fetchModuleLifecycle();
             if (result.sessionExpired) { setError('Session expired. Please log in again.'); logout(); return; }
-            if (!result.ok || !result.data) throw new Error(result.error || 'Failed to fetch modules');
+            if (!result.ok || !result.data) throw new Error(result.error || 'Failed to fetch systems');
             setModules(result.data.modules || []);
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Unknown error');
@@ -257,9 +258,9 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
             </div>
 
             {error && <ErrorState message={error} className="mb-4" />}
-            {invalidNavigationTarget && <p role="alert">The requested module/source review link is invalid. Use a single module and local or managed source, with a nonempty revision if supplied. No alternative source was selected.</p>}
+            {invalidNavigationTarget && <p role="alert">The requested system/source review link is invalid. Use a single system and local or managed source, with a nonempty revision if supplied. No alternative source was selected.</p>}
             {!loading && hasNavigationTarget && !invalidNavigationTarget && !requestedEntry
-                && <p role="alert">The requested module/source is no longer installed. No alternative source was selected.</p>}
+                && <p role="alert">The requested system/source is no longer installed. No alternative source was selected.</p>}
 
             {/* Single-active reality: only the module matching the connected world's system is live. */}
             <p className="mb-3 text-xs text-[var(--admin-text-muted)]">
@@ -269,7 +270,7 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
 
             <div className="space-y-3">
                 {entries.length === 0 ? (
-                    <EmptyState message="No modules found." />
+                    <EmptyState message="No systems found." />
                 ) : (
                     entries.map((entry) => (
                         <ModuleCard
@@ -334,7 +335,7 @@ function ModuleCard({
     // This card is "Active" (operative) when its module matches the connected world's
     // system, this card's source is the active one, and it is enabled (ADR-0030 UX-6).
     const isActive = !!activeSystemId
-        && mod.moduleId.toLowerCase() === activeSystemId.toLowerCase()
+        && (mod.supportedSystems ?? [mod.moduleId]).some(id => id.toLowerCase() === activeSystemId.toLowerCase())
         && isEffectivelyEnabled
         && (cardSource === undefined || cardSource === mod.activeSource);
 
@@ -409,6 +410,9 @@ function ModuleCard({
                             {cardLocation}
                         </p>
                     )}
+
+                    {(!cardSource || cardSource === mod.activeSource) && mod.nativeRequirements && <NativePrerequisitesPanel
+                        requirements={mod.nativeRequirements} supportedSystems={mod.supportedSystems} enabled={mod.enabled} />}
 
                     {/* Health */}
                     {cardSource && cardSource !== mod.activeSource && <p className="mt-2 text-sm font-semibold">Inactive {cardSource} source — {mod.activeSource ?? 'another source'} is selected</p>}

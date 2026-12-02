@@ -121,7 +121,7 @@ not missing; unrelated worlds are distinguished from unavailable integrations.
 Focused table tests cover these boundaries, malformed declarations and safe publisher
 references. No service, configuration, public API or release version changes in C2a.
 
-Provisional manifest shape, **not currently supported syntax**:
+Supported additive manifest shape (SDK 3.9.0 / module-api 1.8.0):
 
 ```json
 {
@@ -331,7 +331,7 @@ isolated data/config and local test services; never default production-connected
 - [x] Record full scope, source findings, ownership and work order.
 - [x] C0 contracts, nomenclature, adoption and compatibility inventory recorded below.
 - [x] C1 corrections with preserved history and typed outcomes.
-- [ ] C2 system declarations and configuration transition.
+- [x] C2 system declarations and configuration transition.
 - [ ] C3 provider/pack availability and Admin reconciliation.
 - [ ] C4a editor and effect-ID capabilities.
 - [ ] C4b clock/context and dependency coverage decisions; implement only agreed gaps.
@@ -422,3 +422,56 @@ Docs updated: API.md, MODULE_MIGRATIONS.md and terse Unreleased changelog. Check
 manifest/authoring/UI/architecture guidance: no export, signature, rendering or ownership
 change in C1 requires updates there. Their broader terminology/contract work remains
 C2–C7. No screenshot or application/SDK version change.
+
+## C2 checkpoint — system declarations and native readiness
+
+C2a committed the internal pure policy before public activation. C2b now wires it
+through validation, registry ownership, bootstrap/recovery, world-impact decisions,
+migration admission, distribution metadata, scaffolds, routes and UI selection.
+Explicit native declarations replace aliases for matching; package identity still
+owns runtime dataStore storage, SDK access context, assets and UI scope. Compendium
+reads retain the native system hydration namespace; a focused regression verifies
+this split when the package ID and native ID differ. A single enabled
+integration is selected. Conflicting persisted ownership falls back without first-match
+selection; Admin enable preflight reports the conflict. Core fallback does not waive
+unfinished approved maintenance or historical migration integrity.
+
+Native prerequisite evaluation reuses the existing package metadata projection, with
+no new poller/cache/transport. Optional absence is non-blocking. Missing/disabled/
+below-minimum/unknown required inputs prevent custom runtime execution and hydration.
+Setup and unrelated-world installation/enablement stay available. Recovery reselects
+the integration when native availability changes. Native system case normalization
+is retained (including CoC7); native module IDs retain exact identity. Invalid aliases
+now fail manifest validation instead of throwing while settings validation spreads them.
+
+Admin navigation calls integrations Systems and selected-source cards report native
+readiness/remediation. Existing routes, SDK ModuleInfo, CLI and directory names are
+retained. The UI source endpoint has an additive scoped query, returning package ID
+and source only; no native package inventory is exposed publicly. Retired UI source
+requests cannot repopulate caches or attach stale styles. Existing native metadata
+remains read-only; installation/enabling native add-ons happens in Foundry.
+
+Contracts: SDK **3.8.0 → 3.9.0**, module API **1.7.0 → 1.8.0**. UI and roll contracts
+unchanged. Adopting kind/foundry requires an explicit module-api 1.8 floor; legacy
+manifests remain compatible. Core application version remains 0.23.0 on the feature
+branch; provisional application release target remains 0.24.0. New scaffolds verify
+the default local release tag has supporting contracts, otherwise require explicit
+`--core-ref`; do not pin generated CI to the old 0.23.0 host. C7 retains ownership
+of published toolchain pins, system repository adoption and release authorization.
+
+Verification: full existing Core unit suite passed; additional native-resolution,
+manifest/floor, distribution metadata, archive identity and bootstrap-runtime-owner
+cases pass. Type check and focused lint pass. A local, network-blocked browser fixture
+rendered the real prerequisites component with Core styles at 390 and 1280 pixels;
+no overflow or page errors. A separate real-registry browser fixture verifies
+retired-request retry, package-ID source caching and unavailable-source fallback. This is rendered component acceptance, not an operator
+run against a real Foundry world. No application service was started or configuration
+changed. Reused existing tests, with narrow new policy/identity boundaries.
+
+Guides updated: MODULE_MANIFEST.md, MODULE_AUTHORING.md, API.md, UI.md,
+architecture.md, CONFIGURATION.md, agent guidance and CHANGELOG.md. README feature
+wording now uses system integrations. RELEASING.md checked: no version-specific
+procedure needed there.
+MODULE_MIGRATIONS.md retains C1 historical integrity guidance; native identity now
+uses the shared resolver without a new migration format. Provider-linked compendium
+policy/recheck controls remain C3; no claim that declaring a provider imports its packs.

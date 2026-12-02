@@ -781,8 +781,12 @@ Source values:
 }
 ```
 
-The browser uses this map to choose between local bundled UI source and the
-managed runtime ESM route. It is cached until module lifecycle events invalidate
+The legacy map response remains available. With `?systemId=<native-or-package-id>`,
+the endpoint resolves the current enabled integration and returns
+`{"moduleId":"my-integration","source":"managed"}` or `null` for Core fallback.
+Invalid identifiers return 400. It does not disclose native package inventories.
+The browser uses this scoped resolution to choose local bundled UI or the managed
+runtime ESM route, keeping the package ID distinct from the native system ID. It is cached until module lifecycle events invalidate
 the module source cache.
 
 ---
@@ -1215,19 +1219,18 @@ is not world readiness evidence. See [Module lifecycle](MODULE_LIFECYCLE.md).
 
 ## Dependencies And Conflicts
 
-Module manifests can declare dependencies and conflicts:
+New `kind: "system"` manifests declare native prerequisites in `foundry.systems`
+and `foundry.modules.required` / `optional` (module-api 1.8.0). These are Foundry
+packages, not SheetDelver integrations. See [the manifest contract](MODULE_MANIFEST.md#native-system-prerequisites).
+Legacy `dependencies` still names other SheetDelver packages; nonempty dependencies
+are rejected for explicit systems. `conflicts` retains its package-ID meaning.
+Enable preflight also rejects overlapping enabled native system ownership. Missing
+native prerequisites do not prevent installing/enabling an unrelated integration.
 
-```json
-{
-  "id": "example-system",
-  "title": "Example System",
-  "dependencies": ["required-module-id"],
-  "conflicts": ["conflicting-module-id"]
-}
-```
-
-Enable validates dependencies and conflicts before changing lifecycle state.
-Disable rejects when another enabled module depends on the target.
+Admin lifecycle entries include `supportedSystems` and, for explicit declarations,
+`nativeRequirements` with `ready`, `unavailable` or `unrelated-world` status and
+per-package diagnostics/remediation. This is observed world evidence, not a native
+package installation API. Unavailable optional packages never block base support.
 
 
 ## Chat Presentation and Notifications

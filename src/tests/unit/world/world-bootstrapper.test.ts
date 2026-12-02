@@ -783,7 +783,26 @@ async function runCompendiumRefreshFailureAndPackScope() {
     }finally{bootstrapper.reset('compendium-test-complete');}
 }
 
+async function runDeclaredNativeIdentity() {
+    const snapshot = createBootstrapSnapshot(14);
+    snapshot.gameData.system.version = '1.0.0'; snapshot.gameData.modules = [];
+    let runtimeOwner = '';
+    const custom = { ...adapter('syntheticsystem'), initialize: async () => {} };
+    const host = new WorldBootstrapper({
+        getBootstrapSnapshot: async () => snapshot, seedWorldSnapshot: () => {}, seedUserSnapshot: async () => {},
+        seedPackMetadata: () => {}, seedDocuments: async () => {}, getSystem: () => snapshot.gameData.system,
+        getRegisteredModules: () => [{ id: 'sd-synthetic', title: 'Synthetic', kind: 'system',
+            foundry: { systems: [{ id: 'SyntheticSystem' }] }, manifest: { ui: 'ui.js', logic: 'logic.js' } }],
+        createCompendiumService: () => ({}) as any, loadAdapter: async () => custom,
+        createModuleRuntime: async id => { runtimeOwner = id; return {} as ModuleRuntime; },
+        prepareActors: () => ({ prepared: 0, failed: 0 }), markLifecycleActive,
+    });
+    try { assert.equal((await host.bootstrap({} as any)).ready, true); assert.equal(runtimeOwner, 'sd-synthetic'); }
+    finally { host.reset('test-complete'); }
+}
+
 export async function run() {
+    await runDeclaredNativeIdentity();
     await runCompendiumRefreshFailureAndPackScope();
     let clock = 0; const timingLogs: string[] = [];
     const timing = bootstrapTimings('Bootstrap', 'snapshot', () => clock, row => timingLogs.push(row));

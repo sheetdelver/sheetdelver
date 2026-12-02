@@ -32,11 +32,11 @@ export default function ActorPageRouter({ params }: { params: Promise<{ id: stri
     // Incrementing this key causes the resolve effect to re-run in place,
     // giving us an in-page reload of the module UI without a full navigation.
     const [resolveKey, setResolveKey] = useState(0);
-    // resolvedSystemIdRef tracks the adapter's systemId (may be 'generic' when module is disabled).
+    // Resolved package identity owns source events and SDK UI scope.
     // foundrySystemIdRef tracks the real Foundry game system even when the adapter falls back.
     // Socket events carry the moduleId (game system), so we match against foundrySystemIdRef
     // to correctly re-resolve even when the module is currently disabled and showing generic.
-    const resolvedSystemIdRef = useRef<string | null>(null);
+    const resolvedModuleIdRef = useRef<string | null>(null);
     const foundrySystemIdRef  = useRef<string | null>(null);
     const previousLinkStateRef = useRef(linkState);
 
@@ -56,7 +56,7 @@ export default function ActorPageRouter({ params }: { params: Promise<{ id: stri
             // The latter is critical on re-enable: the page may be showing 'generic'
             // while foundrySystemId still points at the game system, so the Foundry ref must match.
             const matches =
-                resolvedSystemIdRef.current?.toLowerCase() === mod ||
+                resolvedModuleIdRef.current?.toLowerCase() === mod ||
                 foundrySystemIdRef.current?.toLowerCase()  === mod;
             if (matches) {
                 invalidateModuleSourceCache();
@@ -101,13 +101,13 @@ export default function ActorPageRouter({ params }: { params: Promise<{ id: stri
                     return;
                 }
 
-                resolvedSystemIdRef.current = systemId;
-                setModuleId(systemId);
                 // Always capture the real Foundry system even when module is disabled
                 // and systemId has fallen back to 'generic'.
                 if (data.foundrySystemId) foundrySystemIdRef.current = data.foundrySystemId;
                 const manifest = await getUIModule(systemId);
                 if (!current) return;
+                resolvedModuleIdRef.current = manifest.info.id;
+                setModuleId(manifest.info.id);
                 const actorPageEntry = manifest?.actorPage;
 
                 if (actorPageEntry) {

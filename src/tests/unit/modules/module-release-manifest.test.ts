@@ -58,6 +58,14 @@ export function run() {
     assert.deepEqual(valid.module.permissions, buildInfo().permissions);
     assert.equal(Object.prototype.hasOwnProperty.call(valid.module, 'trust'), false);
     assert.deepEqual(validateModuleReleaseManifest(valid), { valid: true, errors: [] });
+    const declared: SystemModuleInfo = { ...buildInfo(), kind: 'system', dependencies: [],
+        foundry: { systems: [{ id: 'native' }], modules: { required: [{ id: 'rules', minimumVersion: '1.0' }] } },
+        compatibility: { apiContracts: { 'module-api': '>=1.8.0' } } };
+    const declaredRelease = createModuleReleaseManifest(declared, valid.artifact);
+    assert.deepEqual(declaredRelease.module.foundry, declared.foundry);
+    assert.equal(declaredRelease.module.kind, 'system');
+    assert.deepEqual(validateModuleReleaseManifest(declaredRelease), { valid: true, errors: [] });
+    assert.equal(validateModuleReleaseManifest({ ...declaredRelease, module: { ...declaredRelease.module, compatibility: undefined } }).valid, false);
 
     const httpsArtifact: ModuleReleaseManifest = {
         ...valid,

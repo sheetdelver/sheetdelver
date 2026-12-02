@@ -2,6 +2,7 @@ import { ModuleRuntime } from './runtime';
 import type { ComponentType } from 'react';
 import type { InitiativeRollModalProps } from './ui';
 import type { ModuleWorldSnapshot, WorldSettingDeclaration } from './world';
+import type { NativeSystemRequirements } from '../contracts/systemRequirements';
 
 // ---------------------------------------------------------------------------
 // Foundry document primitives
@@ -220,6 +221,10 @@ export interface ModuleCombatStatAttribute {
 
 export interface ModuleInfo {
     id: string;
+    /** Absent means a legacy system integration. Plugins are not executable. */
+    kind?: 'system';
+    /** Native prerequisites; explicit systems replace legacy id/alias matching. */
+    foundry?: NativeSystemRequirements;
     title: string;
     version?: string;
     aliases?: string[];

@@ -14,6 +14,7 @@ import type {
 } from '@shared/sdk/runtime';
 import { requireModuleId } from '@shared/security/moduleId';
 import { moduleWorldContext } from '@server/services/world/ModuleWorldContextService';
+import { worldStateStore } from '@server/core/world/WorldStateStore';
 
 /**
  * Sub-namespace under the module's cache dir for DataStore-owned data, kept separate
@@ -94,11 +95,16 @@ async function createScopedDataStore(moduleId: string): Promise<DataStore> {
 async function resolveCompendiumPackScope(moduleId: string): Promise<CompendiumPackScope | null> {
     const canonicalId = requireModuleId(moduleId);
     const { getModuleCompendiumPackConfig } = await import('@modules/registry/server');
+    const { resolveCurrentSystemPresentation } = await import('@modules/registry/core/systemResolution');
+    const selected = resolveCurrentSystemPresentation(canonicalId);
+    const nativeId = worldStateStore.getSystem()?.id;
+    if (!selected || !nativeId) return null;
     const config = getModuleCompendiumPackConfig(canonicalId) as CompendiumPackConfig | undefined;
-    if (!config?.packs?.length) return null;
     return {
-        systemId: canonicalId,
-        packs: config.packs,
+        // Pack shards are owned by the native system; module-owned dataStore
+        // remains scoped to the integration's package ID.
+        systemId: nativeId.toLowerCase(),
+        packs: config?.packs ?? [],
     };
 }
 

@@ -1,3 +1,5 @@
+import { nativeRequirementsFor } from '@modules/registry/core/systemResolution';
+import { declaredNativeSystemIds } from '@shared/contracts/systemRequirements';
 import { affectsWorld, moduleImpactSnapshot, modulePresentationChanged } from '@server/services/modules/ModuleOperationImpact';
 /**
  * Admin module-lifecycle + dormant source-profile endpoints. Carved out of the
@@ -221,6 +223,8 @@ export function registerAdminModuleRoutes(opts: RegisterAdminModuleRoutesOptions
                     modules: modules.map((m) => {
                         return {
                             moduleId: m.info.id,
+                            supportedSystems: declaredNativeSystemIds(m.info),
+                            ...(m.info.foundry ? { nativeRequirements: nativeRequirementsFor(m.info) } : {}),
                             title: m.info.title,
                             directory: m.directory,
                             enabled: m.enabled,

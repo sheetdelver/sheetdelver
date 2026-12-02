@@ -1,3 +1,4 @@
+import { resolveCurrentSystemPresentation } from '@modules/registry/core/systemResolution';
 import type express from 'express';
 import { getAdapter } from '@modules/registry/server';
 import { actorStore } from '@server/core/documents/primary/actors/ActorStore';
@@ -78,7 +79,7 @@ export function registerDisplayArtworkRoutes(router: express.Router) {
             };
             const adapter=await getAdapter(systemId);
             if (!adapter?.resolveDisplayArtwork || !isCurrent()) return none();
-            const runtime=createModuleRequestRuntime(await createModuleRuntime(systemId),req.foundryClient);
+            const runtime=createModuleRequestRuntime(await createModuleRuntime(resolveCurrentSystemPresentation(systemId)?.info.id ?? systemId),req.foundryClient);
             const documents=Object.freeze({get:runtime.documents.get,list:runtime.documents.list,fetchByUuid:runtime.documents.fetchByUuid});
             const artwork=await resolveDisplayArtwork(adapter,context,{world:runtime.world,packages:runtime.packages,artwork:runtime.artwork,access:runtime.access,compendium:runtime.compendium,documents},
                 {isCurrent,signal:controller.signal,resolveUrl:src=>displayArtworkUrl(src,runtime.foundryUrl??'',systemId)});

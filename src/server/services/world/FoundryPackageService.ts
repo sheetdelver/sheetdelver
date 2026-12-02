@@ -12,6 +12,22 @@ const record = (value: unknown): value is Record<string, unknown> => !!value && 
 const validId = (value: unknown): value is string => typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value);
 const unavailable = (reason: Extract<CompendiumArtworkResult, { status: 'unavailable' }>['reason']): CompendiumArtworkResult => ({ status: 'unavailable', reason });
 
+/** One metadata projection for prerequisites and runtime.packages alike. */
+export function projectNativePackages(data: Pick<GameData, 'world' | 'system' | 'modules'> | null | undefined, revision = 0): FoundryPackageSnapshot {
+    if (!data?.world?.id || !validId(data.system?.id) || !Array.isArray(data.modules)) return { status: 'unavailable', reason: 'incomplete-metadata' };
+    const describe = (pkg: FoundryPackageBase, kind: 'system' | 'module'): FoundryPackageDescriptor | null => {
+        if (!pkg || typeof pkg !== 'object' || !validId(pkg.id)) return null;
+        const flags = pkg.flags?.compendiumArtMappings;
+        return { id: pkg.id, kind, title: typeof pkg.title === 'string' ? pkg.title : pkg.id,
+            version: typeof pkg.version === 'string' ? pkg.version : null,
+            enabled: kind === 'system' ? true : typeof pkg.active === 'boolean' ? pkg.active : null,
+            capabilities: { compendiumArt: record(flags) && record(flags[data.system!.id!]) }, packs: [] };
+    };
+    const modules = data.modules.map(pkg => describe(pkg, 'module')).filter((pkg): pkg is FoundryPackageDescriptor => !!pkg);
+    if (modules.length !== data.modules.length || new Set(modules.map(pkg => pkg.id)).size !== modules.length) return { status: 'unavailable', reason: 'incomplete-metadata' };
+    return { status: 'ready', worldId: data.world.id, revision, system: describe(data.system!, 'system')!, modules };
+}
+
 /** Derived package/asset projection. Native manifests remain owned by WorldStateStore.
  * No network during configure/snapshot. Mapping assets are lazy, bounded and
  * shared per package revision. Native documents and tokens are never modified.
@@ -41,28 +57,18 @@ export class FoundryPackageService extends EventEmitter {
             this.base = new URL(instanceUrl.endsWith('/') ? instanceUrl : `${instanceUrl}/`);
             if (!['https:', 'http:'].includes(this.base.protocol) || this.base.username || this.base.password || this.base.search || this.base.hash) this.base = null;
         } catch { this.base = null; }
-        if (!data?.world?.id || !validId(data.system?.id) || !Array.isArray(data.modules)) {
-            this.current = { status: 'unavailable', reason: 'incomplete-metadata' }; return;
-        }
-        const systemId = data.system.id;
-        const describe = (pkg: FoundryPackageBase, kind: 'system' | 'module'): FoundryPackageDescriptor | null => {
-            if (!pkg || typeof pkg !== 'object' || !validId(pkg.id)) return null;
-            const enabled = kind === 'system' ? true : typeof pkg.active === 'boolean' ? pkg.active : null;
+        this.current = projectNativePackages(data, ++this.revision);
+        if (this.current.status !== 'ready') return;
+        const systemId = this.current.system.id;
+        const collectArt = (pkg: FoundryPackageBase, kind: 'system' | 'module') => {
+            const enabled = kind === 'system' || pkg.active === true;
             const flags = pkg.flags?.compendiumArtMappings;
             const art = record(flags) && record(flags[systemId]) ? flags[systemId] : undefined;
-            if (art) this.providers.push({ id: pkg.id, kind, mapping: art.mapping, enabled: enabled === true,
+            if (art) this.providers.push({ id: pkg.id!, kind, mapping: art.mapping, enabled: enabled === true,
                 ...(typeof art.credit === 'string' ? { credit: art.credit.slice(0, 1024) } : {}) });
-            return { id: pkg.id, kind, title: typeof pkg.title === 'string' ? pkg.title : pkg.id,
-                version: typeof pkg.version === 'string' ? pkg.version : null, enabled,
-                capabilities: { compendiumArt: !!art }, packs: [] };
         };
-        const system = describe(data.system, 'system')!;
-        const modules = data.modules.map(pkg => describe(pkg, 'module')).filter((pkg): pkg is FoundryPackageDescriptor => !!pkg);
-        // Missing/duplicate IDs make absence unknowable; do not claim a complete inventory.
-        if (modules.length !== data.modules.length || new Set(modules.map(pkg => pkg.id)).size !== modules.length) {
-            this.providers = []; this.current = { status: 'unavailable', reason: 'incomplete-metadata' }; return;
-        }
-        this.current = { status: 'ready', worldId: data.world.id, revision: ++this.revision, system, modules };
+        collectArt(data!.system!, 'system');
+        data!.modules!.forEach(pkg => collectArt(pkg, 'module'));
         this.refreshPreferences(false);
     }
 

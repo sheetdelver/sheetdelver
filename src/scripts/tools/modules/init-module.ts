@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { SYSTEM_MANIFEST_API_MINIMUM } from '../../../shared/sdk/contractVersions';
+import { resolveModuleCompatibility } from '../../../modules/registry/lifecycle/compatibilityResolver';
 
 import { resolveDataDir, getDataDir, getLocalModulesDataDir } from '../../../server/core/paths';
 import { requireModuleId } from '../../../shared/security/moduleId';
@@ -37,7 +40,19 @@ function defaultCoreRef(): string {
   if (typeof packageDocument.version !== 'string' || packageDocument.version.trim().length === 0) {
     throw new Error('Cannot initialize module: package.json must contain a version.');
   }
-  return requireCoreRef(`v${packageDocument.version}`);
+  const ref = requireCoreRef(`v${packageDocument.version}`);
+  // A feature checkout can provide a newer SDK without a release-version bump.
+  // Never silently generate CI pinned to an older tag that rejects its manifest.
+  let publishedApi: string | undefined;
+  try {
+    const published = execFileSync('git', ['show', `${ref}:src/shared/sdk/contractVersions.ts`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    publishedApi = published.match(/['"]module-api['"]:\s*['"]([^'"]+)['"]/)?.[1];
+  } catch { /* An absent local tag is not evidence of published SDK support. */ }
+  if (!publishedApi || !resolveModuleCompatibility({ coreVersion: publishedApi,
+    requiredCoreVersion: `>=${SYSTEM_MANIFEST_API_MINIMUM}`, providedApiContracts: {} }).compatible) {
+    throw new Error(`Cannot verify that ${ref} supports system manifests. Pass --core-ref with a verified Core tag or development ref providing module-api ${SYSTEM_MANIFEST_API_MINIMUM}+.`);
+  }
+  return ref;
 }
 
 function readOption(args: string[], name: string): string | undefined {

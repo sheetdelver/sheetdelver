@@ -1,3 +1,4 @@
+import { resolveCurrentSystemPresentation } from '@modules/registry/core/systemResolution';
 import type express from 'express';
 import { getAdapter } from '@modules/registry/server';
 import { userStore } from '@server/core/documents/primary/users/UserStore';
@@ -40,7 +41,7 @@ export function registerCompendiumReferenceRoutes(router: express.Router) {
             };
             const adapter = await getAdapter(systemId);
             if (!adapter?.prepareReferenceView || !isCurrent()) return none();
-            const runtime = createModuleRequestRuntime(await createModuleRuntime(systemId), req.foundryClient);
+            const runtime = createModuleRequestRuntime(await createModuleRuntime(resolveCurrentSystemPresentation(systemId)?.info.id ?? systemId), req.foundryClient);
             const packages = runtime.packages?.snapshot();
             const packId = reference.uuid.split('.').slice(1, 3).join('.');
             if (packages?.status !== 'ready' || ![packages.system, ...packages.modules].some(pkg =>
@@ -51,7 +52,7 @@ export function registerCompendiumReferenceRoutes(router: express.Router) {
                 { isCurrent, signal: controller.signal });
             const currentPackages = runtime.packages?.snapshot();
             if (!result || !isCurrent() || currentPackages?.status !== 'ready' || currentPackages.revision !== packages.revision) return none();
-            return res.json({ status: 'resolved', moduleId: systemId, reference, title: result.title,
+            return res.json({ status: 'resolved', moduleId: resolveCurrentSystemPresentation(systemId)?.info.id ?? systemId, reference, title: result.title,
                 ...(req.query.availability === '1' ? {} : { model: result.model }) });
         } catch { return none(); }
         finally { res.off('close', abort); }

@@ -9,12 +9,12 @@ accessible from a desktop, tablet or phone.
 
 ## Features
 
-- System-specific character sheets, character creation and GM tools supplied by modules.
+- System-specific character sheets, character creation and GM tools supplied by system integrations.
 - A shared dashboard with owned characters and available tools.
 - Realtime chat, dice rolls and optional 3D dice presentation.
 - Journals, images and other content shared by the GM, respecting Foundry permissions.
 - A combat HUD with initiative and turn controls.
-- Module installation, updates and administration through a separate admin interface.
+- System installation, updates and administration through a separate admin interface.
 
 ## Systems
 

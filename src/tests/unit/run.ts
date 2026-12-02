@@ -149,6 +149,7 @@ import { run as runAdminImportWorlds } from './admin/admin-import-worlds.test';
 import { run as runModuleProxyMatcher } from './modules/module-proxy-matcher.test';
 import { run as runModuleLifecycleState } from './modules/module-lifecycle-state.test';
 import { run as runModuleManifestValidation } from './modules/module-manifest-validation.test';
+import { run as runNativeSystemResolution } from './modules/native-system-resolution.test';
 import { run as runSystemRequirements } from './modules/system-requirements.test';
 import { run as runModuleArtifactHealth } from './modules/module-artifact-health.test';
 import { run as runModuleUiHealthReport } from './modules/module-ui-health-report.test';
@@ -251,6 +252,7 @@ async function runAllUnitTests() {
     await runModuleLifecycleRecovery();
     runModuleManifestValidation();
     runSystemRequirements();
+    await runNativeSystemResolution();
     runModuleArtifactHealth();
     await runModuleUiHealthReport();
     await runModuleUiSourceResolution();

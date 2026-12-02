@@ -34,7 +34,7 @@ export default function ModuleUpdatePolicyControl({
             return false;
         }
         if (!result.ok || !result.data) {
-            addNotification(result.error || 'Failed to update module policy.', 'error');
+            addNotification(result.error || 'Failed to update system policy.', 'error');
             return false;
         }
         setLocked(result.data.updatePolicy.locked);
@@ -47,7 +47,7 @@ export default function ModuleUpdatePolicyControl({
         const next = !locked;
         setSavingLock(true);
         if (await update({ locked: next })) {
-            addNotification(next ? 'Module locked.' : 'Module unlocked.', 'success');
+            addNotification(next ? 'System locked.' : 'System unlocked.', 'success');
         }
         setSavingLock(false);
     };
@@ -81,7 +81,7 @@ export default function ModuleUpdatePolicyControl({
                     value={pinnedVersion}
                     onChange={(event) => setPinnedVersion(event.target.value)}
                     placeholder="Exact version"
-                    aria-label="Pinned module version"
+                    aria-label="Pinned system version"
                     className="min-w-0 flex-1 rounded-md border border-[var(--admin-border)] bg-[var(--admin-bg)] px-3 py-1.5 text-sm text-[var(--admin-text-primary)]"
                 />
                 <Button size="sm" onClick={() => setPinnedVersion(module.artifact?.version || '')}>

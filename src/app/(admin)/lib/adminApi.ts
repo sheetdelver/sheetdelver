@@ -1,3 +1,4 @@
+import type { NativeRequirementsResult } from '@shared/contracts/systemRequirements';
 /**
  * Admin API Client
  *
@@ -51,6 +52,8 @@ export interface ModuleLifecycleSourceStateInfo {
 
 /** Module lifecycle info returned by GET /admin/lifecycle */
 export interface ModuleLifecycleInfo {
+    nativeRequirements?: NativeRequirementsResult;
+    supportedSystems?: string[];
     moduleId: string;
     title: string;
     directory: string;

@@ -339,3 +339,17 @@ Network/login failures use bounded retry backoff up to 60 seconds. Readiness sti
 requires a valid full-GM service account and successful world admission/preparation.
 A known account-role failure retains explicit Admin recovery after correction.
 See [monitoring ownership](adr/0080-browser-independent-world-monitoring.md).
+
+## System integrations and native prerequisites
+
+Admin **Systems** manages SheetDelver integrations. New manifests declare supported
+Foundry systems and required/optional native modules; no additional YAML is needed.
+Integration enablement remains manual and can be changed while Foundry is in Setup
+or an unrelated world is running. The active matching world determines readiness.
+
+For missing/disabled packages, install or enable them in Foundry. For a minimum
+version failure, update that native package. Unknown metadata is reported explicitly;
+it is not evidence that the package is missing. After Foundry reloads the world and
+SheetDelver reconnects, refresh the Systems view. Optional content never blocks the
+base integration. Required failures use Core's generic support without bypassing
+approved maintenance. [Manifest details](MODULE_MANIFEST.md#native-system-prerequisites).

@@ -157,6 +157,11 @@ export async function run() {
             { ...info, permissions: { adminRoutes: true } },
             { url: path.basename(archive), ...archiveDigest },
         );
+        const mismatchedSystem = createModuleReleaseManifest({ ...info, kind: 'system',
+            foundry: { systems: [{ id: 'native' }] }, compatibility: { apiContracts: { 'module-api': '>=1.8.0' } },
+        }, { url: path.basename(archive), ...archiveDigest });
+        await assert.rejects(prepareModuleArchive({ archivePath: archive, releaseManifest: mismatchedSystem,
+            stagingRoot, coreVersion: '0.8.0' }), /field "kind" does not match/);
         await assert.rejects(
             prepareModuleArchive({
                 archivePath: archive,

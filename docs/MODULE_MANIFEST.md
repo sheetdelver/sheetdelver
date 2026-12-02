@@ -15,6 +15,61 @@ described below.
 
 ---
 
+## Native system prerequisites
+
+SDK **3.9.0 / module-api 1.8.0** adds explicit system declarations:
+
+```json
+{
+  "id": "my-integration",
+  "kind": "system",
+  "foundry": {
+    "systems": [{ "id": "native-system", "minimumVersion": "4.1.2" }],
+    "modules": {
+      "required": [{ "id": "rules-provider", "purpose": "Required rules content" }],
+      "optional": [{ "id": "art-provider", "purpose": "Additional portraits", "referenceURL": "https://example.org/art" }]
+    }
+  },
+  "compatibility": { "apiContracts": { "module-api": ">=1.8.0 <2.0.0" } }
+}
+```
+
+This fragment complements the required title and entry points. New scaffolds use
+`kind: "system"`; review the native ID rather than assuming it equals your package
+ID. `foundry.systems` is a nonempty list of alternatives. Only the active matching
+system is checked. Explicit declarations replace `id`/`aliases` for native matching;
+legacy manifests without these fields keep ID/alias matching. Native system matching
+is case-insensitive, while native module IDs preserve their exact package identity.
+
+Each list is bounded to 64 entries and rejects duplicates; a native module cannot
+be both required and optional. Entries accept `id`, optional `minimumVersion`,
+`purpose` (up to 512 characters) and `referenceURL` (HTTP/S without credentials).
+The minimum accepts one to four numeric components, such as `2.3` or `4.1.2`.
+There is no upper cap. Unknown/custom versions cannot satisfy an explicit minimum;
+without a minimum, a known enabled package does not need version ordering.
+Reference URLs are operator guidance, never automatic fetch/install instructions.
+
+Installing or enabling an integration in Setup or an unrelated world is allowed.
+Runtime use requires a matching native system and available required packages.
+Missing, disabled, below-minimum and unknown prerequisites have distinct Admin
+messages. Core's generic support remains available when prerequisites prevent the
+custom integration from running; existing approved maintenance is never waived.
+Optional absence does not block base support. Package changes are observed through
+the existing world connection/recovery lifecycle, not another poller. No additional
+packs are ingested merely because a provider is declared.
+
+One enabled integration may own a native system. Enable preflight reports overlap;
+ambiguous persisted state uses Core fallback rather than choosing the first entry.
+Native prerequisites do not auto-enable integrations or install native packages.
+New declarations require an explicit module-api lower bound of **1.8.0** or later
+so older hosts reject the package instead of ignoring its prerequisites. Other
+optional SDK features do not require this floor on unchanged legacy manifests.
+
+Nonempty `dependencies` is a deprecated legacy SheetDelver-package relationship;
+it is rejected for `kind: "system"`. Do not place native package IDs in that array.
+`conflicts` still names incompatible SheetDelver packages. Plugin kind/execution is
+not supported. Existing URLs, CLI names, package IDs and storage paths are unchanged.
+
 ## Operating Modes
 
 The UI manifest can export optional `theme` and `componentStyles` with SDK
@@ -72,7 +127,7 @@ my-system-1.2.0.sha256
 ```
 
 The JSON file uses schema `sheet-delver-release.v1`. Compatibility,
-permissions, dependencies, and conflicts are generated from `info.json`; the
+permissions, system kind/native prerequisites, dependencies, and conflicts are generated from `info.json`; the
 release manifest intentionally contains no self-asserted trust tier. Its
 `artifact.url` is the sibling archive filename and its `artifact.integrity`
 contains the SHA-256 digest:
@@ -315,6 +370,8 @@ for posting recorded rolls without changing the display-summary contract.
 |---|---|---|
 | `id` | Yes | Lowercase system identifier. It should match Foundry's system id. |
 | `title` | Yes | Human-readable display name. |
+| `kind` | New manifests | `system`; absent retains legacy behavior. Plugins are unsupported. |
+| `foundry` | With `kind` | Native system alternatives and required/optional modules; see above. |
 | `version` | No | Module version string. |
 | `experimental` | No | Marks the module as experimental for registry tooling. |
 | `manifest.ui` | Yes | UI manifest entry path relative to the module root. |
@@ -327,14 +384,14 @@ for posting recorded rolls without changing the display-summary contract.
 | `combatTracking.attributes` | No | Suggested read-only GM Combat Manager stats from prepared Actor paths. GM world/module selection overrides these defaults. |
 | `trust.tier` | No | `first-party`, `verified-third-party`, or `unverified`. |
 | `permissions` | No | Operator-facing declarations for requested capabilities. These do not grant privileges. |
-| `aliases` | No | Alternate module/system ids used for lookup compatibility. |
-| `dependencies` | No | Module ids this module depends on. |
+| `aliases` | No | Legacy native matching aliases, ignored when `foundry.systems` is explicit. |
+| `dependencies` | No | Deprecated legacy package dependencies; nonempty values are forbidden for explicit systems. |
 | `conflicts` | No | Module ids this module cannot run alongside. |
 | `package.include` | No | Extra files or directories to include in packaged artifacts. |
 | `compiledStyles` | No | Reserved packager output. Authors must not set this in source manifests. |
 
-Core matches native system IDs against the manifest `id` and declared `aliases`
-using its lowercase ID normalization. Titles and directory names do not supply
+Core matches native system IDs against explicit `foundry.systems`, or legacy
+`id`/`aliases` when that declaration is absent, using lowercase ID normalization. Titles and directory names do not supply
 undeclared aliases. Local UI generation uses `manifest.ui`, including documented
 extensionless resolution; it does not guess an entry from conventional filenames.
 Missing required fields or entries fail validation.

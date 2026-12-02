@@ -75,8 +75,8 @@ export function validateNativeSystemRequirements(value: unknown): string[] {
             if (!record(entry)) { errors.push(`${path} must be an object`); continue; }
             keys(entry, ['id', 'minimumVersion', 'purpose', 'referenceURL'], path);
             if (!isNativePackageId(entry.id)) errors.push(`${path}.id must be a valid native package ID`);
-            else if (seen.has(entry.id)) errors.push(`${path}.id duplicates ${entry.id}`);
-            else seen.add(entry.id);
+            else if (seen.has(field === 'foundry.systems' ? entry.id.toLowerCase() : entry.id)) errors.push(`${path}.id duplicates ${entry.id}`);
+            else seen.add(field === 'foundry.systems' ? entry.id.toLowerCase() : entry.id);
             if (entry.minimumVersion !== undefined && !versionParts(entry.minimumVersion)) errors.push(`${path}.minimumVersion must be a numeric release, such as 4.1.2`);
             if (entry.purpose !== undefined && (typeof entry.purpose !== 'string' || !entry.purpose.trim() || entry.purpose.length > 512 || /[\x00-\x1f\x7f]/.test(entry.purpose))) errors.push(`${path}.purpose must be nonempty plain text up to 512 characters`);
             if (entry.referenceURL !== undefined && !safeReference(entry.referenceURL)) errors.push(`${path}.referenceURL must be an HTTP(S) reference without credentials`);
@@ -104,13 +104,12 @@ export function declaredNativeSystemIds(info: SystemIdentityDeclaration): string
             ? info.foundry.systems.map(row => row?.id).filter(isNativePackageId) : [];
     }
     return [info.id, ...(Array.isArray(info.aliases) ? info.aliases : [])]
-        .filter(isNativePackageId).map(id => id.toLowerCase());
+        .filter(isNativePackageId);
 }
 
 export function matchesNativeSystem(info: SystemIdentityDeclaration, systemId: unknown): boolean {
     if (!isNativePackageId(systemId)) return false;
-    const expected = info.foundry !== undefined ? systemId : systemId.toLowerCase();
-    return declaredNativeSystemIds(info).includes(expected);
+    return declaredNativeSystemIds(info).some(id => id.toLowerCase() === systemId.toLowerCase());
 }
 
 export function selectSystemIntegration<T extends SystemIdentityDeclaration>(entries: readonly T[], systemId: unknown):
@@ -149,7 +148,7 @@ export function evaluateNativeRequirements(info: SystemIdentityDeclaration, snap
     if (!info.foundry) return { status: 'ready', diagnostics: [] };
     if (snapshot.status === 'ready' && !matchesNativeSystem(info, snapshot.system.id)) return { status: 'unrelated-world', diagnostics: [] };
     const known = snapshot.status === 'ready';
-    const selected = known ? info.foundry.systems.find(row => row.id === snapshot.system.id) : undefined;
+    const selected = known ? info.foundry.systems.find(row => row.id.toLowerCase() === snapshot.system.id.toLowerCase()) : undefined;
     const diagnostics = (selected ? [selected] : info.foundry.systems)
         .map(row => inspectRequirement(row, 'system', true, known ? snapshot.system : undefined, known));
     for (const category of ['required', 'optional'] as const) {

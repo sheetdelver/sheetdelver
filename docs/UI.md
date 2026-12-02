@@ -120,7 +120,9 @@ refreshes cannot observe the older source revision.
 
 The browser resolves a module UI manifest with `getUIModule(systemId)`.
 
-1. `GET /api/registry/sources` returns the active source for each module id.
+1. `GET /api/registry/sources?systemId=<id>` resolves the current native system or
+   package ID to `{ moduleId, source }`, or `null` for Core fallback. Explicit
+   native prerequisites and unique enabled ownership are enforced server-side.
 2. Local dev source (`"local"`) loads through the generated
    `.managed/module-ui-registry.ts`, which contains explicit imports for modules
    under `<DATA_DIR>/local/modules`.

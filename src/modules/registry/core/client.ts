@@ -1,5 +1,6 @@
 import { UIModuleManifest } from './types';
 import { parseModuleId } from '@shared/security/moduleId';
+import { isNativePackageId } from '@shared/contracts/systemRequirements';
 import { logger } from '@shared/utils/logger';
 import { resolveUIModuleForSource } from './uiModuleResolver';
 export * from './utils';
@@ -52,7 +53,8 @@ const manifestCache = new Map<string, UIModuleManifest>();
 // Local development checkouts still require generated build imports.
 
 // Populated lazily on first getUIModule call; reset by invalidateModuleSourceCache().
-let activeSources: Record<string, string> | null = null;
+const activeSources = new Map<string, { moduleId: string; source: string }>();
+let sourceGeneration = 0;
 
 function getErrorMessage(error: unknown): string {
     if (error instanceof Error) return error.message;
@@ -83,23 +85,28 @@ function reportUIModuleLoadFailure(
     });
 }
 
-async function fetchActiveSources(): Promise<Record<string, string>> {
-    if (activeSources) return activeSources;
+async function fetchActiveSource(systemId: string): Promise<{ moduleId: string; source: string } | null> {
+    const generation = sourceGeneration;
+    const cached = activeSources.get(systemId);
+    if (cached) return cached;
     try {
-        const res = await fetch('/api/registry/sources');
-        if (res.ok) activeSources = await res.json();
-    } catch {
-        // Leave the source unresolved so callers use the platform UI without
-        // guessing and can retry source discovery on their next resolution.
-    }
-    return activeSources ?? {};
+        const res = await fetch(`/api/registry/sources?systemId=${encodeURIComponent(systemId)}`);
+        const result = res.ok ? await res.json() : null;
+        if (generation !== sourceGeneration) return null;
+        if (result && parseModuleId(result.moduleId) && ['local', 'managed'].includes(result.source)) {
+            activeSources.set(systemId, result);
+            return result;
+        }
+    } catch { /* An unresolved source may be retried on the next resolution. */ }
+    return null;
 }
 
 /** Refresh source discovery and invalidate only the named module's presentation.
  * Omitting the ID explicitly clears the whole browser registry. ESM evaluation
  * caches are not evicted here; changed loaded code uses a supervised restart. */
 export function invalidateModuleSourceCache(moduleId?: string) {
-    activeSources = null;
+    sourceGeneration++;
+    activeSources.clear();
     if (moduleId) manifestCache.delete(moduleId); else manifestCache.clear();
 
     if (typeof document !== 'undefined') {
@@ -123,15 +130,20 @@ export function invalidateModuleSourceCache(moduleId?: string) {
  * failure degrades directly to the platform manifest instead of probing managed code.
  */
 export async function getUIModule(systemId: string): Promise<UIModuleManifest> {
-    const id = parseModuleId(systemId);
-    if (!id) return PLATFORM_DEFAULT_MANIFEST;
+    return loadUIModule(systemId, 0);
+}
 
-    if (id === 'generic') return PLATFORM_DEFAULT_MANIFEST;
+async function loadUIModule(systemId: string, retries: number): Promise<UIModuleManifest> {
+    const retry = () => retries < 2 ? loadUIModule(systemId, retries + 1) : Promise.resolve(PLATFORM_DEFAULT_MANIFEST);
+    const generation = sourceGeneration;
+    if (!isNativePackageId(systemId) || systemId === 'generic') return PLATFORM_DEFAULT_MANIFEST;
+    const resolvedSource = await fetchActiveSource(systemId);
+    if (generation !== sourceGeneration) return retry();
+    if (!resolvedSource) return PLATFORM_DEFAULT_MANIFEST;
+    const { moduleId: id, source } = resolvedSource;
 
     if (manifestCache.has(id)) return manifestCache.get(id)!;
 
-    const sources = await fetchActiveSources();
-    const source = sources[id];
 
     // Dynamically import the registry — it is a generated file so we import it
     // lazily to ensure we always get the version that was built into the bundle.
@@ -145,6 +157,7 @@ export async function getUIModule(systemId: string): Promise<UIModuleManifest> {
         // webpackIgnore preserves runtime loading for managed, pre-compiled artifacts.
         loadManagedRuntime: () => import(/* webpackIgnore: true */ `/api/modules/${id}/ui`),
     });
+    if (generation !== sourceGeneration) return retry();
     const manifest = resolution.manifest ?? PLATFORM_DEFAULT_MANIFEST;
     const routeCompiledStyles = resolution.compiledStyles;
 

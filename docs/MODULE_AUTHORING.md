@@ -2,14 +2,24 @@
 
 This guide is the happy path for building a SheetDelver system module. For the full contract reference, see [Module Manifest](MODULE_MANIFEST.md).
 
+Current integrations are **systems** in Admin. New manifests declare `kind: "system"`
+and the native `foundry.systems` alternatives, with module-api `>=1.8.0 <2.0.0`.
+Native required/optional add-ons belong in `foundry.modules`; they are not
+SheetDelver system dependencies. See [native prerequisites](MODULE_MANIFEST.md#native-system-prerequisites).
+Scaffolding verifies the default release tag supports the new manifest. On an
+unreleased feature checkout, pass `--core-ref` for a verified development ref;
+replace that pin with the published supporting Core tag before system publication.
+The SDK package name, `ModuleInfo` type, `module:*` CLI, `/api/modules` routes and
+storage directories retain their existing names. Legacy manifests remain supported.
+
 ## Contract baseline and compatibility
 
 The current released host is Core **0.22.3**. Its provided contracts are:
 
 | Contract | Provided version |
 | --- | --- |
-| SDK | 3.8.0 |
-| `module-api` | 1.7.0 |
+| SDK | 3.9.0 |
+| `module-api` | 1.8.0 |
 | `ui-extension-api` | 3.6.0 |
 | `roll-engine-api` | 1.0.0 |
 

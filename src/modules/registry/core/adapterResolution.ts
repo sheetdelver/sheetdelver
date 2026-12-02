@@ -28,7 +28,9 @@ import {
 
 import { initializeRegistry } from './bootstrap';
 import { FALLBACK_ADAPTER } from './fallbackAdapter';
-import { parseModuleId, matchesModuleSystem } from '@shared/security/moduleId';
+import { parseModuleId } from '@shared/security/moduleId';
+import { resolveRegistrySystem, resolveCurrentSystemPresentation } from './systemResolution';
+import { worldStateStore } from '@server/core/world/WorldStateStore';
 
 /**
  * JIT Logic Adapter Loader
@@ -36,9 +38,9 @@ import { parseModuleId, matchesModuleSystem } from '@shared/security/moduleId';
  */
 export async function getAdapter(systemId: string): Promise<SystemAdapter | null> {
     if (!isInitialized()) initializeRegistry();
-    const requestedId = parseModuleId(systemId);
-    if (!requestedId) return FALLBACK_ADAPTER;
-    const id = pluginMap.get(requestedId)?.info.id ?? [...pluginMap.values()].find(plugin => matchesModuleSystem(plugin.info, requestedId))?.info.id ?? requestedId;
+    const selected = resolveRegistrySystem(systemId);
+    if (selected.status !== 'selected' || !selected.available) return FALLBACK_ADAPTER;
+    const id = selected.integration.id;
 
     if (!isModuleEnabledForRuntime(id) && pluginMap.has(id)) {
         logger.warn(`Registry | Module ${id} is disabled or unavailable due to lifecycle state`);
@@ -103,12 +105,14 @@ export async function getAdapter(systemId: string): Promise<SystemAdapter | null
 export async function getServerModule(systemId: string) {
     if (!isInitialized()) initializeRegistry();
 
-    const requestedId = parseModuleId(systemId);
-    if (!requestedId) return null;
-    const id = pluginMap.get(requestedId)?.info.id ?? [...pluginMap.values()].find(plugin => matchesModuleSystem(plugin.info, requestedId))?.info.id ?? requestedId;
-    const plugin = pluginMap.get(id);
+    const legacy = pluginMap.get(parseModuleId(systemId) ?? '');
+    // Preserve offline legacy entry inspection. New declarations require current
+    // prerequisite evidence; ordinary dispatch remains world/request fenced.
+    const plugin = resolveCurrentSystemPresentation(systemId)
+        ?? (!worldStateStore.getSystem() && !legacy?.info.foundry ? legacy : undefined);
+    const id = plugin?.info.id;
     if (!plugin || !plugin.getServer) return null;
-    if (!isModuleEnabledForRuntime(id)) {
+    if (!id || !isModuleEnabledForRuntime(id)) {
         logger.warn(`Registry | Refusing to load server module for disabled/incompatible system ${systemId}`);
         return null;
     }
@@ -144,17 +148,7 @@ export function unloadSystemModules(systemId?: string) {
 export async function getMatchingAdapter(actor: any): Promise<SystemAdapter> {
     if (!actor) return FALLBACK_ADAPTER;
 
-    if (actor.systemId) {
-        const exact = await getAdapter(actor.systemId);
-        if (exact && exact.systemId !== 'generic') return exact;
-    }
-
-    if (!isInitialized()) initializeRegistry();
-
-    for (const plugin of pluginMap.values()) {
-        const adapter = await getAdapter(plugin.info.id);
-        if (adapter && adapter.systemId !== 'generic' && adapter.match(actor)) return adapter;
-    }
-
-    return FALLBACK_ADAPTER;
+    // Never probe every installed integration against another system's actor.
+    // Core callers attach systemId from the accepted world snapshot.
+    return actor.systemId ? await getAdapter(actor.systemId) ?? FALLBACK_ADAPTER : FALLBACK_ADAPTER;
 }

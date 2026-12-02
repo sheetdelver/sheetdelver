@@ -60,6 +60,7 @@ export type {
 } from './interfaces';
 
 export { BaseSystemAdapter } from './base';
+export type { NativePackageRequirement, NativeSystemRequirements } from '../contracts/systemRequirements';
 
 // ---------------------------------------------------------------------------
 // Platform contracts — chat/session shapes

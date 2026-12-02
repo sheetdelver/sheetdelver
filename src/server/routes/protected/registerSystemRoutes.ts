@@ -1,3 +1,4 @@
+import { resolveCurrentSystemPresentation } from '@modules/registry/core/systemResolution';
 import express from 'express';
 import type { SystemAdapter } from '@modules/registry/types';
 import { logger } from '@shared/utils/logger';
@@ -39,7 +40,7 @@ export function registerSystemRoutes(appRouter: express.Router, deps: SystemRout
             const user = typeof userId === 'string' ? userStore.get(userId) : null;
             if (!user) return res.status(403).json({ error: 'Current Foundry user required' });
             if (adapter?.getSystemDataForUser && req.foundryClient && system?.id) {
-                const runtime = createModuleRequestRuntime(await createModuleRuntime(system.id), req.foundryClient);
+                const runtime = createModuleRequestRuntime(await createModuleRuntime(resolveCurrentSystemPresentation(system.id)?.info.id ?? system.id), req.foundryClient);
                 const documents = Object.freeze({ get: runtime.documents.get, list: runtime.documents.list, fetchByUuid: runtime.documents.fetchByUuid });
                 const data = await adapter.getSystemDataForUser({ documents, compendium: runtime.compendium, access: runtime.access, world: runtime.world });
                 if (userStore.get(userId)?.role !== user.role) return res.status(403).json({ error: 'Foundry access changed' });

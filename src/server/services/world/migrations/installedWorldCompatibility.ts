@@ -13,6 +13,8 @@ import { sourceHash } from './planner';
 import { beginMigrationEvidence, migrationRecoveryStep } from './migrationEvidence';
 import { migrationAttentionFrame, assertMigrationAttentionFrame } from './migrationAttention';
 import { logger } from '@shared/utils/logger';
+import { selectSystemIntegration } from '@shared/contracts/systemRequirements';
+import { nativeRequirementsFor } from '@modules/registry/core/systemResolution';
 
 let diagnostic: { moduleId: string; worldId?: string; phase: string; blockers: string[]; counts?: unknown; remediation: string } | null = null;
 let requestMaintenance: ((moduleId: string, directory: string, local: boolean) => Promise<void>) | undefined;
@@ -21,13 +23,21 @@ export function getMigrationCompatibilityDiagnostic() { return diagnostic; }
 
 /** Fresh sources are required even after completed jobs; identical successful hook results may be reused. No implicit repair approval. */
 export async function checkInstalledWorldCompatibility(systemId: string, prepare: () => Promise<void> = async () => {}, options: { readOnlyPreparation?: boolean } = {}): Promise<void> {
-    const entry = listModules({ includeExperimental: true, includeDisabled: true }).find(entry => matchesModuleSystem(entry.info, systemId));
+    const entries = listModules({ includeExperimental: true, includeDisabled: true });
+    const selection = selectSystemIntegration(entries.filter(entry => entry.enabled).map(entry => entry.info), systemId);
+    if (selection.status === 'ambiguous') {
+        if (worldWorkGate.hasBlock('module-upgrade') || worldWorkGate.hasBlock('migration-compatibility')) throw new Error('Resolve the enabled system conflict without bypassing active maintenance');
+        await prepare(); return;
+    }
+    const entry = selection.status === 'selected' ? entries.find(entry => entry.info.id === selection.integration.id)
+        : entries.find(entry => matchesModuleSystem(entry.info, systemId));
     if (!entry) { await prepare(); return; }
+    const prerequisitesReady = nativeRequirementsFor(entry.info).status === 'ready';
     const operatorDisabled = entry.status === 'disabled' && !entry.enabled;
     let root = entry.directory;
     const local = entry.lifecycle.activeSource === 'local';
     const initialFrame = migrationAttentionFrame();
-    const observation = !operatorDisabled && initialFrame.world ? beginMigrationEvidence({ moduleId: entry.info.id,
+    const observation = !operatorDisabled && prerequisitesReady && initialFrame.world ? beginMigrationEvidence({ moduleId: entry.info.id,
         source: local ? 'local' : 'managed', directory: entry.directory, version: entry.info.version },
     initialFrame.world, () => assertMigrationAttentionFrame(initialFrame.revision)) : null;
     let phase = 'discovery';
@@ -59,7 +69,7 @@ export async function checkInstalledWorldCompatibility(systemId: string, prepare
     }
     // A disabled module does not own world preparation. Keep unfinished approved
     // jobs above authoritative, but do not run disabled hooks or block Core fallback.
-    if (operatorDisabled && !options.readOnlyPreparation) {
+    if ((!prerequisitesReady || operatorDisabled) && !options.readOnlyPreparation) {
         if (worldWorkGate.hasBlock('module-upgrade')) throw new Error('Approved module maintenance still owns this world');
         worldWorkGate.release('migration-compatibility');
         await prepare();
