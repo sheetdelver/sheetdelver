@@ -33,6 +33,7 @@ export type {
     PreparedActorData,
     ActorCardData,
     ActorCardBlock,
+    ActorCardStatus,
 } from './interfaces';
 
 export type {

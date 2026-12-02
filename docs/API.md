@@ -1268,6 +1268,12 @@ server contract changes. See [Notifications and Chat](NOTIFICATIONS.md).
 
 ## Module world-context and maintenance APIs
 
+Dashboard Actor card payloads may include `statuses` under the optional
+`info.json.dashboardStatus` declaration (SDK 3.9 / UI 3.7). Core bounds and filters
+the existing adapter projection, including fresh OBSERVER-level access; omitted
+support produces no field or placeholder. No new endpoint or condition-write
+permission is introduced. See [status fields](MODULE_AUTHORING.md#optional-dashboard-status).
+
 SDK 3.9 / module-api 1.8 adds server-side `runtime.world.clock.snapshot()` and
 `runtime.world.clock.assertRevision(revision)`. A ready snapshot contains recorded
 native `seconds` and an opaque `revision`; unavailable results identify `not-ready`,

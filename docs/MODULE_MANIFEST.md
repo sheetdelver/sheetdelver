@@ -423,6 +423,7 @@ for posting recorded rolls without changing the display-summary contract.
 | `compendiumPacks.packs` | No | Compendium packs the host should index, optionally hydrate, and expose through `runtime.compendium`. |
 | `settings` | No | Client setting declarations consumed by `useModuleSettings()`. |
 | `combatTracking.attributes` | No | Suggested read-only GM Combat Manager stats from prepared Actor paths. GM world/module selection overrides these defaults. |
+| `dashboardStatus` | No | `true` enables optional status entries from `getActorCardData`. Absent/false produces no status UI. |
 | `trust.tier` | No | `first-party`, `verified-third-party`, or `unverified`. |
 | `permissions` | No | Operator-facing declarations for requested capabilities. These do not grant privileges. |
 | `aliases` | No | Legacy native matching aliases, ignored when `foundry.systems` is explicit. |
@@ -536,7 +537,7 @@ export default Adapter;
 | `dispose(runtime)` | World teardown or adapter clear | No-op. |
 | `getSystemData(options?)` | `/system/data` route | Returns `{}`. |
 | `getCompendiumPackConfig()` | World-ready sync | Returns empty pack list. |
-| `getActorCardData(actor)` | Dashboard card projection from prepared Actor | Returns name and image. Core also supplies prepared-Actor identity when a module override omits it. |
+| `getActorCardData(actor)` | Dashboard card projection from prepared Actor | Core supplies omitted name/image. Optional `statuses` require `dashboardStatus: true`; see [authoring](MODULE_AUTHORING.md#optional-dashboard-status). |
 | `computeActorData(actor)` | SDK 1.x compatibility preparation | Returns `{}`. |
 | `categorizeItems(actor)` | SDK 1.x compatibility preparation | Returns `{ all: actor.items }`. |
 | `getRollData(actor, type, key, options?)` | Roll dispatch from prepared Actor | Returns `null`. |

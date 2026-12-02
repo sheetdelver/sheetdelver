@@ -5,6 +5,7 @@ import { useActorCombat } from '@client/ui/context/ActorCombatContext';
 import { useConfig } from '@client/ui/context/ConfigContext';
 import { ActorCardBlock } from '@shared/sdk';
 import type { ActorDto } from '@shared/contracts/actors';
+import { ActorCardStatuses } from './ActorCardStatuses';
 
 interface ActorCardProps {
     actor: ActorDto;
@@ -89,6 +90,8 @@ export const ActorCard = ({
                     </h3>
 
                     <p className="opacity-60 text-sm mb-2 capitalize truncate">{displaySubtext}</p>
+
+                    <ActorCardStatuses statuses={customData.statuses} />
 
                     <div className="grid grid-cols-2 gap-2 text-sm">
                         {customData.blocks ? (

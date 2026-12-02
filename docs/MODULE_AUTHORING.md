@@ -392,6 +392,33 @@ every combatant name; the GM can change that placement. See
 
 Use `fetchByUuid` or compendium lookups only for exceptional linked references that are not already embedded in the actor. Compendium UUID reads are cache-required by default: add the pack to `info.json` under `compendiumPacks.packs` with `hydrate: true` when module code needs full documents. Missing or non-hydrated pack rows return `null` and log a warning. The `foundry.allow-live-compendium-uuid-fallback` / `APP_ALLOW_LIVE_COMPENDIUM_UUID_FALLBACK` setting is a diagnostic operator escape hatch, not a module contract.
 
+### Optional dashboard status
+
+Set `"dashboardStatus": true` in `info.json` to opt in (SDK 3.9 / UI 3.7), and return
+`statuses?: ActorCardStatus[]` from the existing `getActorCardData` hook. Missing or
+false opt-in, no hook, and empty output produce no status UI. This optional addition
+does not require raising an integration's floor when older hosts may omit it.
+
+Each entry has a stable `id` (letters, digits, `_`, `-`, up to 64 characters) and a
+nonempty plain-text `label` (up to 80 characters). Optional choices:
+
+| Field | Supported values |
+| --- | --- |
+| `icon` | `circle`, `heart`, `skull`, `shield`, `sparkles`, `warning`, `clock` |
+| `tone` | `neutral`, `success`, `attention`, `danger` |
+| `display` | `badge` (visible label, default), `indicator` (compact icon with accessible label) |
+
+Return entries in display order; Core keeps at most eight unique valid IDs. It
+ignores unknown presentation fields and uses safe defaults for unsupported choices.
+Core owns theme, markup and accessibility. No custom HTML, CSS or image URL is accepted.
+
+Derive statuses from substantiated system rules. Do not equate zero HP with death,
+or treat disabled/suppressed effects as active merely because they exist in source.
+Core shows statuses only to current OBSERVER-or-higher viewers of the Actor; LIMITED
+cards omit them. Labels must be suitable for those viewers. Existing actor-card
+invalidations refresh applied/removed statuses; no new status polling or write API
+exists. Preparation remains user-invariant and Core retains authorization ownership.
+
 ## UI
 
 The UI entry exports a `UIModuleManifest`.

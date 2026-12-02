@@ -12,6 +12,7 @@ export interface ModuleReleaseMetadata {
     foundry?: SystemModuleInfo['foundry'];
     aliases?: string[];
     compendiumPacks?: SystemModuleInfo['compendiumPacks'];
+    dashboardStatus?: boolean;
     title: string;
     version: string;
     compatibility?: SystemModuleInfo['compatibility'];
@@ -100,6 +101,7 @@ function validateReleaseMetadata(value: unknown): string[] {
         foundry: candidate.foundry,
         aliases: candidate.aliases,
         compendiumPacks: candidate.compendiumPacks,
+        dashboardStatus: candidate.dashboardStatus,
         title: candidate.title,
         compatibility: candidate.compatibility,
         permissions: candidate.permissions,
@@ -190,6 +192,7 @@ export function createModuleReleaseManifest(
             ...(info.foundry ? { foundry: info.foundry } : {}),
             ...(info.aliases ? { aliases: info.aliases } : {}),
             ...(info.compendiumPacks ? { compendiumPacks: info.compendiumPacks } : {}),
+            ...(info.dashboardStatus !== undefined ? { dashboardStatus: info.dashboardStatus } : {}),
             ...(info.compatibility ? { compatibility: info.compatibility } : {}),
             ...(info.permissions ? { permissions: info.permissions } : {}),
             ...(info.dependencies ? { dependencies: info.dependencies } : {}),

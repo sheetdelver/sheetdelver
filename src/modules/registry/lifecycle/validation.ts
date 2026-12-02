@@ -53,6 +53,9 @@ export function validateModuleInfoShape(info: unknown): ModuleValidationResult {
     }
 
     const candidate = info as Partial<SystemModuleInfo>;
+    if (candidate.dashboardStatus !== undefined && typeof candidate.dashboardStatus !== 'boolean') {
+        errors.push('Manifest field "dashboardStatus" must be a boolean when provided');
+    }
     errors.push(...validateCompendiumRequirements(candidate.compendiumPacks, candidate.foundry));
     const nativeIds = declaredNativeSystemIds({ ...candidate, id: candidate.id ?? '' });
     errors.push(...validateWorldSettings(candidate.worldSettings, [...new Set([...nativeIds, ...nativeIds.map(id => id.toLowerCase())]) ]));

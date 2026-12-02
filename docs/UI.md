@@ -505,3 +505,13 @@ disables controls while pending and retains the draft with retry guidance if rej
 Cancel discards the draft and optionally invokes `onCancel`. Modules must propagate
 the persistence Promise. Core JournalModal adopts direct editing and propagates
 failures. See the [authoring contract](MODULE_AUTHORING.md#shared-rich-text-editing).
+
+### Optional dashboard status
+
+Core actor cards render system-defined status badges or compact indicators when
+`info.json.dashboardStatus` is true and the authorized card projection contains
+entries. Absent support adds no placeholder. Names, portraits and stats retain their
+existing behavior. The server omits status entries for LIMITED viewers; Core supplies
+themed icons, escaped labels and accessible indicator text. Updates use existing card
+refreshes, including removal when a status or its permission disappears. See the
+[bounded authoring contract](MODULE_AUTHORING.md#optional-dashboard-status).

@@ -629,3 +629,25 @@ inventory is not a claim that every historical Admin route has identical rate-li
 policy or a fresh security review. New C3 operations retain their explicit mutation
 limiter. Broader cleanup, configuration editing and backup/undo remain separate
 proposals requiring concrete targets and operator review.
+
+## C5a checkpoint — optional actor-card status
+
+`dashboardStatus?: boolean` opts into `ActorCardData.statuses`; missing support is
+silent and existing packages need no new floor merely to omit it. Read-only inspection
+of local D&D, Shadowdark and Mörk Borg card hooks found no current status projection;
+D&D has separate prepared condition data, which remains module-owned. No integration
+was modified or assumed to infer death from HP.
+
+Core reuses the current manifest resolver, ActorStore/UserStore authority and card
+refresh paths. Status labels are omitted without current OBSERVER access, even if a
+LIMITED card is otherwise discoverable. The server bounds/deduplicates entries and
+allows only text plus named icons, tones and badge/indicator display. There is no
+arbitrary HTML/CSS, private-effect fallback, name mutation, new hook or status service.
+
+Manifest and release/archive metadata carry the opt-in. Focused tests cover optional
+compatibility, bounded projection, no-hook/empty output, revocation and store retirement.
+The actual ActorCard browser fixture verifies absent/updated/removed status, accessible
+indicators, unchanged navigation/delete behavior and phone/dark plus desktop/light
+layout. Both rendered captures were inspected. Full unit suite, typing and focused
+lint pass. API/UI/manifest/authoring/architecture/changelog are updated; configuration
+and release procedures are unaffected. System adoption remains C7; C5b dice work is open.

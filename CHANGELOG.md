@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Optional dashboard status badges
 - Read-only world clock snapshots
 - Preserve explicit effect IDs
 - Await shared rich-text saves

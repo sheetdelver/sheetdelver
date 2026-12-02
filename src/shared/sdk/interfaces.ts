@@ -56,6 +56,17 @@ export interface ActorCardData {
     subtext?: string;
     blocks?: ActorCardBlock[];
     footer?: unknown;
+    /** Optional read-only statuses; requires info.json dashboardStatus: true. */
+    statuses?: ActorCardStatus[];
+}
+
+export interface ActorCardStatus {
+    id: string;
+    label: string;
+    icon?: 'circle' | 'heart' | 'skull' | 'shield' | 'sparkles' | 'warning' | 'clock';
+    tone?: 'neutral' | 'success' | 'attention' | 'danger';
+    /** Badge shows its label; indicator is compact with an accessible label. */
+    display?: 'badge' | 'indicator';
 }
 
 export interface ActorSheetData {
@@ -248,6 +259,8 @@ export interface ModuleInfo {
     worldSettings?: WorldSettingDeclaration[];
     /** Suggested GM combat stats; GMs may override these for their world. */
     combatTracking?: { attributes: ModuleCombatStatAttribute[] };
+    /** Opt in to system-defined, read-only actor-card statuses. Absent/false is silent. */
+    dashboardStatus?: boolean;
     package?: ModulePackageDeclaration;
     dependencies?: string[];
     conflicts?: string[];

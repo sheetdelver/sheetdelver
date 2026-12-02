@@ -21,6 +21,9 @@ import {
 import { userStore } from '@server/core/documents/primary/users/UserStore';
 import { canReadNativePack } from '@server/core/documents/primary/base/nativePackPermissions';
 import { parseDocumentUuid } from '@server/services/documents/DocumentResolver';
+import { actorStore } from '@server/core/documents/primary/actors/ActorStore';
+import { resolveCurrentSystemPresentation } from '@modules/registry/core/systemResolution';
+import { normalizeActorCardStatuses } from '@shared/contracts/actorCardStatus';
 
 import {
     preparedActorStore,
@@ -54,20 +57,32 @@ interface ActorRollData {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null;
 
+/** Status labels may reveal private effects; LIMITED discovery is insufficient. */
+export function canIncludeActorCardStatuses(enabled: unknown, userId: string | null | undefined, actorId: string): boolean {
+    if (enabled !== true || !userId || !actorStore.isReady()) return false;
+    const subject = userStore.createAccessSubject(userId);
+    return Boolean(subject && actorStore.canReadDocument(actorId, subject, DocumentOwnershipLevel.OBSERVER));
+}
+
 export function buildActorCardProjection(
     actor: PreparedActorData,
     adapter: { getActorCardData?: (actor: PreparedActorData) => unknown } | null | undefined,
+    statusesAllowed = false,
 ): ActorCard {
     const projected = adapter?.getActorCardData?.(actor);
     const card = isRecord(projected) ? projected : {};
     const projectedName = typeof card.name === 'string' && card.name.trim() ? card.name : null;
     const projectedImage = typeof card.img === 'string' && card.img.trim() ? card.img : null;
+    const output = { ...card };
+    delete output.statuses;
+    const statuses = statusesAllowed ? normalizeActorCardStatuses(card.statuses) : [];
 
     // Identity belongs to the prepared Actor model. Modules may override its
     // presentation, but a partial system card must remain independently
     // refreshable when the dashboard receives an actorChanged invalidation.
     return {
-        ...card,
+        ...output,
+        ...(statuses.length ? { statuses } : {}),
         name: projectedName ?? actor.name,
         img: projectedImage ?? actor.img,
     } as ActorCard;
@@ -82,19 +97,24 @@ interface ActorServiceDeps {
 export function createActorService(deps: ActorServiceDeps) {
     const getPreparedActor = deps.getPreparedActor
         ?? ((actorId: string) => preparedActorStore.getRequired(actorId));
+    const statusesAllowed = (systemId: string, client: ActorServiceClientLike, actorId: string) => {
+        return canIncludeActorCardStatuses(resolveCurrentSystemPresentation(systemId)?.info.dashboardStatus, client.userId, actorId);
+    };
 
     // Dashboard list and card data are derived from the same actor list. Keep the
     // card projection here so `/api/actors` does not force a second actor read.
     const buildActorCards = (
         actors: ActorDocument[],
         adapter: { getActorCardData?: (actor: PreparedActorData) => unknown } | null | undefined,
+        client: ActorServiceClientLike,
+        systemId: string,
     ): ActorCardsPayload => {
         const cards: Record<string, ActorCard> = {};
         for (const actor of actors) {
             const id = actor._id || actor.id;
             if (!id) continue;
             try {
-                cards[id] = buildActorCardProjection(getPreparedActor(id), adapter);
+                cards[id] = buildActorCardProjection(getPreparedActor(id), adapter, statusesAllowed(systemId, client, id));
             } catch (error) {
                 if (error instanceof PreparedActorUnavailableError) {
                     logger.warn('Core Service | Skipping unavailable prepared Actor card', {
@@ -189,7 +209,7 @@ export function createActorService(deps: ActorServiceDeps) {
                 const actorType = (a.type || '').toLowerCase();
                 const isNPC = actorType === 'npc' || actorType === 'monster' || actorType === 'vehicle';
                 return permissionFor(a) >= DocumentOwnershipLevel.LIMITED && !isNPC;
-            }), adapter),
+            }), adapter, client, systemInfo.id),
             system: systemInfo.id
         };
     };
@@ -198,7 +218,7 @@ export function createActorService(deps: ActorServiceDeps) {
     const getActorCards = async (client: ActorServiceClientLike): Promise<ActorCardsPayload> => {
         const systemInfo = await client.getSystem();
         const adapter = await getAdapter(systemInfo.id.toLowerCase());
-        return buildActorCards(await client.getActors(), adapter);
+        return buildActorCards(await client.getActors(), adapter, client, systemInfo.id);
     };
 
     const getActorCardById = async (
@@ -216,7 +236,7 @@ export function createActorService(deps: ActorServiceDeps) {
         const systemInfo = await client.getSystem();
         const adapter = await getAdapter(systemInfo.id.toLowerCase());
         const preparedActorId = actor._id || actor.id || actorId;
-        return buildActorCardProjection(getPreparedActor(preparedActorId), adapter);
+        return buildActorCardProjection(getPreparedActor(preparedActorId), adapter, statusesAllowed(systemInfo.id, client, preparedActorId));
     };
 
     // Actor detail resolver: source authorization + prepared projection + UUID resolution.
