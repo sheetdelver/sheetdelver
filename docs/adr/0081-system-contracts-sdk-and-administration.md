@@ -106,6 +106,21 @@ plus existing-history/recovery acceptance. No native migration write is implied.
 
 ## C2 — explicit system and Foundry dependency contracts
 
+Implementation is divided into C2a (pure declaration/resolution rules) and C2b
+(registry, bootstrap, UI, tooling and compatibility adoption). C2a is an internal
+foundation, not acceptance of the new fields in published manifests. Public SDK
+exports and contract floors land with C2b so older/runtime paths cannot silently
+ignore prerequisites. The C2 exit remains the complete end-to-end behavior below.
+
+C2a now defines bounded declarations, authoritative native IDs, alternative system
+selection, explicit ambiguity and prerequisite diagnostics from the existing native
+package snapshot. Versions use one to four numeric components; custom/prerelease
+labels with a declared minimum remain unknown rather than guessed compatible.
+Optional prerequisites cannot block readiness. Setup/incomplete metadata is unknown,
+not missing; unrelated worlds are distinguished from unavailable integrations.
+Focused table tests cover these boundaries, malformed declarations and safe publisher
+references. No service, configuration, public API or release version changes in C2a.
+
 Provisional manifest shape, **not currently supported syntax**:
 
 ```json
