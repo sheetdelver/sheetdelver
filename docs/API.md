@@ -1196,7 +1196,7 @@ operations above.
 
 `POST /admin/modules/rescan` re-reads module sources and returns `changed` module
 IDs and `restartScheduled`. `POST /admin/modules/:moduleId/forget-local` removes
-metadata for a missing local directory only; a present directory returns409.
+metadata for a missing local directory only; a present directory returns `409`.
 Both require the normal Admin account, network/origin, session, CSRF and audit
 chain. Neither deletes local files or world migration history.
 

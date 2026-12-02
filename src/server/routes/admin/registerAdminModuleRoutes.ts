@@ -1,4 +1,4 @@
-import { affectsWorld, moduleImpactSnapshot } from '@server/services/modules/ModuleOperationImpact';
+import { affectsWorld, moduleImpactSnapshot, modulePresentationChanged } from '@server/services/modules/ModuleOperationImpact';
 /**
  * Admin module-lifecycle + dormant source-profile endpoints. Carved out of the
  * monolithic createAdminRouter.ts per ADR-0022 Phase 4.
@@ -67,25 +67,28 @@ export function registerAdminModuleRoutes(opts: RegisterAdminModuleRoutesOptions
         moduleId: string,
         operation: string,
     ): void {
-        const selection = operation === 'enable' || operation === 'switch-source';
+        const after = moduleImpactSnapshot();
+        const before = res.locals?.moduleImpactBefore;
+        const selection = operation === 'enable' || (operation === 'switch-source' && after.modules.some(entry => entry.id === moduleId && entry.enabled));
         const source = ['install', 'upgrade', 'uninstall'].includes(operation) ? ModuleSourceCategory.Managed
             : res.locals?.moduleOperationSource === ModuleSourceCategory.Local ? ModuleSourceCategory.Local
                 : res.locals?.moduleOperationSource === ModuleSourceCategory.Managed ? ModuleSourceCategory.Managed : undefined;
         const options = { source, selection };
         const restartRequired = 'restartRequired' in payload ? payload.restartRequired === true
-            : affectsWorld(res.locals?.moduleImpactBefore ?? moduleImpactSnapshot(), moduleId, options)
-                || affectsWorld(moduleImpactSnapshot(), moduleId, options);
+            : (before?.systemId === after.systemId && affectsWorld(before ?? after, moduleId, options))
+                || affectsWorld(after, moduleId, options);
         res.status('accepted' in payload && payload.accepted ? 202 : 200).json({ ...payload, restartRequired, restartScheduled: restartRequired });
         if (restartRequired) opts.requestServerRestart(`module-${operation}:${moduleId}`, { moduleId, operation });
-        else opts.broadcastModuleChange?.(moduleId);
+        else if (modulePresentationChanged(before, after, moduleId)) opts.broadcastModuleChange?.(moduleId);
     }
 
     adminRouter.post('/modules/rescan', requireAdminAccountExists, requireAdminAuth, requireAdminCsrf, auditAdminAction, async (_req, res) => {
         try {
             const { refreshRegistry } = await import('@modules/registry/server');
             const changed = refreshRegistry();
-            const before = res.locals.moduleImpactBefore;
-            const restartRequired = changed.some(id => affectsWorld(before, id) || affectsWorld(moduleImpactSnapshot(), id));
+            const before = res.locals?.moduleImpactBefore;
+            const after = moduleImpactSnapshot();
+            const restartRequired = changed.some(id => (before?.systemId === after.systemId && affectsWorld(before ?? after, id)) || affectsWorld(after, id));
             res.json({ success: true, changed, restartScheduled: restartRequired });
             if (restartRequired) opts.requestServerRestart('module-rescan', { changed });
             else changed.forEach(id => opts.broadcastModuleChange?.(id));

@@ -156,7 +156,7 @@ function performSwitchModuleSource(moduleId: string, source: ModuleSourceCategor
     const directory = source === ModuleSourceCategory.Local ? record.localDirectory : path.join(getModulesDataDir(), id);
     if (directory) {
         const info = JSON.parse(fs.readFileSync(path.join(directory, 'info.json'), 'utf8'));
-        if (moduleOperationAffectsWorld(id, { selection: true, info }) && discoverMigrations(directory, info, source === ModuleSourceCategory.Local)) {
+        if (moduleWasEnabled && moduleOperationAffectsWorld(id, { selection: true, info }) && discoverMigrations(directory, info, source === ModuleSourceCategory.Local)) {
             if (!validateApprovedMigration) return { success: false, error: 'Migration-bearing source selection requires an admin world dry-run and exact approval' };
             validateApprovedMigration();
         }

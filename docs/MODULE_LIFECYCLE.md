@@ -57,14 +57,14 @@ commit. A write-ahead receipt at `<DATA_DIR>/modules/package-transaction.json`
 allows discovery to restore an interrupted operation before loading module code.
 World-migration jobs keep their separate durable journal and recovery controls;
 package rollback does not undo Foundry data writes. Resolved staging directories
-may remain after a cleanup error; the server log identifies their location.
+may remain after a cleanup error under the configured distribution archive directory.
 
 Lifecycle and artifact metadata use atomic file replacement. Malformed existing
 state is reported instead of treated as an empty install. Preserve the damaged
 file and restore a verified backup before rescanning; do not delete state to
 silence an error, since that would lose source and enabled intent. An unreadable
-transaction receipt or a missing previous package requires inspection of the
-retained recovery files. Core does not claim a rollback it cannot prove.
+transaction receipt, a missing previous package, or package files changed after
+the interrupted operation requires inspection of the retained recovery files. Core does not claim a rollback it cannot prove.
 
 ## Boundaries
 

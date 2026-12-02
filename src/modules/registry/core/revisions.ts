@@ -6,14 +6,15 @@ const imported = new Map<string, string>();
 const excluded = new Set(['node_modules', '.git', 'temp', '.next', 'coverage']);
 
 /** Include the dependency graph, not only the entrypoint or manifest version. */
-export function moduleRevision(directory: string, allFiles = false): string {
+export function moduleRevision(directory: string, allFiles = false, includeLocation = true): string {
     const hash = createHash('sha256');
-    hash.update(path.resolve(directory));
+    if (includeLocation) hash.update(path.resolve(directory));
     function visit(root: string): void {
         for (const entry of fs.readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-            if (excluded.has(entry.name)) continue;
+            if (!allFiles && excluded.has(entry.name)) continue;
             const file = path.join(root, entry.name);
-            if (entry.isDirectory()) visit(file);
+            if (entry.isSymbolicLink() && allFiles) { hash.update(path.relative(directory, file)); hash.update(fs.readlinkSync(file)); }
+            else if (entry.isDirectory()) visit(file);
             else if (entry.isFile() && (allFiles || /\.(?:[cm]?js|[cm]?ts|tsx|jsx|json|css)$/.test(entry.name))) {
                 hash.update(path.relative(directory, file));
                 hash.update(fs.readFileSync(file));

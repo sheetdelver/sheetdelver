@@ -3,7 +3,7 @@ import { fixture } from '../world/module-world-migrations.test';
 import { applyLocalModuleArchive, dryRunLocalModuleArchive } from '@modules/registry/core/archiveOperations';
 import { recoverPackageTransaction } from '@modules/registry/persistence/packageTransaction';
 import { worldStateStore } from '@server/core/world/WorldStateStore';
-import { affectsWorld } from '@server/services/modules/ModuleOperationImpact';
+import { affectsWorld, modulePresentationChanged } from '@server/services/modules/ModuleOperationImpact';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
@@ -59,6 +59,9 @@ async function runScenario() {
         assert.equal(affectsWorld(impact, 'dependency', { source: 'managed' }), true);
         assert.equal(affectsWorld(impact, 'other'), false);
         assert.equal(affectsWorld({ ...impact, systemId: undefined }, 'running'), false);
+        assert.equal(modulePresentationChanged(impact, structuredClone(impact), 'running'), false, 'an inactive sibling update must not invalidate the selected UI');
+        assert.equal(modulePresentationChanged(impact, { ...impact, modules: impact.modules.map(entry => entry.id === 'running' ? { ...entry, revision: 'new-selected-code' } : entry) }, 'running'), true);
+
 
         // A real migration-bearing archive installs without contacting the unrelated world.
         worldStateStore.seed({ world: { id: 'test-world' }, system: { id: 'running', version: '1.0.0' } } as any);
@@ -83,14 +86,14 @@ async function runScenario() {
         const transactionDirectory = path.join(root, 'dist/archives/.module-install-recovery');
         fs.mkdirSync(transactionDirectory, { recursive: true });
         const target = path.join(root, 'modules/fixture');
-        const previousRevision = moduleRevision(target, true);
+        const previousRevision = moduleRevision(target, true, false);
         fs.renameSync(target, path.join(transactionDirectory, 'previous'));
         fs.mkdirSync(target);
         fs.writeFileSync(path.join(target, 'partial.txt'), 'new incomplete package');
         const state = JSON.parse(fs.readFileSync(process.env.SHEET_DELVER_MODULE_STATE_FILE!, 'utf8'));
         const artifacts = JSON.parse(fs.readFileSync(process.env.SHEET_DELVER_MODULE_ARTIFACT_FILE!, 'utf8'));
         fs.writeFileSync(path.join(root, 'modules/package-transaction.json'), JSON.stringify({ version: 1, moduleId: 'fixture', transactionDirectory,
-            stagedDirectory: path.join(transactionDirectory, 'module'), originalPresent: true, previousRevision, committed: false, lifecycle: state, artifacts }));
+            stagedDirectory: path.join(transactionDirectory, 'module'), originalPresent: true, previousRevision, candidateRevision: moduleRevision(target, true, false), committed: false, lifecycle: state, artifacts }));
         fs.writeFileSync(process.env.SHEET_DELVER_MODULE_STATE_FILE!, '{interrupted');
         recoverPackageTransaction();
         assert.ok(fs.existsSync(path.join(target, 'info.json')));

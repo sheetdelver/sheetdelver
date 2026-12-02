@@ -15,7 +15,7 @@ import { compendiumStore } from '@server/core/compendium/CompendiumStore';
 import { settingStore } from '@server/core/documents/primary/settings/SettingStore';
 import { moduleWorldContext } from '@server/services/world/ModuleWorldContextService';
 import { worldBootstrapper } from '@server/services/world/WorldBootstrapper';
-import { refreshRegistry, enableModule } from '@modules/registry/server';
+import { refreshRegistry, enableModule, __resetRegistryForTests } from '@modules/registry/server';
 import { SdkError, isSdkError, SDK_ERROR_STATUS } from '@shared/sdk/errors';
 import express from 'express';
 import * as tar from 'tar';
@@ -245,6 +245,9 @@ cases['public-errors'] = async root => {
     const inTree = fs.mkdtempSync(path.join(process.cwd(), 'temp/g8-in-tree-'));
     try {
         for (const [data, source] of [[path.join(root, 'external'), 'modules'], [inTree, 'modules'], [path.join(root, 'development'), 'local/modules']]) {
+            // Each data root represents a separate installation/process. Do not
+            // carry the previous installation's loaded-code generation into it.
+            __resetRegistryForTests();
             await host(data);
             const installed = path.join(data, source, 'fixture'); fs.mkdirSync(installed, { recursive: true });
             await tar.x({ file: archive, cwd: installed }); refreshRegistry();

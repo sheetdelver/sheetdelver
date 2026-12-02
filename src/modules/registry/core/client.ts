@@ -46,13 +46,10 @@ const manifestCache = new Map<string, UIModuleManifest>();
 // bundle. Template-literal require contexts with alias arrays are NOT reliably
 // resolved by webpack's scanner and produced empty chunks in production builds.
 //
-// When an admin switches a module's active source, the server emits a
-// 'moduleSourceChanged' socket event. FoundryContext and ActorPageRouter both
-// listen for this event, call invalidateModuleSourceCache(), and re-resolve —
-// giving clients an in-place reload without a full page refresh.
-//
-// After installing or upgrading a module, a rebuild is required so the new entry
-// is included in the generated registry. The RestartModal handles this flow.
+// Source/state events invalidate only the changed module's UI. Relevant runtime
+// changes use supervised restart; inactive sibling updates do not invalidate the
+// selected source. Managed packages load at runtime without a registry rebuild.
+// Local development checkouts still require generated build imports.
 
 // Populated lazily on first getUIModule call; reset by invalidateModuleSourceCache().
 let activeSources: Record<string, string> | null = null;
@@ -98,15 +95,9 @@ async function fetchActiveSources(): Promise<Record<string, string>> {
     return activeSources ?? {};
 }
 
-/**
- * Clears the cached active-source map and all cached manifests so the next
- * getUIModule call re-fetches from the server and reimports the module file.
- *
- * Called by:
- *  - FoundryContext on 'moduleSourceChanged' socket event (global cache bust)
- *  - ActorPageRouter on 'moduleSourceChanged' (before re-resolving its own module)
- *  - ModuleLifecycleControl after a successful switch-source API call (admin panel)
- */
+/** Refresh source discovery and invalidate only the named module's presentation.
+ * Omitting the ID explicitly clears the whole browser registry. ESM evaluation
+ * caches are not evicted here; changed loaded code uses a supervised restart. */
 export function invalidateModuleSourceCache(moduleId?: string) {
     activeSources = null;
     if (moduleId) manifestCache.delete(moduleId); else manifestCache.clear();

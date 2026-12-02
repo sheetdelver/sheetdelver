@@ -190,22 +190,24 @@ export interface ModuleLifecycleClassificationInput {
     preserveIntent?: boolean;
 }
 
+export function decodeLifecycleStore(value: unknown): ModuleLifecycleStore {
+    const parsed = value as Partial<ModuleLifecycleStore> | null;
+    if (!parsed || parsed.version !== 1 || !parsed.modules || typeof parsed.modules !== 'object' || Array.isArray(parsed.modules)) {
+        throw new Error('Invalid lifecycle store');
+    }
+    const modules: Record<string, ModuleLifecycleRecord> = {};
+    for (const [id, record] of Object.entries(parsed.modules)) {
+        const canonicalKey = parseModuleId(id);
+        if (!canonicalKey || !isValidRecord(record) || canonicalKey !== parseModuleId(record.moduleId)) {
+            throw new Error('Invalid lifecycle record');
+        }
+        modules[canonicalKey] = normalizeLifecycleRecord({ ...record, moduleId: canonicalKey });
+    }
+    return { version: 1, modules };
+}
+
 export function loadLifecycleStore(stateFilePath = getDefaultLifecycleStateFilePath()): ModuleLifecycleStore {
-    return readModuleStore(stateFilePath, createEmptyLifecycleStore, value => {
-        const parsed = value as Partial<ModuleLifecycleStore> | null;
-        if (!parsed || parsed.version !== 1 || !parsed.modules || typeof parsed.modules !== 'object' || Array.isArray(parsed.modules)) {
-            throw new Error('Invalid lifecycle store');
-        }
-        const modules: Record<string, ModuleLifecycleRecord> = {};
-        for (const [id, record] of Object.entries(parsed.modules)) {
-            const canonicalKey = parseModuleId(id);
-            if (!canonicalKey || !isValidRecord(record) || canonicalKey !== parseModuleId(record.moduleId)) {
-                throw new Error('Invalid lifecycle record');
-            }
-            modules[canonicalKey] = normalizeLifecycleRecord({ ...record, moduleId: canonicalKey });
-        }
-        return { version: 1, modules };
-    });
+    return readModuleStore(stateFilePath, createEmptyLifecycleStore, decodeLifecycleStore);
 }
 
 export function saveLifecycleStore(store: ModuleLifecycleStore, stateFilePath = getDefaultLifecycleStateFilePath()): void {

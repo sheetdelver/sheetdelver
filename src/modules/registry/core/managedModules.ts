@@ -1204,7 +1204,8 @@ function performUninstallManagedModule(moduleId: string): ManagerOperationResult
         transaction.commit();
         try { fs.rmSync(directory, { recursive: true, force: true }); }
         catch (error) { logger.warn(`Registry | Removed package retained for cleanup at ${directory}`, error); }
-        refreshRegistry();
+        try { refreshRegistry(); }
+        catch (error) { logger.warn('Registry | Package removed; rescan is required to refresh discovery', error); }
         return result;
     } catch (error) {
         transaction.rollback(); refreshRegistry();

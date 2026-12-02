@@ -313,6 +313,8 @@ async function runAdminModuleRouteSmokeTests() {
     assertMutationChain(routeMap, 'post', '/sources/:sourceId/modules/:moduleId/install');
     assertMutationChain(routeMap, 'post', '/sources/:sourceId/modules/:moduleId/upgrade');
     assertMutationChain(routeMap, 'post', '/server/restart');
+    assertMutationChain(routeMap, 'post', '/modules/rescan');
+    assertMutationChain(routeMap, 'post', '/modules/:moduleId/forget-local');
 
     const archiveRoute = '/manager/:moduleId/archive/dry-run/install';
     const archiveChain = routeMap.post.get(archiveRoute)?.at(-1);

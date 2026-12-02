@@ -1,6 +1,6 @@
 # ADR-0079: Module installation and world activation
 
-**Status:** Accepted — implementation in progress
+**Status:** Implemented — automated verification complete; operator service review pending
 **Date:** 2026-12-01
 
 ---
@@ -51,11 +51,12 @@ Rescan must preserve unrelated serving adapters and browser styles.
 ## Implementation checkpoints
 
 - [x] Record state ownership, scope and acceptance.
-- [ ] Persistence integrity and local-source recovery.
-- [ ] Separate package preparation from world admission.
-- [ ] Scope runtime changes and ensure fresh later activation.
-- [ ] Admin recovery controls and public documentation.
-- [ ] Isolated lifecycle scenarios and operator service review.
+- [x] Persistence integrity and local-source recovery.
+- [x] Separate package preparation from world admission.
+- [x] Scope runtime changes and ensure fresh later activation.
+- [x] Admin recovery controls and public documentation.
+- [x] Isolated lifecycle scenarios.
+- [ ] Operator service review and visual acceptance.
 
 Each checkpoint records actual evidence and remaining limitations here. No release
 or SDK compatibility change is implied by this decision.
@@ -115,3 +116,42 @@ Full unit and client suites pass. Migration/bootstrap boundaries, 29 corrective
 integration cases and 11 migration-attention HTTP cases pass in isolated fixtures.
 The integration aggregate and final static/documentation review continue in the
 next checkpoint; no live service/operator acceptance is claimed.
+
+## Checkpoint 3 — recovery review and implementation closeout
+
+Recovery validates the receipt snapshots and previous/candidate package digests
+before replacing files. Changed files or an unreadable receipt remain available
+for inspection; incomplete recovery is not reported as successful rollback.
+Disabled source selection does not request activation. Runtime impact is evaluated
+against the current retained system, rather than a system that changed while the
+request was being prepared. Targeted browser invalidation preserves other styles; inactive sibling updates
+do not invalidate the selected source UI.
+
+The implementation retains existing managed package paths. It does not introduce
+immutable revision directories or support multiple Core processes mutating one data
+directory. Package commands serialize with bootstrap in the owning Core process;
+receipts detect a live different process before recovery. Relevant updates use the
+existing migration/restart path, and changed previously imported code cannot be
+activated in the same process. This is the bounded alternative to a new loader or
+filesystem-layout migration proposed during the audit.
+
+Verification: full unit and client suites, TypeScript, ESLint, ADR metadata and
+relative documentation links. Final inactive-sibling notification changes were
+rechecked with recovery, client and route tests, types and lint. The integration suite covers lifecycle dependencies,
+archive/bootstrap boundaries, migration corrections, complete maintenance,
+migration attention and G8 corrections using disposable fixtures. G8 now resets
+the registry between its simulated separate Core installations; it does not bypass
+the production freshness guard. No user service, configuration or native world was
+changed. Automated restart signals are not live supervisor acceptance.
+
+Public guides updated: API, UI, architecture, module authoring, module migrations,
+maintenance runtime and the new module lifecycle guide. Manifest, configuration,
+SDK exports and contract constants were checked and remain unchanged. No release
+version or module compatibility floor changes. No screenshots are claimed current
+for the new Admin controls; visual acceptance is part of the operator review.
+
+Remaining operator checks: rescan and forget a disposable missing local source;
+update an unrelated module while a sheet remains connected; update an inactive
+managed sibling; then verify a relevant source change uses the normal supervised
+restart and world admission flow. Use isolated data and ports; leave user
+configuration intact. Deferred SDK work remains separate.

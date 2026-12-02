@@ -66,24 +66,24 @@ function isValidVerification(value: unknown): value is ArtifactVerificationOutco
     );
 }
 
-export function loadArtifactStore(
-    filePath = getDefaultArtifactStoreFilePath()
-): ModuleArtifactStore {
-    return readModuleStore(filePath, createEmptyArtifactStore, value => {
-        const parsed = value as Partial<ModuleArtifactStore> | null;
-        if (!parsed || parsed.version !== 1 || !parsed.artifacts || typeof parsed.artifacts !== 'object' || Array.isArray(parsed.artifacts)) {
-            throw new Error('Invalid artifact store');
-        }
-        for (const [id, artifact] of Object.entries(parsed.artifacts)) {
-            if (!isValidArtifact(artifact) || artifact.moduleId !== id) throw new Error('Invalid artifact record');
-        }
-        const verifications = parsed.verifications === undefined ? {} : parsed.verifications;
-        if (typeof verifications !== 'object' || !verifications || Array.isArray(verifications)) throw new Error('Invalid verifications');
-        for (const [id, verification] of Object.entries(verifications)) {
-            if (!isValidVerification(verification) || verification.moduleId !== id) throw new Error('Invalid verification');
-        }
-        return { version: 1, artifacts: parsed.artifacts, verifications };
-    });
+export function decodeArtifactStore(value: unknown): ModuleArtifactStore {
+    const parsed = value as Partial<ModuleArtifactStore> | null;
+    if (!parsed || parsed.version !== 1 || !parsed.artifacts || typeof parsed.artifacts !== 'object' || Array.isArray(parsed.artifacts)) {
+        throw new Error('Invalid artifact store');
+    }
+    for (const [id, artifact] of Object.entries(parsed.artifacts)) {
+        if (!isValidArtifact(artifact) || artifact.moduleId !== id) throw new Error('Invalid artifact record');
+    }
+    const verifications = parsed.verifications === undefined ? {} : parsed.verifications;
+    if (typeof verifications !== 'object' || !verifications || Array.isArray(verifications)) throw new Error('Invalid verifications');
+    for (const [id, verification] of Object.entries(verifications)) {
+        if (!isValidVerification(verification) || verification.moduleId !== id) throw new Error('Invalid verification');
+    }
+    return { version: 1, artifacts: parsed.artifacts, verifications };
+}
+
+export function loadArtifactStore(filePath = getDefaultArtifactStoreFilePath()): ModuleArtifactStore {
+    return readModuleStore(filePath, createEmptyArtifactStore, decodeArtifactStore);
 }
 
 export function saveArtifactStore(store: ModuleArtifactStore, filePath = getDefaultArtifactStoreFilePath()): void {

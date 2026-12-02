@@ -1,9 +1,10 @@
+import { lifecycleStore, setInitialized } from '../core/state';
 import { moduleRevision } from '../core/revisions';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getModulesDataDir, getDistArchivesDir } from '@core/paths';
-import { getDefaultLifecycleStateFilePath, loadLifecycleStore } from '../lifecycle/lifecycle';
-import { getDefaultArtifactStoreFilePath, loadArtifactStore } from '../distribution/artifactStore';
+import { getDefaultLifecycleStateFilePath, loadLifecycleStore, decodeLifecycleStore } from '../lifecycle/lifecycle';
+import { getDefaultArtifactStoreFilePath, loadArtifactStore, decodeArtifactStore } from '../distribution/artifactStore';
 import { getLifecycleStateFilePathOverride, getArtifactStateFilePathOverride } from '../core/internals';
 import { readModuleStore, writeModuleStore } from './jsonStore';
 import { requireModuleId } from '@shared/security/moduleId';
@@ -15,6 +16,7 @@ interface Receipt {
     stagedDirectory: string;
     originalPresent: boolean;
     previousRevision?: string;
+    candidateRevision?: string;
     committed: boolean;
     ownerPid?: number;
     lifecycle: unknown;
@@ -30,8 +32,12 @@ function validate(value: unknown): Receipt {
     if (!receipt || receipt.version !== 1 || typeof receipt.committed !== 'boolean' || typeof receipt.originalPresent !== 'boolean') throw new Error('Invalid package transaction receipt');
     requireModuleId(receipt.moduleId);
     const directory = path.resolve(receipt.transactionDirectory);
-    if (path.dirname(directory) !== path.resolve(getDistArchivesDir()) || path.dirname(path.resolve(receipt.stagedDirectory)) !== directory) throw new Error('Invalid package recovery paths');
-    if (!receipt.lifecycle || !receipt.artifacts) throw new Error('Missing package metadata snapshots');
+    if (path.dirname(directory) !== path.resolve(getDistArchivesDir()) || path.resolve(receipt.stagedDirectory) !== path.join(directory, 'module')) throw new Error('Invalid package recovery paths');
+    if (receipt.originalPresent && (typeof receipt.previousRevision !== 'string' || !/^[a-f0-9]{64}$/.test(receipt.previousRevision))) throw new Error('Missing previous package identity');
+    if (receipt.ownerPid !== undefined && (!Number.isSafeInteger(receipt.ownerPid) || receipt.ownerPid < 1)) throw new Error('Invalid package owner');
+    plainDirectory(directory);
+    receipt.lifecycle = decodeLifecycleStore(receipt.lifecycle);
+    receipt.artifacts = decodeArtifactStore(receipt.artifacts);
     return receipt;
 }
 function plainDirectory(directory: string): boolean {
@@ -43,16 +49,25 @@ function plainDirectory(directory: string): boolean {
 function restore(receipt: Receipt): void {
     const target = path.join(getModulesDataDir(), receipt.moduleId);
     const backup = path.join(receipt.transactionDirectory, 'previous');
+    const removeCandidate = () => {
+        if (!plainDirectory(target)) return;
+        if (!receipt.candidateRevision || moduleRevision(target, true, false) !== receipt.candidateRevision) throw new Error('Candidate files changed after installation; preserve them and review package recovery');
+        fs.rmSync(target, { recursive: true });
+    };
     if (plainDirectory(backup)) {
-        if (plainDirectory(target)) fs.rmSync(target, { recursive: true });
+        if (moduleRevision(backup, true, false) !== receipt.previousRevision) throw new Error('Previous package backup changed; preserve it and review recovery');
+        removeCandidate();
         fs.renameSync(backup, target);
     } else if (!receipt.originalPresent && !fs.existsSync(receipt.stagedDirectory)) {
-        if (plainDirectory(target)) fs.rmSync(target, { recursive: true });
-    } else if (receipt.originalPresent && (!plainDirectory(target) || !receipt.previousRevision || moduleRevision(target, true) !== receipt.previousRevision)) {
+        removeCandidate();
+    } else if (receipt.originalPresent && (!plainDirectory(target) || !receipt.previousRevision || moduleRevision(target, true, false) !== receipt.previousRevision)) {
         throw new Error('Previous package is missing; preserve package transaction and restore its backup');
     }
     writeModuleStore(stateFile(), receipt.lifecycle);
     writeModuleStore(artifactFile(), receipt.artifacts);
+    const restored = decodeLifecycleStore(receipt.lifecycle);
+    lifecycleStore.modules = restored.modules;
+    setInitialized(false);
 }
 
 /** Called before discovery. An unfinished package-only operation restores its
@@ -75,7 +90,8 @@ export function beginPackageTransaction(moduleId: string, transactionDirectory: 
     recoverPackageTransaction();
     const target = path.join(getModulesDataDir(), requireModuleId(moduleId));
     const receipt = validate({ version: 1, moduleId, transactionDirectory, stagedDirectory,
-        previousRevision: plainDirectory(target) ? moduleRevision(target, true) : undefined,
+        previousRevision: plainDirectory(target) ? moduleRevision(target, true, false) : undefined,
+        candidateRevision: plainDirectory(stagedDirectory) ? moduleRevision(stagedDirectory, true, false) : undefined,
         originalPresent: fs.existsSync(path.join(getModulesDataDir(), moduleId)), committed: false, ownerPid: process.pid,
         lifecycle: loadLifecycleStore(stateFile()), artifacts: loadArtifactStore(artifactFile()) });
     writeModuleStore(receiptFile(), receipt);
@@ -87,7 +103,7 @@ export function beginPackageTransaction(moduleId: string, transactionDirectory: 
             receipt.committed = true;
             writeModuleStore(receiptFile(), receipt);
             closed = true; active = false;
-            fs.rmSync(receiptFile(), { force: true });
+            try { fs.rmSync(receiptFile(), { force: true }); } catch { /* committed receipt is safe to finish on discovery */ }
         },
         rollback() {
             if (closed) return;
