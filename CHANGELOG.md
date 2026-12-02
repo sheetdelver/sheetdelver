@@ -1,6 +1,6 @@
 # Releases
 
-## Unreleased
+## 0.23.0
 - Throttle module administration mutations
 - Escape generated module imports
 - Patch archive parsing vulnerabilities
