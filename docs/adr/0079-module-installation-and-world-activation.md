@@ -1,6 +1,6 @@
 # ADR-0079: Module installation and world activation
 
-**Status:** Implemented — automated verification complete; operator service review pending
+**Status:** Completed — operator feedback and isolated service/security verification; publication separate
 **Date:** 2026-12-01
 
 ---
@@ -56,7 +56,7 @@ Rescan must preserve unrelated serving adapters and browser styles.
 - [x] Scope runtime changes and ensure fresh later activation.
 - [x] Admin recovery controls and public documentation.
 - [x] Isolated lifecycle scenarios.
-- [ ] Operator service review and visual acceptance.
+- [x] Operator feedback reconciled with isolated service acceptance (see closeout).
 
 Each checkpoint records actual evidence and remaining limitations here. No release
 or SDK compatibility change is implied by this decision.
@@ -73,8 +73,8 @@ and configuration are outside automated verification.
 
 ## Exclusions
 
-Automatic recovery of Next development compilation after deleting a source
-folder is excluded; the operator may restart development. Native browser runtime
+Addendum A includes automatic import-list recovery after directory membership
+changes; arbitrary source compilation errors remain outside recovery. Native browser runtime
 bridges and deferred SDK features remain separate. This work does not change
 system rules, install module dependencies into Core, or bypass package security.
 
@@ -243,3 +243,54 @@ scoped ESLint, ADR metadata and relative guide links pass. The generated-import
 regression compiles with Next's Webpack; clean-checkout generation remains isolated
 from service startup. These results do not substitute for the remaining operator
 sheet/service acceptance listed above.
+
+
+## Closeout — 2026-12-02
+
+The operator reports that the lifecycle now responds correctly to changes. The
+remaining review items above are resolved for this implementation by that feedback
+and the following isolated checks; earlier pending notes are historical.
+
+- Full unit, client and integration suites pass, including unrelated archive
+  installation, inactive-source impact, retained adapter identity, corrupt-state
+  preservation, interrupted package recovery and migration approval boundaries.
+- The real manager/Core/Next acceptance starts without cached worlds, waits in
+  simulated Foundry Setup and becomes ready after world launch before any client
+  request. It rescans a disposable local source, confirms disabled-by-default,
+  renames and forgets it, preserves its files, and retains the serving processes.
+- A relevant local-to-managed source change enters approved maintenance, replaces
+  services, preserves Admin session continuity and prepares the new runtime.
+  Player access remains fenced during preparation and stale mutations are rejected.
+- TypeScript, scoped lint, ADR metadata and whitespace checks pass. Development
+  import recovery and active-disable generic fallback retain their focused tests.
+
+The service scenario is reproducible with
+`node --import tsx src/tests/acceptance/adr0064-supervised.test.ts --run-isolated --local-switch`.
+It uses random loopback ports, a copied workspace, disposable data and a fake
+Foundry upstream. Its maintenance write changes only fixture data. Admin requests
+go through the real shell proxy; the fixture persists explicit prior enablement
+instead of relying on discovery to enable a module.
+
+### Security review
+
+Review of the branch's Admin, package, discovery, activation and monitoring changes
+found no new security regression within this scope. Real HTTP acceptance rejects
+anonymous rescan/forget requests and authenticated browser requests with missing
+or invalid CSRF. Admin origin/network checks and the shell peer stamp remain in
+the existing ingress path. Direct unstamped loopback Core requests fail closed.
+
+Archive confinement, integrity, trust and permission checks remain enforced before
+package promotion; existing traversal/symlink and metadata-mismatch regressions
+pass. Recovery retains its physical-directory and digest checks, preserves corrupt
+evidence, and never treats an unproven rollback as success. Forget removes only an
+unavailable local record. Default-disabled discovery does not authorize code use.
+Disabling a module does not bypass unfinished approved maintenance. Historical
+migration-step integrity, exact approval and readiness fencing remain enforced.
+
+This is a bounded source and regression review, not a security certification.
+Inactive package-update continuity is covered by isolated registry/route/client
+tests, not a new production sheet session. No native Foundry world was mutated;
+no new screenshot set or production rollout is claimed. Source-code errors,
+multiple Core writers and general adapter hot reload remain excluded. No remaining
+implementation blocker was found. SDK improvements are a separate next objective;
+release, push and compatibility/version changes are not part of this closeout.

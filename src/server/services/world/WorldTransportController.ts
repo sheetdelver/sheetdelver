@@ -358,7 +358,9 @@ export class WorldTransportController {
 
             if (isSetupMatch) {
                 logger.debug('WorldTransportController | Heartbeat reported explicit setup.');
-                this.transport.disconnect();
+                // Passive Setup polling has no live transport to retire. Avoid
+                // repeated disconnect work/logging on every healthy status probe.
+                if (this.transport.isConnected) this.transport.disconnect();
                 this.recordSetupEvidence('heartbeat-setup');
                 return;
             }

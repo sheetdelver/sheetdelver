@@ -401,6 +401,7 @@ async function runBrowserIndependentLifecycleTest() {
         }
         assert.equal(statusChecks, 361, 'setup is still monitored every five seconds after thirty idle minutes');
         assert.equal(transport.connectCalls, 1, 'setup polling does not repeatedly log in');
+        assert.equal(transport.disconnectCalls, 0, 'idle Setup probes do not repeatedly disconnect a retired transport');
         const timer = (service.getWorldTransportController() as any).heartbeatTimer;
         engagementService.setActiveBrowserCount(1);
         engagementService.setActiveBrowserCount(0);

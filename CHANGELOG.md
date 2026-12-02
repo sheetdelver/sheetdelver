@@ -6,6 +6,7 @@
 - Require explicit module enablement
 - Recover renamed development imports
 - Monitor worlds without browsers
+- Quiet idle Setup monitoring
 - Fix development instrumentation compilation
 - Scope module runtime restarts
 - Separate installation from world checks

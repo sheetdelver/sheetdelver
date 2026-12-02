@@ -1,6 +1,6 @@
 # ADR-0080: Browser-independent world monitoring
 
-**Status:** Implemented — isolated verification; operator acceptance pending
+**Status:** Completed — isolated full-service verification; native rollout separate
 **Date:** 2026-12-01
 **Related:** ADR-0017, ADR-0021, ADR-0079
 
@@ -100,3 +100,24 @@ load the empty cache and persist/reload an optional imported world. The existing
 timer-driven Setup-to-world test also passes without browser requests. Existing
 review data and user services are left intact; native operator acceptance remains
 as described above.
+
+
+## Closeout — 2026-12-02
+
+The full-service acceptance in ADR-0079 now starts real manager/Core/Next processes
+with no world cache and a fake upstream in Setup. It observes Setup through process
+logs, changes upstream state, then observes world readiness before making any
+browser, Admin or status request. This complements the timer-driven thirty-minute
+idle test and confirms the complete server-owned startup path. No competing monitor
+or client bootstrap owner was added.
+
+Idle Setup heartbeats now retire a transport only if connected; they no longer
+repeat disconnect work and informational messages on every healthy probe. The
+existing controller suite covers active-world shutdown, retry, stale observations,
+account-role blocks and disposal. Unit/client/integration suites and the final
+focused controller, typing and lint checks pass.
+
+The implementation is complete. Earlier pending native acceptance is retained as
+a rollout limitation, not a claim that this test used a native Foundry installation.
+No production configuration, world data, SDK version or authentication policy
+changed. See ADR-0079 for the security review and reproducible service scenario.

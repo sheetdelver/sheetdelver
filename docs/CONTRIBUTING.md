@@ -91,6 +91,17 @@ after verifying a supported Next release fixes this behavior. Restore or
 reinstall the dependency before that upgrade, then repeat the ADR's browser
 and HMR/restart checks. Do not relax checksums to accommodate an unknown file.
 
+### Isolated lifecycle service acceptance
+
+`node --import tsx src/tests/acceptance/adr0064-supervised.test.ts --run-isolated --local-switch`
+runs real Core/Next processes on temporary ports against a fake Foundry upstream.
+It covers cacheless discovery without client requests, Admin authentication/CSRF,
+unrelated rescan/forget without restart and approved source replacement. It copies
+the workspace and uses disposable settings, module intent and world data; existing
+instances are not used. Requests pass through the normal shell proxy. See the
+[lifecycle closeout](adr/0079-module-installation-and-world-activation.md#closeout--2026-12-02)
+for coverage limits.
+
 ## Project Structure
 
 SheetDelver follows a **Decoupled Core/Shell** architecture to ensure stability and separation of concerns.
