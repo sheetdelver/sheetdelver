@@ -115,6 +115,12 @@ function isValidRecord(value: unknown): value is ModuleLifecycleRecord {
         && typeof record.directory === 'string'
         && isValidStatus(record.status)
         && typeof record.enabled === 'boolean'
+        && (record.localEnabled === undefined || typeof record.localEnabled === 'boolean')
+        && (record.managedEnabled === undefined || typeof record.managedEnabled === 'boolean')
+        && (record.localDirectory === undefined || typeof record.localDirectory === 'string')
+        && (record.activeSource === undefined || ['local', 'managed', 'data', 'built-in'].includes(record.activeSource))
+        && (record.sourceStates === undefined || (record.sourceStates !== null && typeof record.sourceStates === 'object' && !Array.isArray(record.sourceStates)
+            && Object.values(record.sourceStates).every(state => state && isValidStatus(state.status) && typeof state.enabled === 'boolean')))
         && (record.trust === undefined || (typeof record.trust === 'object' && typeof record.trust.tier === 'string'))
         && (
             record.health === undefined

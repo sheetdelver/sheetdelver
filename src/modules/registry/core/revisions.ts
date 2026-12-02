@@ -6,7 +6,7 @@ const imported = new Map<string, string>();
 const excluded = new Set(['node_modules', '.git', 'temp', '.next', 'coverage']);
 
 /** Include the dependency graph, not only the entrypoint or manifest version. */
-export function moduleRevision(directory: string): string {
+export function moduleRevision(directory: string, allFiles = false): string {
     const hash = createHash('sha256');
     hash.update(path.resolve(directory));
     function visit(root: string): void {
@@ -14,7 +14,7 @@ export function moduleRevision(directory: string): string {
             if (excluded.has(entry.name)) continue;
             const file = path.join(root, entry.name);
             if (entry.isDirectory()) visit(file);
-            else if (entry.isFile() && /\.(?:[cm]?js|[cm]?ts|tsx|jsx|json|css)$/.test(entry.name)) {
+            else if (entry.isFile() && (allFiles || /\.(?:[cm]?js|[cm]?ts|tsx|jsx|json|css)$/.test(entry.name))) {
                 hash.update(path.relative(directory, file));
                 hash.update(fs.readFileSync(file));
             }
@@ -41,3 +41,5 @@ export async function importModuleRevision<T>(moduleId: string, revision: string
     imported.set(moduleId, revision);
     return load();
 }
+
+export function resetModuleRevisionsForTests(): void { imported.clear(); }

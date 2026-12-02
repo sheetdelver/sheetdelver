@@ -288,3 +288,12 @@ package manifests or restore an older world merely to silence this notice.
 Actual source or access failures remain distinct: inspect the source review, fix
 the named cause, and review any proposed data repairs before approval. Recovery
 guidance never authorizes migration writes or cancels an interrupted job.
+
+## Package-only changes
+
+[ADR-0079](adr/0079-module-installation-and-world-activation.md) separates unrelated
+package installation from this world-maintenance protocol. Installing a package
+with a migration catalog does not itself enter maintenance when its source is not
+serving the current world. Package verification and migration-history checks still
+run. Relevant activation retains this protocol, exact approvals, write receipts and
+fresh preparation; a background install does not confer world readiness.

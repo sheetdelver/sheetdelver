@@ -107,12 +107,14 @@ async function fetchActiveSources(): Promise<Record<string, string>> {
  *  - ActorPageRouter on 'moduleSourceChanged' (before re-resolving its own module)
  *  - ModuleLifecycleControl after a successful switch-source API call (admin panel)
  */
-export function invalidateModuleSourceCache() {
+export function invalidateModuleSourceCache(moduleId?: string) {
     activeSources = null;
-    manifestCache.clear();
+    if (moduleId) manifestCache.delete(moduleId); else manifestCache.clear();
 
     if (typeof document !== 'undefined') {
-        document.querySelectorAll('link[data-module]').forEach(el => el.remove());
+        document.querySelectorAll('link[data-module]').forEach(el => {
+            if (!moduleId || el.getAttribute('data-module') === moduleId) el.remove();
+        });
     }
 }
 

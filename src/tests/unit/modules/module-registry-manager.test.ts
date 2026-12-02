@@ -298,9 +298,11 @@ export async function run() {
         refreshRegistry();
         const packageFallback = listModules({ includeExperimental: true, includeDisabled: true })
             .find((entry) => entry.info.id === 'dualsource');
-        assert.equal(packageFallback?.lifecycle.activeSource, 'managed', 'removed local source selects the package');
-        assert.equal(packageFallback?.lifecycle.localDirectory, undefined, 'removed local source is not shown as present');
-        assert.equal(packageFallback?.enabled, false, 'managed source retains its independent disabled state');
+        assert.equal(packageFallback, undefined, 'missing selected source never silently selects its sibling');
+        const missingLocal = loadLifecycleStore(stateFilePath).modules.dualsource;
+        assert.equal(missingLocal.activeSource, 'local', 'selected intent survives deletion');
+        assert.match(missingLocal.reason ?? '', /missing/);
+        assert.equal(missingLocal.managedEnabled, false, 'managed sibling stays disabled');
 
         const failedAdapter = await getAdapter('badadapter');
         assert.equal(failedAdapter?.systemId, 'generic', 'adapter export failure falls back for the current request');

@@ -1,3 +1,5 @@
+import { runModuleCommand, runModuleCommandSync } from './commands';
+import { beginPackageTransaction, withPackageMetadata } from '../persistence/packageTransaction';
 /**
  * Managed-module operations — install / upgrade / uninstall / validate plus
  * the corresponding dry-run variants. Heavy logic: source resolution,
@@ -21,7 +23,7 @@ import {
     ModuleTrustTier,
 } from '@shared/types/modules';
 import { type SystemModuleInfo, type SystemPlugin } from './types';
-import { getModulesDataDir } from '@/server/core/paths';
+import { getModulesDataDir, getDistArchivesDir } from '@/server/core/paths';
 import {
     applyLifecycleClassification,
     ModuleLifecycleClassificationInput,
@@ -699,7 +701,7 @@ export async function dryRunUpgradeManagedModule(input: UpgradeManagedModuleInpu
     };
 }
 
-export async function installManagedModule(input: InstallManagedModuleInput): Promise<ManagerOperationResult> {
+async function performInstallManagedModule(input: InstallManagedModuleInput): Promise<ManagerOperationResult> {
     if (!isInitialized()) initializeRegistry();
 
     const id = parseModuleId(input.moduleId);
@@ -732,7 +734,7 @@ export async function installManagedModule(input: InstallManagedModuleInput): Pr
 
     // Block install over manually placed modules that are not lifecycle-managed.
     // Local-dev modules (source === ModuleSourceCategory.Local) are superseded by managed installs.
-    if (plugin && !existingArtifact && plugin.source !== ModuleSourceCategory.Local) {
+    if (plugin && !existingArtifact && plugin.source !== ModuleSourceCategory.Local && !input.moduleInfo) {
         return operationFailure(
             id,
             'install',
@@ -892,7 +894,7 @@ export interface UpgradeManagedModuleInput {
     preverifiedArtifact?: boolean;
 }
 
-export async function upgradeManagedModule(input: UpgradeManagedModuleInput): Promise<ManagerOperationResult> {
+async function performUpgradeManagedModule(input: UpgradeManagedModuleInput): Promise<ManagerOperationResult> {
     if (!isInitialized()) initializeRegistry();
 
     const id = parseModuleId(input.moduleId);
@@ -1113,7 +1115,7 @@ export function getManagedModuleArtifact(moduleId: string): ModuleArtifactMetada
     return getArtifact(loadArtifactStore(getArtifactStateFilePathOverride()), id);
 }
 
-export function updateManagedModulePolicy(
+function performUpdateManagedModulePolicy(
     moduleId: string,
     updates: ManagedModuleUpdatePolicyInput,
 ): ModuleArtifactMetadata | undefined {
@@ -1151,7 +1153,7 @@ export function updateManagedModulePolicy(
     return nextArtifact;
 }
 
-export function uninstallManagedModule(moduleId: string): ManagerOperationResult {
+function performUninstallManagedModule(moduleId: string): ManagerOperationResult {
     if (!isInitialized()) initializeRegistry();
 
     const id = parseModuleId(moduleId);
@@ -1172,36 +1174,45 @@ export function uninstallManagedModule(moduleId: string): ManagerOperationResult
         );
     }
 
-    const result = uninstallModule(
-        id,
-        lifecycleStore,
-        artifactStore,
-        Date.now(),
-        getLifecycleStateFilePathOverride(),
-        artifactStorePath
-    );
-
-    if (result.success) {
-        // Resolve the managed source directly; the active plugin may be local.
-        const pluginDir = resolveModuleDirectory(getModulesDataDir(), id);
-        if (pluginDir) {
-            try {
-                if (fs.existsSync(pluginDir)) {
-                    fs.rmSync(pluginDir, { recursive: true, force: true });
-                    logger.info(`Registry | Physically removed module directory: ${pluginDir}`);
-                }
-            } catch (err) {
-                logger.error(`Registry | Failed to remove module directory ${pluginDir}:`, err);
-            }
+    const record = lifecycleStore.modules[id];
+    if (!record) return operationFailure(id, 'uninstall', 'Module record not found', undefined, 'module-not-found');
+    const before = structuredClone(record);
+    const archiveRoot = getDistArchivesDir();
+    fs.mkdirSync(archiveRoot, { recursive: true });
+    const directory = fs.mkdtempSync(path.join(archiveRoot, '.module-remove-'));
+    const transaction = beginPackageTransaction(id, directory, path.join(directory, 'module'));
+    try {
+        // Removing an inactive managed sibling must not discard local intent.
+        if (record.activeSource === ModuleSourceCategory.Local) {
+            lifecycleStore.modules[id] = { ...record, status: record.sourceStates?.managed?.status ?? ModuleLifecycleStatus.Disabled, enabled: false };
         }
-
+        const target = resolveModuleDirectory(getModulesDataDir(), id);
+        if (target) fs.renameSync(target, path.join(directory, 'previous'));
+        const result = uninstallModule(id, lifecycleStore, artifactStore, Date.now(), getLifecycleStateFilePathOverride(), artifactStorePath);
+        if (!result.success) { transaction.rollback(); refreshRegistry(); return result; }
+        if (before.localDirectory) {
+            delete before.managedEnabled;
+            if (before.sourceStates) delete before.sourceStates.managed;
+            if (before.activeSource !== ModuleSourceCategory.Local) {
+                before.activeSource = ModuleSourceCategory.Local;
+                before.enabled = false; before.localEnabled = false;
+                before.directory = before.localDirectory;
+            }
+            lifecycleStore.modules[id] = before;
+            saveLifecycleStore(lifecycleStore, getLifecycleStateFilePathOverride());
+        }
+        transaction.commit();
+        try { fs.rmSync(directory, { recursive: true, force: true }); }
+        catch (error) { logger.warn(`Registry | Removed package retained for cleanup at ${directory}`, error); }
         refreshRegistry();
+        return result;
+    } catch (error) {
+        transaction.rollback(); refreshRegistry();
+        return operationFailure(id, 'uninstall', `Removal failed; previous installation restored: ${String(error)}`, before.status, 'rollback-applied');
     }
-
-    return result;
 }
 
-export function validateManagedModule(moduleId: string, source?: ModuleSourceCategory): ManagerOperationResult {
+function performValidateManagedModule(moduleId: string, source?: ModuleSourceCategory): ManagerOperationResult {
     if (!isInitialized()) initializeRegistry();
 
     const id = parseModuleId(moduleId);
@@ -1242,3 +1253,9 @@ export function validateManagedModule(moduleId: string, source?: ModuleSourceCat
 
     return operationSuccess(id, 'validate', record.status, sourceState.status);
 }
+
+export const installManagedModule: typeof performInstallManagedModule = (...args) => runModuleCommand(() => withPackageMetadata(args[0].moduleId, () => performInstallManagedModule(...args)));
+export const upgradeManagedModule: typeof performUpgradeManagedModule = (...args) => runModuleCommand(() => withPackageMetadata(args[0].moduleId, () => performUpgradeManagedModule(...args)));
+export const uninstallManagedModule: typeof performUninstallManagedModule = (...args) => runModuleCommandSync(() => performUninstallManagedModule(...args));
+export const validateManagedModule: typeof performValidateManagedModule = (...args) => runModuleCommandSync(() => performValidateManagedModule(...args));
+export const updateManagedModulePolicy: typeof performUpdateManagedModulePolicy = (...args) => runModuleCommandSync(() => performUpdateManagedModulePolicy(...args));

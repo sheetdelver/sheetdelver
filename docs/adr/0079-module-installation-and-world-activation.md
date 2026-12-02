@@ -90,3 +90,28 @@ Verified: type check, existing lifecycle/manager suites, and an isolated recover
 scenario covering alias resolution, unrelated adapter identity, changed code,
 missing-source removal and corrupt evidence preservation. No running services or
 user configuration were changed. Multi-file operation recovery remains pending.
+
+## Checkpoint 2 — package commands, activation and Admin recovery
+
+Package commands and bootstrap/recovery share a reentrant serialization boundary.
+A separate package receipt snapshots lifecycle/artifact metadata and previous files;
+interrupted package-only promotions restore before discovery. Existing migration
+jobs retain their original journal and approval boundaries. Verified replacement
+packages repair missing files or artifact records. Removing a managed sibling
+preserves local intent.
+
+Restart impact uses the retained world's system, aliases, selected source and
+module dependencies. Unrelated/inactive migration-bearing packages skip world
+preview and install in the background. Historical step integrity still applies.
+Previously imported changed dependency graphs request supervised restart at later
+activation; package updates do not attempt JavaScript hot reload. This retains the
+existing managed directory layout rather than introducing a second package loader.
+
+Admin now exposes rescan and forget-missing-local controls. Inactive world checks
+are deferred, while explicit inactive-source previews retain their review evidence.
+The existing supervised maintenance path is unchanged for relevant activation.
+
+Full unit and client suites pass. Migration/bootstrap boundaries, 29 corrective
+integration cases and 11 migration-attention HTTP cases pass in isolated fixtures.
+The integration aggregate and final static/documentation review continue in the
+next checkpoint; no live service/operator acceptance is claimed.

@@ -264,6 +264,10 @@ export async function installModule(
         // Module is completely new to this system (likely a remote install). Create a default discovered record.
         record = {
             moduleId: id,
+            title: id,
+            directory: path.join(getModulesDataDir(), id),
+            firstSeenAt: now,
+            lastSeenAt: now,
             status: 'discovered',
             enabled: false,
             updatedAt: Date.now(),

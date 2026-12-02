@@ -1,3 +1,6 @@
+import { loadArtifactStore } from '../distribution/artifactStore';
+import { runModuleCommand, runModuleCommandSync } from './commands';
+import { recoverPackageTransaction } from '../persistence/packageTransaction';
 import { moduleRevision, importModuleRevision } from './revisions';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -28,6 +31,7 @@ import {
 import {
     getCoreVersion,
     getLifecycleStateFilePathOverride,
+    getArtifactStateFilePathOverride,
 } from './internals';
 
 /**
@@ -39,6 +43,7 @@ export function initializeRegistry() {
     if (typeof window !== 'undefined' || isInitialized()) return;
 
     try {
+        recoverPackageTransaction();
         const stateFilePath = getLifecycleStateFilePathOverride();
         const loadedStore = loadLifecycleStore(stateFilePath);
         lifecycleStore.version = loadedStore.version;
@@ -48,6 +53,17 @@ export function initializeRegistry() {
 
         const dataModulesDir = getModulesDataDir();
         const localModulesDir = getLocalModulesDir();
+        // Installation metadata can survive a removed directory or lifecycle row.
+        // Preserve it as a repairable, disabled record rather than a new enabled source.
+        for (const artifact of Object.values(loadArtifactStore(getArtifactStateFilePathOverride()).artifacts)) {
+            if (lifecycleStore.modules[artifact.moduleId]) continue;
+            const record = upsertDiscoveredModule(lifecycleStore, { moduleId: artifact.moduleId, title: artifact.moduleId, directory: path.join(dataModulesDir, artifact.moduleId) });
+            record.activeSource = ModuleSourceCategory.Managed;
+            record.enabled = false; record.managedEnabled = false;
+            record.status = ModuleLifecycleStatus.Errored;
+            record.reason = 'Installation metadata recovered. Review or replace the package before enabling it.';
+        }
+
 
         const scanDirs: Array<{ source: ModuleSourceCategory; path: string }> = [
             { path: dataModulesDir, source: ModuleSourceCategory.Managed },
@@ -347,11 +363,13 @@ export function initializeRegistry() {
         }
 
         for (const record of Object.values(lifecycleStore.modules)) {
-            const selected = record.activeSource;
-            if (selected && !candidates.get(record.moduleId)?.has(selected)) {
-                const directory = selected === ModuleSourceCategory.Local ? record.localDirectory ?? record.directory : path.join(dataModulesDir, record.moduleId);
-                if (!fs.existsSync(directory)) {
-                    applyLifecycleClassification(lifecycleStore, record.moduleId, selected, {
+            const locations: Array<[ModuleSourceCategory, string | undefined]> = [
+                [ModuleSourceCategory.Local, record.localDirectory],
+                [ModuleSourceCategory.Managed, record.managedEnabled !== undefined || record.sourceStates?.managed || record.activeSource === ModuleSourceCategory.Managed ? path.join(dataModulesDir, record.moduleId) : undefined],
+            ];
+            for (const [source, directory] of locations) {
+                if (directory && !fs.existsSync(directory)) {
+                    applyLifecycleClassification(lifecycleStore, record.moduleId, source, {
                         status: ModuleLifecycleStatus.Errored, enabled: false, preserveIntent: true,
                         reason: 'Source directory missing. Restore it and rescan, select another source, or forget the unavailable local record.',
                         manifestValid: false, compatible: false, coreVersion,
@@ -363,21 +381,25 @@ export function initializeRegistry() {
         setInitialized(true);
     } catch (err) {
         logger.error('Registry | Fatal error during boot-time discovery:', err);
+        throw err;
     }
 }
 
 /**
  * Force a re-scan of module directories and update the internal registry map.
  */
-export function refreshRegistry(): string[] {
+function performRefreshRegistry(): string[] {
     const previous = new Map(pluginMap);
+    const previousStates = new Map(Object.values(lifecycleStore.modules).map(record => [record.moduleId, `${record.activeSource}:${record.enabled}:${record.status}`]));
     setInitialized(false);
     initializeRegistry();
     const changed: string[] = [];
     for (const id of new Set([...previous.keys(), ...pluginMap.keys()])) {
         const before = previous.get(id);
         const after = pluginMap.get(id);
-        if (before?.revision !== after?.revision || before?.source !== after?.source) {
+        const record = lifecycleStore.modules[id];
+        const state = record ? `${record.activeSource}:${record.enabled}:${record.status}` : undefined;
+        if (before?.revision !== after?.revision || before?.source !== after?.source || previousStates.get(id) !== state) {
             changed.push(id);
             adapterInstances.delete(id);
         } else if (before && after) {
@@ -387,3 +409,5 @@ export function refreshRegistry(): string[] {
     }
     return changed;
 }
+
+export const refreshRegistry: typeof performRefreshRegistry = (...args) => runModuleCommandSync(() => performRefreshRegistry(...args));

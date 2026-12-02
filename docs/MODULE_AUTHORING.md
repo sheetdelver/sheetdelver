@@ -1198,3 +1198,12 @@ prerequisites. Preserve published migration steps; give changed steps new IDs.
 Core still enforces existing package ranges. This policy does not relax SDK/Core
 API compatibility ranges or Foundry-generation requirements. See
 [ADR-0077](adr/0077-native-system-admission-and-recovery.md).
+
+### Installation is separate from activation
+
+Core can install a migration-bearing package while another system is running.
+Package governance and immutable migration-step history are still checked; native
+world checks run on relevant activation. Do not depend on installation importing
+or initializing your adapter. WorldBootstrapper retains initialization ownership.
+[Module lifecycle](MODULE_LIFECYCLE.md) describes source recovery and scoped
+restarts. This host behavior adds no SDK exports or required compatibility floor.

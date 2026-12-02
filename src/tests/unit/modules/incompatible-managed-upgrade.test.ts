@@ -124,23 +124,17 @@ export async function run(): Promise<void> {
         const orphan = listModuleInventory().find((entry) => entry.info.id === orphanId);
         assert.equal(orphan?.managed, true);
         assert.equal(orphan?.managedDirectoryPresent, false);
-        for (const [id, missing] of [[orphanId, 'managed package directory'], [directoryOnlyId, 'artifact record']]) {
+        for (const [id, operation] of [[orphanId, 'upgrade'], [directoryOnlyId, 'install']] as const) {
             const packageDir = path.join(root, `${id}-replacement`);
             const packageArchive = path.join(root, `${id}-replacement.tgz`);
             writePackage(packageDir, '1.1.0', '>=3.0.0 <4.0.0', id);
             tar.create({ cwd: packageDir, file: packageArchive, gzip: true, portable: true, sync: true }, fs.readdirSync(packageDir));
-            for (const operation of ['install', 'upgrade'] as const) {
-                const preview = await dryRunLocalModuleArchive(operation, {
-                    archivePath: packageArchive, expectedModuleId: id,
-                });
-                assert.equal(preview.wouldProceed, false);
-                assert.match(preview.blockingReasons.join(' '), new RegExp(`incomplete installation: ${missing} missing`));
-                const apply = await applyLocalModuleArchive(operation, {
-                    archivePath: packageArchive, expectedModuleId: id,
-                });
-                assert.equal(apply.success, false);
-                assert.match(apply.error || '', new RegExp(`incomplete installation: ${missing} missing`));
-            }
+            const preview = await dryRunLocalModuleArchive(operation, { archivePath: packageArchive, expectedModuleId: id });
+            assert.equal(preview.wouldProceed, true, preview.blockingReasons.join('; '));
+            assert.ok(preview.archive?.warnings.some(warning => warning.includes('repair incomplete')));
+            const apply = await applyLocalModuleArchive(operation, { archivePath: packageArchive, expectedModuleId: id });
+            assert.equal(apply.success, true, apply.error);
+            assert.equal(listModuleInventory().find(entry => entry.info.id === id)?.managedDirectoryPresent, true);
         }
 
         // The directory names, never untrusted manifest IDs, own lifecycle

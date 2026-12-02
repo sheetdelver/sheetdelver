@@ -34,12 +34,12 @@ const turn = () => new Promise<void>(resolve => setTimeout(resolve, 30));
 
 cases['required-empty-history-inactive-zero'] = async root => {
     const { source } = await migrationAttentionHost(root); source.fixed = false; actorStore.observeMutation();
-    assert.equal(sourceStatus().state, 'unknown'); assert.equal(sourceStatus('managed').state, 'unknown');
+    assert.equal(sourceStatus().state, 'unknown'); assert.equal(sourceStatus('managed').state, 'unavailable');
     const preview = await previewModuleSource('fixture', 'local'); assert.equal(preview.plan.operations.length, 1);
     const active = readAdminMigrationOverview().active!; assert.equal(active.source, 'local'); assert.equal(active.state, 'required');
     assert.equal(active.proposedWrites, 1); assert.equal(active.world?.worldId, 'w1'); assert.equal(active.version, '1.0.0');
     assert.equal((await getUpgradeJournal().jobs()).length, 0, 'required changes cannot be hidden by empty history');
-    assert.equal(sourceStatus('managed').state, 'unknown', 'inactive source cannot inherit active evidence');
+    assert.equal(sourceStatus('managed').state, 'unavailable', 'inactive source is deferred until an explicit review');
     const zero = await previewModuleSource('fixture', 'managed'); assert.equal(zero.plan.operations.length, 0);
     assert.equal(sourceStatus('managed').state, 'up-to-date'); assert.equal(sourceStatus('managed').selectedSource, false);
     assert.equal(sourceStatus('managed').version, '2.0.0'); assert.equal(sourceStatus().state, 'required');

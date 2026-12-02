@@ -1,5 +1,12 @@
 # Releases
 
+## Unreleased
+- Scope module runtime restarts
+- Separate installation from world checks
+- Recover incomplete module installations
+- Rescan and forget missing sources
+- Preserve module state atomically
+
 ## 0.22.5
 - Close API authentication bypass
 - Enforce explicit Admin proxy trust

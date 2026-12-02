@@ -1,3 +1,4 @@
+import { run as runModuleLifecycleRecovery } from './modules/module-lifecycle-recovery.test';
 import { run as runMaintenanceNavigation } from './security/maintenance-navigation.test';
 import path from 'node:path';
 import { resolveDataDir, initDataDir } from '../../server/core/paths';
@@ -242,6 +243,7 @@ async function runAllUnitTests() {
     await runUserStore();
     await runModuleProxyMatcher();
     runModuleLifecycleState();
+    await runModuleLifecycleRecovery();
     runModuleManifestValidation();
     runModuleArtifactHealth();
     await runModuleUiHealthReport();

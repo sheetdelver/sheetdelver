@@ -1,3 +1,4 @@
+import { resetModuleRevisionsForTests } from './revisions';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SystemModuleInfo } from './types';
@@ -182,6 +183,7 @@ export {
 } from './moduleSources';
 
 export function __resetRegistryForTests() {
+    resetModuleRevisionsForTests();
     pluginMap.clear();
     adapterInstances.clear();
     lifecycleStore.version = 1;

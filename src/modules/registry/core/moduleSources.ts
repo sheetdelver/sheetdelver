@@ -1,3 +1,5 @@
+import { runModuleCommand, runModuleCommandSync } from './commands';
+import { moduleOperationAffectsWorld } from '@server/services/modules/ModuleOperationImpact';
 /**
  * Module-source operations: switch between local-dev / managed installs,
  * enable / disable per source, and expose the per-module active source map
@@ -127,7 +129,7 @@ function markActiveSourceBlocked(record: ModuleLifecycleRecord, block: SourceBlo
  * Only valid when both localDirectory and a managed directory exist.
  * Evicts the adapter cache and re-runs the registry scan so the new source takes effect immediately.
  */
-export function switchModuleSource(moduleId: string, source: ModuleSourceCategory, validateApprovedMigration?: () => void): { success: boolean; error?: string } {
+function performSwitchModuleSource(moduleId: string, source: ModuleSourceCategory, validateApprovedMigration?: () => void): { success: boolean; error?: string } {
     if (!isInitialized()) initializeRegistry();
     const id = parseModuleId(moduleId);
     if (!id) return { success: false, error: 'Invalid module ID' };
@@ -154,7 +156,7 @@ export function switchModuleSource(moduleId: string, source: ModuleSourceCategor
     const directory = source === ModuleSourceCategory.Local ? record.localDirectory : path.join(getModulesDataDir(), id);
     if (directory) {
         const info = JSON.parse(fs.readFileSync(path.join(directory, 'info.json'), 'utf8'));
-        if (discoverMigrations(directory, info, source === ModuleSourceCategory.Local)) {
+        if (moduleOperationAffectsWorld(id, { selection: true, info }) && discoverMigrations(directory, info, source === ModuleSourceCategory.Local)) {
             if (!validateApprovedMigration) return { success: false, error: 'Migration-bearing source selection requires an admin world dry-run and exact approval' };
             validateApprovedMigration();
         }
@@ -199,7 +201,7 @@ export function switchModuleSource(moduleId: string, source: ModuleSourceCategor
  *   - If source !== activeSource: only update the persisted per-source flag;
  *     the currently active source is unaffected (no switch required).
  */
-export function disableModule(moduleId: string, reason = 'Module disabled by operator', source?: ModuleSourceCategory): boolean {
+function performDisableModule(moduleId: string, reason = 'Module disabled by operator', source?: ModuleSourceCategory): boolean {
     if (!isInitialized()) initializeRegistry();
     const id = parseModuleId(moduleId);
     if (!id) return false;
@@ -247,7 +249,7 @@ export function disableModule(moduleId: string, reason = 'Module disabled by ope
  * This makes "Enable Local Dev" and "Enable Managed" single atomic operations
  * from the operator's perspective.
  */
-export function enableModule(moduleId: string, source?: ModuleSourceCategory): boolean {
+function performEnableModule(moduleId: string, source?: ModuleSourceCategory): boolean {
     if (!isInitialized()) initializeRegistry();
     const id = parseModuleId(moduleId);
     if (!id) return false;
@@ -310,3 +312,7 @@ export function getModuleActiveSources(): Record<string, ModuleSourceCategory> {
     return result;
 }
 import { discoverMigrations } from '../migrations/catalog';
+
+export const switchModuleSource: typeof performSwitchModuleSource = (...args) => runModuleCommandSync(() => performSwitchModuleSource(...args));
+export const enableModule: typeof performEnableModule = (...args) => runModuleCommandSync(() => performEnableModule(...args));
+export const disableModule: typeof performDisableModule = (...args) => runModuleCommandSync(() => performDisableModule(...args));

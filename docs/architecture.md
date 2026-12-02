@@ -832,3 +832,17 @@ Admin migration evidence includes detected versions and a recovery next step;
 bootstrap and explicit source review use the same diagnosis. Detailed notices
 render recovery text without initiating scans or writes. The module/SDK version
 resolver still honors all declared constraints; no global upper-bound bypass exists.
+
+## Module installation and activation (ADR-0079)
+
+Discovery observes source presence; lifecycle metadata preserves selection and
+enabled intent; package operations own verified file replacement; WorldBootstrapper
+owns serving adapters and world admission. One command boundary serializes package
+changes and activation without gating normal reads for unrelated modules. Package
+receipts recover interrupted file/metadata operations independently of the world
+migration journal. Rescans preserve unchanged adapters; previously imported changed
+code requests a supervised restart on relevant activation. Admin rescan/forget
+projects these responsibilities without deleting source files or migration history.
+
+See [Module lifecycle](MODULE_LIFECYCLE.md) for the decision table, recovery and
+limitations. Existing SDK/API versions and environment boundaries remain unchanged.

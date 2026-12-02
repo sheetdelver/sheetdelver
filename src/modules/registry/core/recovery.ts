@@ -1,3 +1,4 @@
+import { runModuleCommand, runModuleCommandSync } from './commands';
 import fs from 'node:fs';
 import path from 'node:path';
 import { requireModuleId } from '@shared/security/moduleId';
@@ -8,7 +9,7 @@ import { getLifecycleStateFilePathOverride } from './internals';
 import { refreshRegistry } from './bootstrap';
 
 /** Remove discovery metadata only. Present directories and managed history are untouched. */
-export function forgetUnavailableLocalModule(moduleId: string): string[] {
+function performForgetUnavailableLocalModule(moduleId: string): string[] {
     const id = requireModuleId(moduleId);
     const root = getLocalModulesDir();
     if (root && fs.existsSync(path.join(root, id))) {
@@ -36,3 +37,5 @@ export function forgetUnavailableLocalModule(moduleId: string): string[] {
     saveLifecycleStore(store, file);
     return refreshRegistry();
 }
+
+export const forgetUnavailableLocalModule: typeof performForgetUnavailableLocalModule = (...args) => runModuleCommandSync(() => performForgetUnavailableLocalModule(...args));

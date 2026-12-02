@@ -77,7 +77,7 @@ export function loadArtifactStore(
         for (const [id, artifact] of Object.entries(parsed.artifacts)) {
             if (!isValidArtifact(artifact) || artifact.moduleId !== id) throw new Error('Invalid artifact record');
         }
-        const verifications = parsed.verifications ?? {};
+        const verifications = parsed.verifications === undefined ? {} : parsed.verifications;
         if (typeof verifications !== 'object' || !verifications || Array.isArray(verifications)) throw new Error('Invalid verifications');
         for (const [id, verification] of Object.entries(verifications)) {
             if (!isValidVerification(verification) || verification.moduleId !== id) throw new Error('Invalid verification');

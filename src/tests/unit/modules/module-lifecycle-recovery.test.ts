@@ -1,3 +1,11 @@
+import * as tar from 'tar';
+import { fixture } from '../world/module-world-migrations.test';
+import { applyLocalModuleArchive, dryRunLocalModuleArchive } from '@modules/registry/core/archiveOperations';
+import { recoverPackageTransaction } from '@modules/registry/persistence/packageTransaction';
+import { worldStateStore } from '@server/core/world/WorldStateStore';
+import { affectsWorld } from '@server/services/modules/ModuleOperationImpact';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,9 +17,9 @@ import { adapterInstances, setInitialized, pluginMap } from '@modules/registry/c
 import { forgetUnavailableLocalModule } from '@modules/registry/core/recovery';
 import { loadLifecycleStore } from '@modules/registry/lifecycle/lifecycle';
 import { loadArtifactStore } from '@modules/registry/distribution/artifactStore';
-import { ModuleRevisionRestartRequired } from '@modules/registry/core/revisions';
+import { ModuleRevisionRestartRequired, moduleRevision } from '@modules/registry/core/revisions';
 
-export async function run() {
+async function runScenario() {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-lifecycle-recovery-'));
     const previous = { ...process.env };
     try {
@@ -42,6 +50,53 @@ export async function run() {
         assert.equal(loadLifecycleStore(process.env.SHEET_DELVER_MODULE_STATE_FILE).modules.dormant, undefined);
         assert.equal(await getAdapter('running'), running);
         assert.throws(() => forgetUnavailableLocalModule('running'), /still exists/);
+        const impact = { systemId: 'running-alias', modules: [
+            { id: 'running', aliases: ['running-alias'], source: 'local' as const, enabled: true, dependencies: ['dependency'] },
+            { id: 'dependency', source: 'managed' as const, enabled: true },
+        ] };
+        assert.equal(affectsWorld(impact, 'running', { source: 'managed' }), false);
+        assert.equal(affectsWorld(impact, 'running', { source: 'managed', selection: true }), true);
+        assert.equal(affectsWorld(impact, 'dependency', { source: 'managed' }), true);
+        assert.equal(affectsWorld(impact, 'other'), false);
+        assert.equal(affectsWorld({ ...impact, systemId: undefined }, 'running'), false);
+
+        // A real migration-bearing archive installs without contacting the unrelated world.
+        worldStateStore.seed({ world: { id: 'test-world' }, system: { id: 'running', version: '1.0.0' } } as any);
+        const source = path.join(root, 'candidate');
+        const candidate = fixture(source);
+        candidate.info.manifest = { logic: 'dist/logic.js', ui: 'dist/ui.js' };
+        fs.writeFileSync(path.join(source, 'info.json'), JSON.stringify(candidate.info));
+        fs.mkdirSync(path.join(source, 'dist'));
+        fs.writeFileSync(path.join(source, 'dist/logic.js'), 'export default class Adapter {}');
+        fs.writeFileSync(path.join(source, 'dist/ui.js'), 'export default {}');
+        const archivePath = path.join(root, 'candidate.tgz');
+        tar.create({ cwd: source, file: archivePath, gzip: true, sync: true }, fs.readdirSync(source));
+        const preview = await dryRunLocalModuleArchive('install', { archivePath });
+        assert.equal(preview.wouldProceed, true, preview.blockingReasons.join('; '));
+        assert.equal(preview.migration, undefined, 'installation does not check an unrelated world');
+        const installed = await applyLocalModuleArchive('install', { archivePath });
+        assert.equal(installed.success, true, installed.error);
+        assert.equal(installed.restartRequired, false);
+        assert.equal(await getAdapter('running'), running);
+
+        // Simulate a process stopping after promotion and one metadata write.
+        const transactionDirectory = path.join(root, 'dist/archives/.module-install-recovery');
+        fs.mkdirSync(transactionDirectory, { recursive: true });
+        const target = path.join(root, 'modules/fixture');
+        const previousRevision = moduleRevision(target, true);
+        fs.renameSync(target, path.join(transactionDirectory, 'previous'));
+        fs.mkdirSync(target);
+        fs.writeFileSync(path.join(target, 'partial.txt'), 'new incomplete package');
+        const state = JSON.parse(fs.readFileSync(process.env.SHEET_DELVER_MODULE_STATE_FILE!, 'utf8'));
+        const artifacts = JSON.parse(fs.readFileSync(process.env.SHEET_DELVER_MODULE_ARTIFACT_FILE!, 'utf8'));
+        fs.writeFileSync(path.join(root, 'modules/package-transaction.json'), JSON.stringify({ version: 1, moduleId: 'fixture', transactionDirectory,
+            stagedDirectory: path.join(transactionDirectory, 'module'), originalPresent: true, previousRevision, committed: false, lifecycle: state, artifacts }));
+        fs.writeFileSync(process.env.SHEET_DELVER_MODULE_STATE_FILE!, '{interrupted');
+        recoverPackageTransaction();
+        assert.ok(fs.existsSync(path.join(target, 'info.json')));
+        assert.equal(fs.existsSync(path.join(target, 'partial.txt')), false);
+        assert.deepEqual(loadLifecycleStore(process.env.SHEET_DELVER_MODULE_STATE_FILE), state);
+        assert.deepEqual(loadArtifactStore(process.env.SHEET_DELVER_MODULE_ARTIFACT_FILE), artifacts);
         fs.writeFileSync(process.env.SHEET_DELVER_MODULE_STATE_FILE!, '{broken');
         assert.throws(() => loadLifecycleStore(process.env.SHEET_DELVER_MODULE_STATE_FILE), /Cannot read module state/);
         assert.equal(fs.readFileSync(process.env.SHEET_DELVER_MODULE_STATE_FILE!, 'utf8'), '{broken');
@@ -51,9 +106,14 @@ export async function run() {
         for (const key of ['SHEET_DELVER_LOCAL_MODULES', 'SHEET_DELVER_MODULE_STATE_FILE', 'SHEET_DELVER_MODULE_ARTIFACT_FILE']) {
             if (previous[key] === undefined) delete process.env[key]; else process.env[key] = previous[key];
         }
+        worldStateStore.clear();
         adapterInstances.clear(); pluginMap.clear(); setInitialized(false); __resetDataDirForTests();
         fs.rmSync(root, { recursive: true, force: true });
     }
     console.log('module-lifecycle-recovery.test.ts passed');
 }
-if (process.argv[1]?.endsWith('module-lifecycle-recovery.test.ts')) run().catch(error => { console.error(error); process.exitCode = 1; });
+export async function run() {
+    const child = spawnSync(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url)], { encoding: 'utf8', env: { ...process.env, SD_LIFECYCLE_SCENARIO: '1' } });
+    assert.equal(child.status, 0, child.stdout + child.stderr);
+}
+if (process.argv[1]?.endsWith('module-lifecycle-recovery.test.ts')) (process.env.SD_LIFECYCLE_SCENARIO ? runScenario() : run()).catch(error => { console.error(error); process.exitCode = 1; });
