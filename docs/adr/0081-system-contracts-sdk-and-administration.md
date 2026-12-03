@@ -1,6 +1,6 @@
 # ADR-0081: System contracts, SDK capabilities and administration
 
-**Status:** Implemented — C0–C7 local checkpoints complete; operator review and coordinated publication pending
+**Status:** Implemented — C0–C7 and selected operator acceptance complete; remote CI and coordinated publication pending
 **Date:** 2026-12-02
 
 ---
@@ -338,7 +338,7 @@ isolated data/config and local test services; never default production-connected
 - [x] C6 cleanup/settings investigation; reuse bounded tools, no broad purge selected.
 - [x] C7 system adoption, public guides, isolated integration checks and release matrix.
 - [x] Automated local live Admin recovery and provider/content checks.
-- [ ] User review of shared presentation and optional-provider installation scenarios.
+- [x] User review of selected shared presentation and optional-provider installation scenarios; acceptance boundaries recorded below.
 - [ ] Separately authorized coordinated publication and remote CI.
 
 The original planning baseline used read-only source inspection and isolated packaging
@@ -1043,3 +1043,52 @@ error with Operation not found. That module-owned follow-up remains open; this C
 correction does not change uncertain-write recovery behavior. Authoring and
 architecture guides document identity projection; API/UI/manifest/configuration
 contracts are unchanged.
+
+## Implementation closeout — December 3, 2026
+
+This is the current acceptance summary; earlier pending observations above are
+dated checkpoints. The operator confirmed provider installation/activation and
+automatic recognition, inactive system toggles without unrelated reloads, world
+switching and stale Actor-route cleanup, direct editor save/cancel, linked dice,
+Shadowdark treasure/monster tools and artwork, D&D condition badges and numeric
+exhaustion, and successful addition of the selected DMG Amulet of the Planes.
+Native status-image rendering/fallback retains its isolated browser evidence;
+this is not blanket acceptance of every native condition or paid-book behavior.
+
+Boolean versus leveled interpretation remains system-owned. The SDK transports
+bounded read-only presentation, including a formatted label such as Exhaustion 2;
+no generic condition counter, editing API or rules inference is introduced.
+
+Final local checks pass on Node24.22.3: full Core unit/client and integration
+suites, ESLint, TypeScript, isolated production build with a credential-free CI
+fixture, and production dependency audit (zero vulnerabilities). D&D's complete
+nine tooling/84 source suites and explicit 538-file type check pass. Previously
+recorded four-system candidate packaging/adoption and browser evidence remain
+applicable; no native writes were added for closeout. Remote Node22 CI has not run.
+
+The final integration run exposed one stale fixture: its simulated Foundry
+bootstrap omitted packs that the test had seeded directly into Core. The current
+catalog replacement correctly removed those missing packs. The fixture now
+advertises its packs in the upstream snapshot; all 29 corrective, 27 maintenance,
+11 attention cases and the remaining integration suites pass without weakening
+production exclusion or migration checks.
+
+Security review of changed boundaries retained Admin rate limiting/authentication/
+CSRF, revision-fenced selections, caller pack checks after awaits, detailed Actor
+status access, bounded static artwork paths and confined migration imports.
+No additional security defect was identified in this review; this is not an
+independent penetration-test claim. No source/configuration credentials were copied.
+
+MODULE_AUTHORING documents derived UUID lookup and status presentation ownership;
+architecture, this ADR and its index reflect final behavior. MODULE_MANIFEST, API,
+UI, CONFIGURATION, CONTRIBUTING, GETTING_STARTED, README and RELEASING were checked
+against current exports and require no additional closeout change. All 210 checked
+local documentation links and ADR metadata pass. No screenshot embeds changed.
+
+Remaining selected work is remote review/CI and separately authorized publication:
+Core0.24.0 first, then integrations requiring it. Application metadata remains
+0.23.0; SDK3.8→3.9, module-api1.7→1.8, UI3.6→3.7 and unchanged roll1.0 are the final
+baseline-to-release contract changes. No versions, tags or remote refs changed.
+D&D recovery-dialog refinement and outstanding effect/rule work stay module-owned;
+the broader dependency graph, additional cleanup and parked experiments remain
+deferred. This ADR is implemented and operator-accepted, not yet published.

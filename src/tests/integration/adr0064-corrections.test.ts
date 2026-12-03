@@ -163,7 +163,8 @@ export async function host(root: string) {
         foundry: { host: 'offline.invalid', protocol: 'http', port: 30000, username: 'service' } }));
     await loadConfig();
     const users = [{ _id: 'service', name: 'service', role: 4 }];
-    const data = { world: { id: 'w1' }, system: { id: 'fixture', version: '1.0.0' }, release: { generation: 14, build: '367' }, users, userId: 'service' };
+    const data = { world: { id: 'w1' }, system: { id: 'fixture', version: '1.0.0' }, release: { generation: 14, build: '367' }, users, userId: 'service',
+        packs: [] as Array<{ id: string; type: string; packageType: string }> };
     worldStateStore.seed(data);
     const source = { hp: 1, fixed: true, variant: false, fail: '', reads: [] as string[], writes: [] as string[], onRead: undefined as ((type: string) => void) | undefined };
     class Wire extends CoreSocket {
@@ -408,7 +409,11 @@ async function packHost(root: string) {
     fs.writeFileSync(path.join(directory, 'verify.cjs'), `module.exports=({target,references})=>({valid:target.source.system.fixed===${value}})`);
     const wire = { value: 10, barrier: undefined as (() => Promise<void>) | undefined };
     for (const packId of ['system.references', 'system.barrier']) {
-        compendiumStore.setPackMetadata(packId, { id: packId, type: 'Actor', packageType: 'system' });
+        const metadata = { id: packId, type: 'Actor', packageType: 'system' };
+        // Full recovery replaces the observed catalog. Model these packs in
+        // the native snapshot too, not only in a pre-seeded host cache.
+        current.data.packs.push(metadata);
+        compendiumStore.setPackMetadata(packId, metadata);
         compendiumStore.setPackIndex(packId, compendiumStore.getPackMetadata(packId)!, [{ _id: 'ref', name: 'Cached reference' }]);
     }
     const original = current.transport.emitSocketEvent.bind(current.transport);

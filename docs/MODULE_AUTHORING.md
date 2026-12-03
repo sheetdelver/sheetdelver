@@ -435,6 +435,11 @@ nonempty plain-text `label` (up to 80 characters). Optional choices:
 | `tone` | `neutral`, `success`, `attention`, `danger` |
 | `display` | `badge` (visible label, default), `indicator` (compact icon with accessible label) |
 
+The integration determines active states and numeric levels, and formats labels
+such as `Poisoned` or `Exhaustion 2`. Core renders the supplied presentation; it does
+not infer boolean/numeric condition types, rule limits or effect consequences.
+This is a read-only status contract, not a shared counter or condition editor.
+
 Return entries in display order; Core keeps at most eight unique valid IDs. It
 ignores unknown presentation fields and uses safe defaults for unsupported choices.
 Core owns theme, markup and accessibility. Optional `img` (SDK 3.9 / UI 3.7)
