@@ -20,6 +20,7 @@ export async function run() {
     await runUndeclaredButPresentPackReadableByUuid();
     await runFailClosedForOtherSystem();
     await runNoNameCacheFallback();
+    await runDerivedUuidLookup();
     console.log('  - Module context compendium packs: all checks passed');
 }
 
@@ -36,7 +37,6 @@ async function createSeededStore(): Promise<CompendiumStore> {
     await store.setPackRows('synthetic-module', 'synthetic.items', [
         {
             _id: 'torch',
-            uuid: 'Compendium.synthetic.items.Item.torch',
             name: 'Torch',
             type: 'Gear',
         },
@@ -44,11 +44,35 @@ async function createSeededStore(): Promise<CompendiumStore> {
     await store.setPackRows('synthetic-module', 'synthetic.tables', [
         {
             _id: 'talents',
-            uuid: 'Compendium.synthetic.tables.RollTable.talents',
             name: 'Talents',
         },
     ]);
     return store;
+}
+
+async function runDerivedUuidLookup() {
+    const store = await createSeededStore();
+    // Native persisted sources have _id, not the derived document UUID. A
+    // list-produced identity must resolve back to that exact pack/source.
+    const reader = await createScopedCompendiumPacks('synthetic-module', {
+        packStore: store,
+        getCompendiumPackScope: () => itemOnlyScope(),
+    });
+    const [listed] = await reader.findAll('Item');
+    const uuid = String(listed.uuid);
+    assert.equal(uuid, 'Compendium.synthetic.items.Item.torch');
+    assert.deepEqual(await reader.getById('Item', uuid), listed);
+    assert.deepEqual(await reader.findOne('Item', { uuid }), listed);
+    assert.equal((await store.getPackRows('synthetic-module', 'synthetic.items'))?.[0].uuid, undefined,
+        'lookup must not modify stored sources');
+    assert.equal(await reader.getById('Item', 'Compendium.synthetic.tables.Item.torch'), null,
+        'same document ID cannot resolve from a different pack');
+    assert.equal(await reader.getById('Item', 'Compendium.synthetic.items.Actor.torch'), null,
+        'different UUID document type does not match');
+    assert.equal(await store.getById('synthetic-module', 'Item', uuid, { packIds: ['synthetic.tables'] }), null,
+        'explicit query scope still applies');
+    store.excludePack('synthetic.items', 'not-selected');
+    assert.equal(await reader.getById('Item', uuid), null, 'exclusions still hide cached UUIDs');
 }
 
 function itemOnlyScope(): CompendiumPackScope {

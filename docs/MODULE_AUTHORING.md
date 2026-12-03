@@ -1326,6 +1326,10 @@ Admin selections affect hydration and the existing `runtime.compendium.findAll`,
 Use these readers instead of copying category defaults into private pack lists.
 Request runtimes still filter by current native pack permission. Fully qualified
 UUIDs keep their original identity and cannot bypass an exclusion.
+Core derives missing `uuid` and `pack` fields from the cached pack context before
+query matching. A UUID returned by `findAll` can therefore be used with `getById`
+or `findOne({ uuid })` without requiring those derived fields in native stored
+documents. Cached source rows are not modified.
 
 Handle empty/failed optional content and use `onWorldContextChanged` to rebuild any
 module-owned prepared context after recovery. Do not keep stale rows as a fallback.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Resolve derived compendium identities
 - Support native status artwork
 
 - Reset cross-world player routes

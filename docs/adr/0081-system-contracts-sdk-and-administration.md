@@ -1019,3 +1019,27 @@ paths with its existing0.24.0/UI3.7 requirement; no floor increase. Core publica
 still precedes module publication. Authoring, manifest, API, UI and architecture
 now document images and rejection/fallback behavior. Configuration, CONTRIBUTING,
 README and RELEASING are unchanged; no screenshot embeds are affected.
+
+### Cached item lookup correction — December 3
+
+Operator selection of DMG Amulet of the Planes exposed a Core read inconsistency:
+list results derived a canonical UUID, but query matching ran against the native
+source before that derivation. Native cached documents lack the persisted UUID,
+so the add request reported Item unavailable before any command was journaled or
+dispatched. CompendiumStore now matches the same derived identity it returns in
+lists. No cache rewrite, native fetch, permission relaxation or contract bump.
+
+The maintained SDK reader fixture now uses native-shaped rows without UUIDs;
+it failed before the correction and passes afterward. Store, scoped-reader and
+content-selection integration checks cover exclusions, query scope, missing packs,
+document type mismatch and unchanged cached sources. A separate read-only check of
+the operator's cached Amulet source passed through the actual Core reader and D&D
+command into an in-memory create/readback fixture; repeated operation ID produced
+only one simulated write. This is not native inventory-write acceptance.
+
+The operator deferred D&D recovery-dialog refinement: pre-command failures retain
+a client operation reference and a subsequent status request obscures the original
+error with Operation not found. That module-owned follow-up remains open; this Core
+correction does not change uncertain-write recovery behavior. Authoring and
+architecture guides document identity projection; API/UI/manifest/configuration
+contracts are unchanged.

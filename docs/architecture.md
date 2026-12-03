@@ -890,6 +890,10 @@ Optional content categories resolve through a bounded Core preference file scope
 instance/world/integration. The same effective declaration feeds bootstrap, recovery,
 pack-change refresh and runtime query scopes. CompendiumStore remains the exclusion
 owner; fresh full documents pass category structural checks before publication.
+Its query surface derives missing pack/UUID identity before matching, so native
+stored documents without a persisted UUID resolve consistently in lists and
+individual reads. This projection does not mutate cached source rows or bypass
+current exclusions, query scope or caller authorization.
 Stale optional intent is quarantined with Admin diagnostics, without changing required
 inputs. ContentSelectionService fences saves and delegates to existing world recovery;
 it is not a second bootstrap, registry or observer. Source/world/preference revisions,

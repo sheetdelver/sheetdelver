@@ -508,8 +508,11 @@ export class CompendiumStore {
             const rows = await this.getPackRows(systemId, packId);
             if (!rows) continue;
             for (const document of rows) {
-                if (!matchesQuery(document, query)) continue;
-                results.push(stampPackIdentity(document, packId, type));
+                // UUID is derived from pack context, not persisted in native
+                // _source. Query the same identity that list consumers receive.
+                const identified = stampPackIdentity(document, packId, type);
+                if (!matchesQuery(identified, query)) continue;
+                results.push(identified);
             }
         }
 
