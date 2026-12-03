@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Clarify inactive system readiness
 - Respect native snapshot cooldowns
 - Select supported world content
 - Stage explicitly linked dice

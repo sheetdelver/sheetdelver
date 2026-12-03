@@ -881,3 +881,16 @@ No native characters, packages, permissions or migration data were modified.
 This verifies the absent-provider recovery path, not installation/activation of a
 previously absent Foundry package or gameplay parity for every system. User review,
 remote CI and coordinated publication remain separate.
+
+
+## Installed-card clarification after user review
+
+The user found repeated "World check deferred" blocks misleading on disabled and
+incompatible sources. Installed cards now show source-specific compatibility errors
+or the applicable inactive reason directly. Only the relevant active source shows
+its world-data check; source evidence remains accessible in Details. The global
+empty state explains both connection and enablement requirements. This changes
+presentation only, with no gate, source-selection or compatibility relaxation.
+Actual local Admin desktop/phone checks pass without page errors or horizontal
+overflow; existing renderer regressions verify retained active migration warnings
+and escaped compatibility errors. Typing and focused component lint pass.

@@ -32,7 +32,7 @@ import ErrorState from './ui/ErrorState';
 import Drawer from './ui/Drawer';
 import { useAdminRuntimeRestart } from '../context/AdminRuntimeRestartContext';
 import { useAdminMigration } from '../context/AdminMigrationContext';
-import { MigrationSourceStatus } from './MigrationAttentionNotice';
+import { InstalledSourceReadiness } from './MigrationAttentionNotice';
 import type { AdminMigrationStatus } from '@shared/types/adminMigration';
 import { useSearchParams } from 'next/navigation';
 
@@ -364,11 +364,14 @@ function ModuleCard({
     const blockedByOther = !sourceEnabled && otherSourceEnabled;
     const isBlocked = status === ModuleLifecycleStatus.Errored || status === ModuleLifecycleStatus.Incompatible;
     const isEffectivelyEnabled = sourceEnabled && !isBlocked;
+    const matchesWorld = !!activeSystemId
+        && (mod.supportedSystems ?? [mod.moduleId]).some(id => id.toLowerCase() === activeSystemId.toLowerCase());
+    const errors = [...new Set(entry.validation?.diagnostics?.filter(row => row.severity === 'error').map(row => row.message) ?? [])];
+    if (!errors.length && entry.reason) errors.push(entry.reason);
 
     // This card is "Active" (operative) when its module matches the connected world's
     // system, this card's source is the active one, and it is enabled (ADR-0030 UX-6).
-    const isActive = !!activeSystemId
-        && (mod.supportedSystems ?? [mod.moduleId]).some(id => id.toLowerCase() === activeSystemId.toLowerCase())
+    const isActive = matchesWorld
         && isEffectivelyEnabled
         && (cardSource === undefined || cardSource === mod.activeSource);
 
@@ -451,7 +454,6 @@ function ModuleCard({
                         key={mod.contentSelections.revision} review={mod.contentSelections} onSave={onSaveContent} busy={operationInProgress} />}
 
                     {/* Health */}
-                    {cardSource && cardSource !== mod.activeSource && <p className="mt-2 text-sm font-semibold">Inactive {cardSource} source — {mod.activeSource ?? 'another source'} is selected</p>}
                     {health && health.errorCount > 0 && (
                         <div className="mt-1 flex items-center gap-1 text-xs text-[var(--admin-danger-text)]">
                             <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -501,8 +503,9 @@ function ModuleCard({
                     )}
                 </div>
             </div>
-            <div className="mt-3">{entry.migration ? <MigrationSourceStatus status={entry.migration} onReview={onOpenDetail} />
-                : <p className="text-sm text-[var(--admin-text-muted)]">Migration readiness unavailable — lifecycle status is not a data check.</p>}</div>
+            <div className="mt-3"><InstalledSourceReadiness blocked={isBlocked} errors={errors} enabled={sourceEnabled}
+                selectedSource={!cardSource || cardSource === mod.activeSource} activeSystemId={activeSystemId}
+                matchesWorld={matchesWorld} status={entry.migration} onReview={onOpenDetail} /></div>
         </div>
     );
 }

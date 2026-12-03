@@ -413,7 +413,12 @@ refresh/check action. It suppresses the shared notice to avoid duplication.
 Detailed status shows the native system version/Foundry generation and **How to
 resolve** when recovery guidance is available. Version restrictions identify the
 declared range and module-update/reconnect steps; they do not imply damaged data.
-The Installed panel and source migration cards are disclosures: routine states
+Inactive installed cards show the immediate source reason: disabled, another source
+selected, no connected world, or another native system. Incompatible/error cards
+show source-specific validation messages directly. They do not display a generic
+"world check deferred" block. Detailed source evidence remains in Details; the
+active source retains actionable migration checks.
+The Installed panel and active source migration cards are disclosures: routine states
 start collapsed with a compact status summary; required, blocked, in-progress and
 recovery states start expanded. Administrators can toggle either with pointer or
 keyboard. Stable polls preserve manual choices; a changed state or world/source
