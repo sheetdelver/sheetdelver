@@ -8,6 +8,11 @@ export const SHA256_INTEGRITY_PATTERN = /^sha256:[a-f0-9]{64}$/;
 
 export interface ModuleReleaseMetadata {
     id: string;
+    kind?: SystemModuleInfo['kind'];
+    foundry?: SystemModuleInfo['foundry'];
+    aliases?: string[];
+    compendiumPacks?: SystemModuleInfo['compendiumPacks'];
+    dashboardStatus?: boolean;
     title: string;
     version: string;
     compatibility?: SystemModuleInfo['compatibility'];
@@ -92,6 +97,11 @@ function validateReleaseMetadata(value: unknown): string[] {
 
     const shape = validateModuleInfoShape({
         id: candidate.id,
+        kind: candidate.kind,
+        foundry: candidate.foundry,
+        aliases: candidate.aliases,
+        compendiumPacks: candidate.compendiumPacks,
+        dashboardStatus: candidate.dashboardStatus,
         title: candidate.title,
         compatibility: candidate.compatibility,
         permissions: candidate.permissions,
@@ -178,6 +188,11 @@ export function createModuleReleaseManifest(
             id: moduleId,
             title: info.title,
             version: info.version,
+            ...(info.kind ? { kind: info.kind } : {}),
+            ...(info.foundry ? { foundry: info.foundry } : {}),
+            ...(info.aliases ? { aliases: info.aliases } : {}),
+            ...(info.compendiumPacks ? { compendiumPacks: info.compendiumPacks } : {}),
+            ...(info.dashboardStatus !== undefined ? { dashboardStatus: info.dashboardStatus } : {}),
             ...(info.compatibility ? { compatibility: info.compatibility } : {}),
             ...(info.permissions ? { permissions: info.permissions } : {}),
             ...(info.dependencies ? { dependencies: info.dependencies } : {}),

@@ -15,6 +15,156 @@ described below.
 
 ---
 
+## Native system prerequisites
+
+SDK **3.9.0 / module-api 1.8.0** adds explicit system declarations:
+
+```json
+{
+  "id": "my-integration",
+  "kind": "system",
+  "foundry": {
+    "systems": [{ "id": "native-system", "minimumVersion": "4.1.2" }],
+    "modules": {
+      "required": [{ "id": "rules-provider", "purpose": "Required rules content" }],
+      "optional": [{ "id": "art-provider", "purpose": "Additional portraits", "referenceURL": "https://example.org/art" }]
+    }
+  },
+  "compatibility": {
+    "coreVersion": ">=0.24.0",
+    "apiContracts": { "module-api": ">=1.8.0 <2.0.0" }
+  }
+}
+```
+
+This fragment complements the required title and entry points. New scaffolds use
+`kind: "system"`; review the native ID rather than assuming it equals your package
+ID. `foundry.systems` is a nonempty list of alternatives. Only the active matching
+system is checked. Explicit declarations replace `id`/`aliases` for native matching;
+legacy manifests without these fields keep ID/alias matching. Native system matching
+is case-insensitive, while native module IDs preserve their exact package identity.
+
+Each list is bounded to 64 entries and rejects duplicates; a native module cannot
+be both required and optional. Entries accept `id`, optional `minimumVersion`,
+`purpose` (up to 512 characters) and `referenceURL` (HTTP/S without credentials).
+The minimum accepts one to four numeric components, such as `2.3` or `4.1.2`.
+There is no upper cap. Unknown/custom versions cannot satisfy an explicit minimum;
+without a minimum, a known enabled package does not need version ordering.
+Reference URLs are operator guidance, never automatic fetch/install instructions.
+
+Installing or enabling an integration in Setup or an unrelated world is allowed.
+Runtime use requires a matching native system and available required packages.
+Missing, disabled, below-minimum and unknown prerequisites have distinct Admin
+messages. Core's generic support remains available when prerequisites prevent the
+custom integration from running; existing approved maintenance is never waived.
+Optional absence does not block base support. Package changes are observed through
+the existing world connection/recovery lifecycle, not another poller. No additional
+packs are ingested merely because a provider is declared.
+
+One enabled integration may own a native system. Enable preflight reports overlap;
+ambiguous persisted state uses Core fallback rather than choosing the first entry.
+Native prerequisites do not auto-enable integrations or install native packages.
+Activation uses live Foundry data; imported offline world/user metadata is not a
+prerequisite. Core seeds user identity and document Stores, hydrates declared
+content and invokes the adapter through the existing bootstrap owner. Authoring
+must not add a parallel importer or native transport to perform that work.
+New declarations require an explicit module-api lower bound of **1.8.0** or later
+so older hosts reject the package instead of ignoring its prerequisites. Other
+optional SDK features do not require this floor on unchanged legacy manifests.
+
+Nonempty `dependencies` is a deprecated legacy SheetDelver-package relationship;
+it is rejected for `kind: "system"`. Do not place native package IDs in that array.
+`conflicts` still names incompatible SheetDelver packages. Plugin kind/execution is
+not supported. Existing URLs, CLI names, package IDs and storage paths are unchanged.
+
+
+## Declared content availability
+
+Keep `compendiumPacks.packs` as the single explicit hydration list. Native package
+requirements do not load their packs automatically. New system manifests can link
+a pack to a declared provider and choose its availability policy:
+
+```json
+{
+  "id": "shadowdark-community-content.items",
+  "type": "Item",
+  "hydrate": true,
+  "provider": { "kind": "module", "id": "shadowdark-community-content" },
+  "availability": "supplemental",
+  "purpose": "Additional treasure choices"
+}
+```
+
+The provider must appear in `foundry.systems` or `foundry.modules`, and the pack's
+namespace must match that provider. `essential` stops preparation if its provider,
+pack, document type or fresh read is unavailable. `supplemental` excludes the pack
+and allows base preparation to continue. A required provider may have supplemental
+packs; an optional provider can contain a pack essential to a particular integration.
+Choose deliberately: an essential pack is not made optional by its provider label.
+
+Omitting the new fields preserves the legacy policy: absent packs are skipped;
+failed reads of present packs stop preparation. New policy fields require the
+explicit system contract (module-api 1.8.0). Declarations are bounded and validated;
+duplicate packs, undeclared providers and unsafe field paths fail validation.
+
+Excluded content cannot appear in cached queries, discovery, qualified UUID reads
+or live UUID fallback. Restoration requires a successful fresh read; persisted rows
+are never proof of availability. Foundry permissions still control each caller's
+access. Admin shows provider/content diagnostics and can recheck the selected
+world through normal recovery, without a process restart or new migration approval.
+Package installation/enablement remains a Foundry operation. This does not grant
+entitlements, execute provider scripts, ingest undeclared content, or offer arbitrary
+Admin pack substitution.
+
+### Supported content categories
+
+SDK 3.9.0 / module-api 1.8.0 adds optional `compendiumPacks.categories`. A category
+names finite candidate packs from the same `packs` declaration, with a label,
+document type, defaults and a structural schema. Every candidate must be fully
+hydrated, provider-linked and `supplemental`; a pack can belong to only one category.
+Essential and legacy packs cannot be substituted or disabled through these choices.
+Providers still need their explicit `foundry` declaration. For example, after
+declaring both supported Item packs, a category could be:
+
+```json
+{
+  "id": "gear",
+  "label": "Equipment",
+  "type": "Item",
+  "mode": "alternative",
+  "packs": ["your-system.gear", "your-content.gear"],
+  "defaults": ["your-system.gear"],
+  "schema": {
+    "documentTypes": ["equipment", "weapon"],
+    "requiredFields": [
+      { "path": "name", "type": "string" },
+      { "path": "system", "type": "object" }
+    ]
+  }
+}
+```
+
+Use native subtype names and field shapes appropriate to your system; this example
+does not establish compatibility with an arbitrary pack. `additional` unions choices
+with defaults; `alternative` replaces category defaults and allows an empty choice.
+An absent override uses defaults. Candidates not selected are excluded until selected
+and freshly hydrated. Each fresh document must satisfy all required paths/types and
+the optional `documentTypes` list before any rows are published. One bad row excludes
+the whole supplemental pack; an empty pack is valid. This checks structure, not
+native hooks or equivalent game rules. Canonical UUIDs are never rewritten.
+
+Limits: 32 categories; 128 unique candidates per category; 1–32 required fields;
+optional 1–64 native subtypes. Field types are `string`, finite `number`, `boolean`,
+non-null `object` or `array`. Prototype paths and unknown category/schema properties
+are rejected. Labels are plain text, up to 80 characters. Pack declaration limits
+still apply. No categories means existing pack behavior is unchanged.
+
+Admin choices are separate Core preferences scoped to instance/world/integration.
+Removed saved candidates exclude the affected optional category and prompt review;
+they never waive essential inputs or silently select an unrelated replacement.
+Only current, supported categories are submitted when an Admin saves reviewed choices.
+
+
 ## Operating Modes
 
 The UI manifest can export optional `theme` and `componentStyles` with SDK
@@ -72,7 +222,7 @@ my-system-1.2.0.sha256
 ```
 
 The JSON file uses schema `sheet-delver-release.v1`. Compatibility,
-permissions, dependencies, and conflicts are generated from `info.json`; the
+permissions, system kind/native prerequisites, dependencies, and conflicts are generated from `info.json`; the
 release manifest intentionally contains no self-asserted trust tier. Its
 `artifact.url` is the sibling archive filename and its `artifact.integrity`
 contains the SHA-256 digest:
@@ -315,6 +465,8 @@ for posting recorded rolls without changing the display-summary contract.
 |---|---|---|
 | `id` | Yes | Lowercase system identifier. It should match Foundry's system id. |
 | `title` | Yes | Human-readable display name. |
+| `kind` | New manifests | `system`; absent retains legacy behavior. Plugins are unsupported. |
+| `foundry` | With `kind` | Native system alternatives and required/optional modules; see above. |
 | `version` | No | Module version string. |
 | `experimental` | No | Marks the module as experimental for registry tooling. |
 | `manifest.ui` | Yes | UI manifest entry path relative to the module root. |
@@ -323,18 +475,20 @@ for posting recorded rolls without changing the display-summary contract.
 | `compatibility.coreVersion` | No | SemVer range for the SheetDelver host version. |
 | `compatibility.apiContracts` | No | SemVer ranges for named SDK contract versions. |
 | `compendiumPacks.packs` | No | Compendium packs the host should index, optionally hydrate, and expose through `runtime.compendium`. |
+| `compendiumPacks.categories` | No | Supported optional pack choices with defaults and structural checks; module-api 1.8.0. |
 | `settings` | No | Client setting declarations consumed by `useModuleSettings()`. |
 | `combatTracking.attributes` | No | Suggested read-only GM Combat Manager stats from prepared Actor paths. GM world/module selection overrides these defaults. |
+| `dashboardStatus` | No | `true` enables optional status entries (including validated native artwork paths) from `getActorCardData`. Absent/false produces no status UI. |
 | `trust.tier` | No | `first-party`, `verified-third-party`, or `unverified`. |
 | `permissions` | No | Operator-facing declarations for requested capabilities. These do not grant privileges. |
-| `aliases` | No | Alternate module/system ids used for lookup compatibility. |
-| `dependencies` | No | Module ids this module depends on. |
+| `aliases` | No | Legacy native matching aliases, ignored when `foundry.systems` is explicit. |
+| `dependencies` | No | Deprecated legacy package dependencies; nonempty values are forbidden for explicit systems. |
 | `conflicts` | No | Module ids this module cannot run alongside. |
 | `package.include` | No | Extra files or directories to include in packaged artifacts. |
 | `compiledStyles` | No | Reserved packager output. Authors must not set this in source manifests. |
 
-Core matches native system IDs against the manifest `id` and declared `aliases`
-using its lowercase ID normalization. Titles and directory names do not supply
+Core matches native system IDs against explicit `foundry.systems`, or legacy
+`id`/`aliases` when that declaration is absent, using lowercase ID normalization. Titles and directory names do not supply
 undeclared aliases. Local UI generation uses `manifest.ui`, including documented
 extensionless resolution; it does not guess an entry from conventional filenames.
 Missing required fields or entries fail validation.
@@ -438,7 +592,7 @@ export default Adapter;
 | `dispose(runtime)` | World teardown or adapter clear | No-op. |
 | `getSystemData(options?)` | `/system/data` route | Returns `{}`. |
 | `getCompendiumPackConfig()` | World-ready sync | Returns empty pack list. |
-| `getActorCardData(actor)` | Dashboard card projection from prepared Actor | Returns name and image. Core also supplies prepared-Actor identity when a module override omits it. |
+| `getActorCardData(actor)` | Dashboard card projection from prepared Actor | Core supplies omitted name/image. Optional `statuses` require `dashboardStatus: true`; see [authoring](MODULE_AUTHORING.md#optional-dashboard-status). |
 | `computeActorData(actor)` | SDK 1.x compatibility preparation | Returns `{}`. |
 | `categorizeItems(actor)` | SDK 1.x compatibility preparation | Returns `{ all: actor.items }`. |
 | `getRollData(actor, type, key, options?)` | Roll dispatch from prepared Actor | Returns `null`. |

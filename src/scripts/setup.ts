@@ -160,11 +160,6 @@ async function main() {
         },
         {
             type: 'input',
-            name: 'foundryDataDir',
-            message: 'Foundry Data Directory (Optional, for imports):',
-        },
-        {
-            type: 'input',
             name: 'serviceTokenEnv',
             message: 'Service Token Environment Variable:',
             default: 'APP_SERVICE_TOKEN',
@@ -222,8 +217,7 @@ async function main() {
             connector: 'socket',
             username: { env: answers.foundryUsernameEnv },
             password: { env: answers.foundryPasswordEnv },
-            "allow-live-compendium-uuid-fallback": false,
-            ...(answers.foundryDataDir ? { foundryDataDirectory: answers.foundryDataDir } : {})
+            "allow-live-compendium-uuid-fallback": false
         },
         debug: {
             enabled: answers.debugEnabled,

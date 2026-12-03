@@ -90,12 +90,12 @@ export default function CatalogModulePanel({ mode }: { mode: CatalogMode }) {
             return;
         }
         if (!catalogResult.ok || !catalogResult.data) {
-            setError(catalogResult.error || 'Failed to load module catalogs.');
+            setError(catalogResult.error || 'Failed to load system catalogs.');
             setLoading(false);
             return;
         }
         if (!lifecycleResult.ok || !lifecycleResult.data) {
-            setError(lifecycleResult.error || 'Failed to load installed modules.');
+            setError(lifecycleResult.error || 'Failed to load installed systems.');
             setLoading(false);
             return;
         }
@@ -183,7 +183,7 @@ export default function CatalogModulePanel({ mode }: { mode: CatalogMode }) {
     const sourceFailures = catalog?.sources.filter((source) => source.state === 'error' || source.state === 'stale') || [];
 
     if (loading && !catalog) {
-        return <div className="p-4 text-sm text-[var(--admin-text-secondary)]">Loading module catalogs...</div>;
+        return <div className="p-4 text-sm text-[var(--admin-text-secondary)]">Loading system catalogs...</div>;
     }
 
     return (
@@ -210,7 +210,7 @@ export default function CatalogModulePanel({ mode }: { mode: CatalogMode }) {
             ))}
 
             {rows.length === 0 ? (
-                <EmptyState message={mode === 'updates' ? 'Managed modules are up to date.' : 'No modules are available from enabled catalogs.'} />
+                <EmptyState message={mode === 'updates' ? 'Managed systems are up to date.' : 'No systems are available from enabled catalogs.'} />
             ) : (
                 <div className="space-y-2">
                     {rows.map((row) => (
@@ -242,8 +242,8 @@ export default function CatalogModulePanel({ mode }: { mode: CatalogMode }) {
                     />
                 ) : selected ? (
                     <ErrorState message={selected.listing
-                        ? 'The module\'s recorded catalog source is not enabled.'
-                        : 'This managed module is not present in an enabled catalog.'}
+                        ? 'The system\'s recorded catalog source is not enabled.'
+                        : 'This managed system is not present in an enabled catalog.'}
                     />
                 ) : null}
             </Drawer>

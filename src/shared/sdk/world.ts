@@ -33,9 +33,19 @@ export interface ModuleWorldSnapshot {
     identity: Readonly<ModuleWorldIdentity>;
     settings: Readonly<Record<string, WorldSettingResult>>;
 }
+/** Recorded native seconds, not a ticking wall clock or automatic effect timer. */
+export type WorldClockSnapshot =
+    | { status: 'ready'; seconds: number; revision: string }
+    | { status: 'unavailable'; reason: 'not-ready' | 'not-observed' | 'invalid-value' };
+export interface ModuleWorldClock {
+    snapshot(): Readonly<WorldClockSnapshot>;
+    /** Fence only clock-dependent actions; never automatically replay a mutation. */
+    assertRevision(revision: string): void;
+}
 export interface ModuleWorldContext {
     snapshot(): Readonly<ModuleWorldSnapshot>;
     settings: { get(key: string): Readonly<WorldSettingResult> };
+    clock: ModuleWorldClock;
     /** Fence an action/dialog against changed rule inputs. */
     assertRevision(revision: number): void;
 }

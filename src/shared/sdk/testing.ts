@@ -8,6 +8,8 @@
 // ---------------------------------------------------------------------------
 
 import { createElement } from 'react';
+import { SdkError } from './errors';
+import { requestedEffectId } from './effectCreation';
 import type { ComponentType, ReactNode } from 'react';
 import type {
     ModuleRequestRuntime,
@@ -22,7 +24,7 @@ import { SDKContext, SDKComponentsContext } from './react';
 import type { SDKContextValue, SDKComponentsValue } from './react';
 import type { ClientDocumentSource, DocumentSnapshot } from './client-documents';
 import type { SdkEvents, SdkSignal, SdkSignalHandler, SdkSignalPayloads } from './events';
-import { freezeWorldValue, type ModuleWorldSnapshot } from './world';
+import { freezeWorldValue, type ModuleWorldSnapshot, type WorldClockSnapshot } from './world';
 import type { FoundryPackageSnapshot, CompendiumArtworkResult } from './packages';
 
 type Doc = Record<string, unknown>;
@@ -30,6 +32,8 @@ type DocSeed = Record<string, Record<string, Doc>>; // type -> id -> document
 
 export interface MockRuntimeOptions {
     world?: ModuleWorldSnapshot;
+    /** Stored native seconds; omitted means not observed, never assumed zero. */
+    worldTime?: number;
     packages?: FoundryPackageSnapshot;
     artwork?: Record<string, CompendiumArtworkResult>;
     moduleId?: string;
@@ -59,6 +63,10 @@ export function createMockModuleRuntime(opts: MockRuntimeOptions = {}): ModuleRe
     const world = freezeWorldValue(structuredClone(opts.world ?? { identity: { instanceId: 'mock', worldId: 'mock',
         systemId: opts.moduleId ?? 'mock', systemVersion: '1.0.0', foundryGeneration: 14, foundryBuild: '367', runtimeEpoch: 1,
         contextRevision: 1 }, settings: {} }));
+    const clock: Readonly<WorldClockSnapshot> = Object.freeze(opts.worldTime === undefined
+        ? { status: 'unavailable', reason: 'not-observed' }
+        : Number.isSafeInteger(opts.worldTime) ? { status: 'ready', seconds: opts.worldTime, revision: 'mock-clock:1' }
+            : { status: 'unavailable', reason: 'invalid-value' });
 
     const bucket = (type: string): Record<string, Doc> => (store[type] ??= {});
     let idCounter = 0;
@@ -109,9 +117,21 @@ export function createMockModuleRuntime(opts: MockRuntimeOptions = {}): ModuleRe
             return out;
         },
         effects: {
-            async create(parent, dataIn) { return documents.create(`${parent.type}.Effect`, dataIn); },
-            async update(parent, effectId, updates) { return documents.patch(`${parent.type}.Effect`, effectId, updates); },
-            async delete(parent, effectId) { return documents.delete(`${parent.type}.Effect`, effectId); },
+            async create(parent, dataIn, options) {
+                const id = requestedEffectId(dataIn, options);
+                const type = `${parent.type}.${parent.id}.ActiveEffect`;
+                const parts = `${parent.type}.${parent.id}`.split('.');
+                let parentDoc = bucket(parts[0])[parts[1]];
+                for (let index = 2; parentDoc && index < parts.length; index += 2) {
+                    const collection = parts[index] === 'Item' ? parentDoc.items : undefined;
+                    parentDoc = Array.isArray(collection) ? collection.find(row => row?._id === parts[index + 1]) : undefined;
+                }
+                const seeded = Array.isArray(parentDoc?.effects) && parentDoc.effects.some(row => row?._id === id);
+                if (id && (bucket(type)[id] || seeded)) throw new SdkError('conflict', 'An effect with this ID already exists on the parent');
+                return documents.create(type, { ...dataIn, _id: id ?? nextId() });
+            },
+            async update(parent, effectId, updates) { return documents.patch(`${parent.type}.${parent.id}.ActiveEffect`, effectId, updates); },
+            async delete(parent, effectId) { return documents.delete(`${parent.type}.${parent.id}.ActiveEffect`, effectId); },
         },
         items: {
             async create(parent, dataIn) { return documents.create(`${parent.type}.Item`, dataIn); },
@@ -122,8 +142,11 @@ export function createMockModuleRuntime(opts: MockRuntimeOptions = {}): ModuleRe
 
     return {
         moduleId: opts.moduleId ?? 'mock',
-        world: { snapshot: () => world, settings: { get: key => world.settings[key] ?? { status: 'unavailable', reason: 'undeclared' } },
-            assertRevision: revision => { if (revision !== world.identity.contextRevision) throw new Error('World context changed'); } },
+        world: { snapshot: () => world, clock: { snapshot: () => clock, assertRevision: revision => {
+            if (clock.status !== 'ready') throw new SdkError('not_ready', 'World time unavailable; refresh before this action');
+            if (revision !== clock.revision) throw new SdkError('conflict', 'World time changed; refresh this action');
+        } }, settings: { get: key => world.settings[key] ?? { status: 'unavailable', reason: 'undeclared' } },
+            assertRevision: revision => { if (revision !== world.identity.contextRevision) throw new SdkError('conflict', 'World context changed; refresh this action'); } },
         foundryUrl: opts.foundryUrl ?? 'http://localhost:30000',
         packages: { snapshot: () => freezeWorldValue(structuredClone(opts.packages ?? { status: 'unavailable', reason: 'not-ready' })) },
         artwork: { resolve: async uuid => structuredClone(opts.artwork?.[uuid] ?? { status: 'none' }) },
@@ -289,7 +312,7 @@ export function createMockSdkComponents(): SDKComponentsValue {
         LoadingModal: () => createElement('div', { 'data-mock': 'LoadingModal' }),
         RollDialog: passthrough,
         ConfirmationModal: passthrough,
-        RichTextEditor: passthrough,
+        RichTextEditor: () => null,
         SharedContentModal: () => null,
         PageHeader: ({ heading, context, onBack }) => createElement('div', { 'data-mock': 'PageHeader' },
             createElement('nav', { 'aria-label': 'Page navigation' },

@@ -2,6 +2,7 @@ import { ModuleRuntime } from './runtime';
 import type { ComponentType } from 'react';
 import type { InitiativeRollModalProps } from './ui';
 import type { ModuleWorldSnapshot, WorldSettingDeclaration } from './world';
+import type { NativeSystemRequirements } from '../contracts/systemRequirements';
 
 // ---------------------------------------------------------------------------
 // Foundry document primitives
@@ -55,6 +56,19 @@ export interface ActorCardData {
     subtext?: string;
     blocks?: ActorCardBlock[];
     footer?: unknown;
+    /** Optional read-only statuses; requires info.json dashboardStatus: true. */
+    statuses?: ActorCardStatus[];
+}
+
+export interface ActorCardStatus {
+    id: string;
+    label: string;
+    icon?: 'circle' | 'heart' | 'skull' | 'shield' | 'sparkles' | 'warning' | 'clock';
+    /** Optional Foundry-relative static image path; named icon remains the fallback. */
+    img?: string;
+    tone?: 'neutral' | 'success' | 'attention' | 'danger';
+    /** Badge shows its label; indicator is compact with an accessible label. */
+    display?: 'badge' | 'indicator';
 }
 
 export interface ActorSheetData {
@@ -137,11 +151,20 @@ export interface CompendiumPackDeclaration {
     type: CompendiumPackDocumentType;
     hydrate: boolean;
     fields?: string[];
+    /** References a package in foundry.systems or foundry.modules. */
+    provider?: { kind: 'system' | 'module'; id: string };
+    /** Legacy omission skips absent packs but fails present-pack read errors. */
+    availability?: 'essential' | 'supplemental';
+    /** Feature/content affected when this pack is unavailable. */
+    purpose?: string;
 }
 
 export interface CompendiumPackConfig {
     packs: CompendiumPackDeclaration[];
+    /** Optional author-supported content choices; never replace essential inputs. */
+    categories?: import('../contracts/compendiumSelections').CompendiumCategory[];
 }
+export type { CompendiumCategory, CompendiumCategorySelection } from '../contracts/compendiumSelections';
 
 // ---------------------------------------------------------------------------
 // Module info.json manifest
@@ -220,6 +243,10 @@ export interface ModuleCombatStatAttribute {
 
 export interface ModuleInfo {
     id: string;
+    /** Absent means a legacy system integration. Plugins are not executable. */
+    kind?: 'system';
+    /** Native prerequisites; explicit systems replace legacy id/alias matching. */
+    foundry?: NativeSystemRequirements;
     title: string;
     version?: string;
     aliases?: string[];
@@ -237,6 +264,8 @@ export interface ModuleInfo {
     worldSettings?: WorldSettingDeclaration[];
     /** Suggested GM combat stats; GMs may override these for their world. */
     combatTracking?: { attributes: ModuleCombatStatAttribute[] };
+    /** Opt in to system-defined, read-only actor-card statuses. Absent/false is silent. */
+    dashboardStatus?: boolean;
     package?: ModulePackageDeclaration;
     dependencies?: string[];
     conflicts?: string[];
@@ -293,6 +322,8 @@ export interface ChatCard {
     rolls?: ChatCardRoll[];
     /** Recorded RollResult.rolls JSON strings, posted unchanged as native ChatMessage rolls. */
     evaluatedRolls?: string[];
+    /** Animate top-level recorded Rolls in order, advancing on settlement. Default is one simultaneous throw. */
+    diceSequence?: 'linked';
     /** Interactive buttons rendered with `componentStyles.chat.button*`. */
     buttons?: ChatCardButton[];
     [key: string]: unknown;

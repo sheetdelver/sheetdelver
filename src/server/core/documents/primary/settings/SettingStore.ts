@@ -91,6 +91,9 @@ export class SettingStore extends PrimaryDocumentStore<SettingDocument> {
         return Array.from(this.documents.values()).some(row => row.key === key && row.user == null);
     }
 
+    /** Unknown stale Setting IDs may be core.time; do not present a trusted clock until repaired. */
+    public isReconciled(): boolean { return this.ready && this.staleDocumentIds.size === 0; }
+
     protected resolveOwnership(
         _setting: SettingDocument,
         subject: DocumentAccessSubject,

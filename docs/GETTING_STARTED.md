@@ -212,9 +212,11 @@ Debug API surface follows the existing debug switch:
         npm run build && npm start
         ```
 
-    No cached world data or manual world import is required before startup.
-    Foundry may remain in Setup; Core detects a later world launch without a
-    browser or Admin refresh. See [world monitoring](CONFIGURATION.md#independent-world-monitoring).
+    Core connects to Foundry and reads the active world's users, documents and
+    declared compendiums automatically. No world import, filesystem access to
+    Foundry, or pre-populated cache is part of setup. Foundry may remain in Setup;
+    Core detects a later world launch without a browser or Admin refresh.
+    See [world monitoring](CONFIGURATION.md#independent-world-monitoring).
 
 4.  **Create the Admin Account**:
     Open `<admin-origin>/admin`. The application serves this route only when the
@@ -232,7 +234,16 @@ Debug API surface follows the existing debug switch:
     The credential is stored only as a digest, expires after 60 minutes, and is
     consumed when the account is created.
 
-5.  **Deployment (PM2)**:
+5.  **Enable the System Integration**:
+    In Admin → Systems → Installed, explicitly enable the integration matching
+    your Foundry system. Discovery alone never enables it. Review required and
+    optional Foundry packages; install/enable those packages in Foundry itself.
+    Core observes the world reload and prepares declared content. Use **Recheck
+    world content** for a retry after correcting a reported content problem.
+    Optional missing content does not block the integration unless its pack was
+    explicitly declared essential. Players then sign in with their Foundry user.
+
+6.  **Deployment (PM2)**:
     For production environments, use [PM2](https://pm2.keymetrics.io/) with the provided ecosystem file to ensure the application runs from the correct directory.
 
     ```bash
@@ -307,11 +318,10 @@ rm -f .foundry-cache.json .foundry-session.json
 
 The application will warn if legacy paths are detected at startup.
 
-## Admin Utilities
-SheetDelver includes an admin tool for importing world data directly.
+## Legacy administrative snapshots
 
-- **Direct Import**: `npm run admin:import <path>`
-  - **Smart Discovery**:
-    - If `<path>` is a **Data Directory** (e.g. `FoundryVTT/Data`), it imports **ALL** worlds found within.
-    - If `<path>` is a **World Directory** (e.g. `FoundryVTT/Data/worlds/my-world`), it imports **only that world**.
-  - *Example*: `npm run admin:import /home/user/.local/share/FoundryVTT/Data`
+The retained `admin:import` and `admin:scrape` tools are not installation or login
+steps. Imported world/user metadata serves the legacy Admin world listing and
+cache inspection; it does not populate the current login roster, authenticate a
+player, or replace live bootstrap. See the [cache ownership reference](CONTRIBUTING.md#data-persistence--caching)
+before using or changing these maintenance tools.

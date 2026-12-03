@@ -2,16 +2,28 @@
 
 This guide is the happy path for building a SheetDelver system module. For the full contract reference, see [Module Manifest](MODULE_MANIFEST.md).
 
+Current integrations are **systems** in Admin. New manifests declare `kind: "system"`
+and the native `foundry.systems` alternatives, with module-api `>=1.8.0 <2.0.0`.
+Native required/optional add-ons belong in `foundry.modules`; they are not
+SheetDelver system dependencies. See [native prerequisites](MODULE_MANIFEST.md#native-system-prerequisites).
+Scaffolding verifies the default release tag supports the new manifest. On an
+unreleased feature checkout, pass `--core-ref` for a verified development ref;
+replace that pin with the published supporting Core tag before system publication.
+The SDK package name, `ModuleInfo` type, `module:*` CLI, `/api/modules` routes and
+storage directories retain their existing names. Legacy manifests remain supported.
+
 ## Contract baseline and compatibility
 
-The current released host is Core **0.22.3**. Its provided contracts are:
+The release baseline is Core **0.23.0**. ADR-0081's implemented branch changes
+are targeted for **0.24.0**; they are not supplied by the published 0.23.0 release.
+Repository application metadata remains at the baseline until release preparation.
 
-| Contract | Provided version |
-| --- | --- |
-| SDK | 3.8.0 |
-| `module-api` | 1.7.0 |
-| `ui-extension-api` | 3.6.0 |
-| `roll-engine-api` | 1.0.0 |
+| Contract | Core 0.23.0 baseline | ADR-0081 supporting host |
+| --- | --- | --- |
+| SDK | 3.8.0 | 3.9.0 |
+| `module-api` | 1.7.0 | 1.8.0 |
+| `ui-extension-api` | 3.6.0 | 3.7.0 |
+| `roll-engine-api` | 1.0.0 | 1.0.0 |
 
 Verify against [package.json](../package.json) and the canonical
 [contract constants](../src/shared/sdk/contractVersions.ts) when updating this guide.
@@ -105,6 +117,27 @@ branch.
 
 During local development, the module can use TypeScript and TSX source files directly. The platform discovers local modules from `<DATA_DIR>/local/modules/<moduleId>` and loads their manifest entries from `info.json`.
 
+## First-run data and content readiness
+
+Creating or installing an integration does not enable it. Enable it explicitly in
+Admin → Systems, then launch a supported world in Foundry. Core discovers users,
+loads source documents and hydrates declared packs through its existing connection
+and bootstrap owners. Do not instruct users to run a world import or add a second
+socket, browser client or bootstrap service to your integration.
+
+Declare native package dependencies separately from consumed packs. A provider
+being available does not ingest every pack it ships. Declare essential inputs and
+supplemental content deliberately; use supported categories when administrators
+may choose among compatible sources. Missing optional content must have a usable
+empty/fallback presentation, while unavailable required inputs retain normal gates.
+After recovery, invalidate module-owned prepared context through the documented
+lifecycle hook and read the current authorized SDK scope. Do not retain excluded
+rows or manually copy host selection preferences.
+
+Verify both a fresh instance without the imported-world cache and ordinary live
+recovery. Native user identity, authorization and session restoration are Core
+responsibilities, not system-specific import maps. See [content availability](MODULE_MANIFEST.md#declared-content-availability).
+
 ## Module Shape
 
 The scaffold creates the expected layout:
@@ -171,10 +204,8 @@ layout. Its SDK `SharedContentModal` export remains callable and renders
 nothing when that host is present, so existing module mounts do not duplicate
 the overlay. A module removing its mount must require the Core release that
 provides the host; older Core releases still depend on the module mount on
-sheet pages. Shadowdark and Mörk Borg retain their SDK mounts for those older
-Core versions. Core 0.16.0 first provided module-api 1.3; Shadowdark targets the
-user-approved Core 0.17.0 minimum and CI/release toolchain for this branch.
-Mörk Borg's Core 0.14.2 minimum is unchanged. Validate companion modules with
+sheet pages. A system's current minimum and retained compatibility mounts belong
+in its own manifest and authoring documentation. Validate companion modules with
 the pinned release and an isolated data directory, not only Core's root check:
 the root `data/` exclusion can omit module-only logic/tests from typechecking.
 
@@ -187,6 +218,8 @@ Do not import from SheetDelver internals such as `@shared/*`, `@client/*`, `@ser
 ```json
 {
   "id": "my-system",
+  "kind": "system",
+  "foundry": { "systems": [{ "id": "native-system" }] },
   "version": "0.1.0",
   "title": "My System",
   "manifest": {
@@ -195,8 +228,9 @@ Do not import from SheetDelver internals such as `@shared/*`, `@client/*`, `@ser
     "server": "module/server.ts"
   },
   "compatibility": {
+    "coreVersion": ">=0.24.0",
     "apiContracts": {
-      "module-api": ">=1.1.0 <2.0.0",
+      "module-api": ">=1.8.0 <2.0.0",
       "ui-extension-api": ">=3.0.0 <4.0.0",
       "roll-engine-api": ">=1.0.0 <2.0.0"
     }
@@ -207,7 +241,9 @@ Do not import from SheetDelver internals such as `@shared/*`, `@client/*`, `@ser
 }
 ```
 
-Keep `id` aligned with the Foundry system id. The manifest paths are relative to the module root.
+`id` identifies the SheetDelver integration; `foundry.systems` identifies the native
+system(s) it supports. They need not be identical. Manifest paths are relative to
+the integration root; directory names do not override manifest identity.
 
 The module `version` and API contract ranges describe different things.
 `version` is the module's own release. Each
@@ -381,6 +417,47 @@ every combatant name; the GM can change that placement. See
 [Module Manifest](MODULE_MANIFEST.md#infojson-schema) and ADR-0049.
 
 Use `fetchByUuid` or compendium lookups only for exceptional linked references that are not already embedded in the actor. Compendium UUID reads are cache-required by default: add the pack to `info.json` under `compendiumPacks.packs` with `hydrate: true` when module code needs full documents. Missing or non-hydrated pack rows return `null` and log a warning. The `foundry.allow-live-compendium-uuid-fallback` / `APP_ALLOW_LIVE_COMPENDIUM_UUID_FALLBACK` setting is a diagnostic operator escape hatch, not a module contract.
+
+### Optional dashboard status
+
+Set `"dashboardStatus": true` in `info.json` to opt in (SDK 3.9 / UI 3.7), and return
+`statuses?: ActorCardStatus[]` from the existing `getActorCardData` hook. Missing or
+false opt-in, no hook, and empty output produce no status UI. This optional addition
+does not require raising an integration's floor when older hosts may omit it.
+
+Each entry has a stable `id` (letters, digits, `_`, `-`, up to 64 characters) and a
+nonempty plain-text `label` (up to 80 characters). Optional choices:
+
+| Field | Supported values |
+| --- | --- |
+| `icon` | `circle`, `heart`, `skull`, `shield`, `sparkles`, `warning`, `clock` |
+| `img` | Optional Foundry-relative static image path; named `icon` is the fallback |
+| `tone` | `neutral`, `success`, `attention`, `danger` |
+| `display` | `badge` (visible label, default), `indicator` (compact icon with accessible label) |
+
+The integration determines active states and numeric levels, and formats labels
+such as `Poisoned` or `Exhaustion 2`. Core renders the supplied presentation; it does
+not infer boolean/numeric condition types, rule limits or effect consequences.
+This is a read-only status contract, not a shared counter or condition editor.
+
+Return entries in display order; Core keeps at most eight unique valid IDs. It
+ignores unknown presentation fields and uses safe defaults for unsupported choices.
+Core owns theme, markup and accessibility. Optional `img` (SDK 3.9 / UI 3.7)
+accepts paths under `icons/`, `systems/` or `modules/`, up to 512 characters, with
+ASCII letters, digits, `_`, `-`, `.`, `/` and a static image extension
+(`svg`, `png`, `webp`, `jpg`, `jpeg`, `gif`, `avif`). Empty/dot/traversal segments,
+absolute/remote/data URLs, encoding, query strings and fragments are rejected.
+Core resolves the path against configured Foundry, uses an image element rather
+than inline SVG, and falls back to `icon` if loading fails. The label remains
+accessible. No custom HTML or CSS is accepted. Older hosts may omit artwork; this
+optional addition does not raise existing integration floors.
+
+Derive statuses from substantiated system rules. Do not equate zero HP with death,
+or treat disabled/suppressed effects as active merely because they exist in source.
+Core shows statuses only to current OBSERVER-or-higher viewers of the Actor; LIMITED
+cards omit them. Labels must be suitable for those viewers. Existing actor-card
+invalidations refresh applied/removed statuses; no new status polling or write API
+exists. Preparation remains user-invariant and Core retains authorization ownership.
 
 ## UI
 
@@ -755,6 +832,21 @@ Only adopters need to raise their minimum contract. Do not use
 `displayChat: true` and also post the same roll as a card: that creates two
 independent messages.
 
+For an intentionally linked attack/damage (or similar) message, add
+`diceSequence: 'linked'` to the card alongside its ordered `evaluatedRolls`
+(SDK 3.9 / UI 3.7). Raw chat messages use
+`flags.sheetDelver.diceSequence: 'linked'`. Without the marker, multiple top-level
+Rolls retain one simultaneous throw. Nested advantage/critical terms and percentile
+pairs stay within their top-level stage; do not split them into new Rolls just for
+animation. A constant-only Roll creates no visual stage.
+
+The next stage starts at settlement, without waiting for linger. The message's card
+is held until its final stage settles, unless the viewer selected immediate results.
+Other messages remain concurrent. Failed stages release the message and cancel its
+remaining visuals. This is optional presentation intent, never a callback on which
+server action resolution, resource spending or persistence may depend. Older hosts
+may ignore the marker; no rules or recorded faces change.
+
 `ChatCard.rolls` remains display-only formula/total summaries. They stay in
 card flags, never native ChatMessage rolls, and cannot animate dice. Native
 rolls take display precedence when both fields are present. Summary-only cards
@@ -838,12 +930,12 @@ Bounded `reads.relations` require module-api 1.6; existing catalogs retain their
 
 The [four-issue G8 correction amendment](adr/0064-module-world-context-and-data-migrations.md#g8-integration-correction-amendment--october-18-2026)
 tracks CG-7 pack defaults, CG-9 access-driven refresh, CG-10 managed SDK errors and
-CG-5 shared roll-dialog keyboard behavior. They are not fixed in 0.19.1. Module
-work is held for the supporting point release; the selected Core implementation,
-independent/native acceptance and responsive UI follow-up are closed.
-Keep module requirements and historical hooks unchanged during that Core task;
-choose the published supporting minimum and CI/release pins during later module
-resumption. Do not work around these findings with advisory required migrations,
+CG-5 shared roll-dialog keyboard behavior. They are absent from 0.19.1 and
+included in Core 0.19.7. The selected Core implementation, independent/native
+acceptance and responsive UI follow-up are closed; there is no publication hold.
+Systems adopting these corrections must declare a supporting Core minimum and
+align their CI/release toolchain. Preserve historical migration hooks. Do not work
+around these findings with advisory required migrations,
 privileged reads, polling, message-based error classification or duplicated UI.
 CG-5 is not a migration blocker. The prior native Core evidence does not establish
 full module acceptance.
@@ -871,6 +963,18 @@ use `runtime.world`; UI uses authorized prepared data or `useWorldSetting` from
 `@sheet-delver/sdk/react`. Refresh dependencies through `onWorldContextChanged`
 before prepared rebuilds, and fence setting-dependent actions with their context
 revision. Keep unavailable results distinct from stored and registered defaults.
+
+For time-dependent server actions (SDK 3.9 / module-api 1.8), read
+`runtime.world?.clock.snapshot()`. Proceed only with a `status: 'ready'` result,
+and use its recorded `seconds` according to the system's rules. Retain its opaque
+`revision` and call `clock.assertRevision(revision)` after awaited preparation,
+before the action's write. A conflict requires fresh review, not automatic replay.
+The fence cannot make multiple native writes atomic. Return an unavailable/manual
+outcome when time has not been observed; do not substitute zero or `Date.now()`.
+Clock changes do not trigger general Actor preparation. Reuse authorized Combat
+reads for encounter context, and existing document signals for encounter changes.
+Neither capability runs native timer hooks or proves automatic expiry parity.
+The SDK mock accepts `worldTime` to seed recorded seconds; omission is unknown.
 
 Implement `getSystemDataForUser` using its supplied caller-bound runtime. Non-full-GM
 `/api/system/data` returns 403 without it. Apply effective pack capabilities to
@@ -908,7 +1012,8 @@ Keep historical steps needed for supported skipped-version upgrades and test
 restored/mixed/custom data. First install, source switch and later world activation
 also require checks. Ordinary startup cannot authorize new repairs. The settings/
 reference refresh contract is required for same-world recovery, which does
-not rerun adapter initialization. Module adoption is separately authorized G8.
+not rerun adapter initialization. Each system owns its adoption and verification;
+the historical G8 Core publication hold is closed.
 
 Core's configured Foundry service account must be full **Gamemaster** in each world.
 ADR-0064 G0a requires connection/reconnect/demotion checks before module readiness;
@@ -1207,3 +1312,58 @@ world checks run on relevant activation. Do not depend on installation importing
 or initializing your adapter. WorldBootstrapper retains initialization ownership.
 [Module lifecycle](MODULE_LIFECYCLE.md) describes source recovery and scoped
 restarts. This host behavior adds no SDK exports or required compatibility floor.
+
+### Optional content providers
+
+For SDK 3.9.0 / module-api 1.8.0 explicit systems, associate each optional content
+pack with its declared native provider and choose `availability: "supplemental"`.
+Use `essential` only when the integration cannot prepare correctly without those
+rows. Keep base behavior usable when a supplemental query returns no rows. See
+[manifest content availability](MODULE_MANIFEST.md#declared-content-availability).
+Do not use persisted rows, a fully qualified UUID or browser-side fetch to bypass
+an exclusion. Package presence is not a promise that native scripts are running.
+
+To offer world-specific content choices, declare supported categories under
+`compendiumPacks.categories` ([schema and limits](MODULE_MANIFEST.md#supported-content-categories)).
+Keep each candidate supplemental and provide structural checks for your consumers.
+Admin selections affect hydration and the existing `runtime.compendium.findAll`,
+`findOne` and bare-ID query scope; long-lived runtime handles observe new choices.
+Use these readers instead of copying category defaults into private pack lists.
+Request runtimes still filter by current native pack permission. Fully qualified
+UUIDs keep their original identity and cannot bypass an exclusion.
+Core derives missing `uuid` and `pack` fields from the cached pack context before
+query matching. A UUID returned by `findAll` can therefore be used with `getById`
+or `findOne({ uuid })` without requiring those derived fields in native stored
+documents. Cached source rows are not modified.
+
+Handle empty/failed optional content and use `onWorldContextChanged` to rebuild any
+module-owned prepared context after recovery. Do not keep stale rows as a fallback.
+Core owns preference persistence and recovery; modules must not write the preference
+file or start a second refresh service. Modules without categories need no changes.
+
+### Shared rich-text editing
+
+Require `ui-extension-api: >=3.7.0 <4.0.0` when using direct editing or awaited saves.
+`useSDKComponents().RichTextEditor` and exported `RichTextEditorProps` now share one
+checked contract. Set `initialEditing` when an existing Edit action opens your modal;
+leave it unset for preview-first behavior. Return the persistence Promise from
+`onSave` and let failures reject. Core disables editing while pending and retains
+the draft for retry on failure. Do not catch-and-discard that rejection in a wrapper.
+`onCancel` can close your surrounding modal. Remount with a document key when changing
+the target. Unmodified HTML, including Secret wrappers, is passed through unchanged.
+
+The legacy advertised `onChange` prop is a save-callback alias when `onSave` is absent;
+it is not a keystroke persistence hook. `placeholder`, `className`, `minHeight`,
+`editButtonText` and `theme: RichTextTheme` are supported. External content changes
+never silently overwrite a dirty draft; cancellation loads the latest supplied value.
+
+### Canonical effect identifiers
+
+Use `documents.effects.create(parent, { _id: canonicalId, ...effect }, { keepId: true })`
+only when the system defines a stable16-character alphanumeric ID and the parent has
+complete current effect data. This is SDK3.9/module-api1.8 opt-in. Handle an existing
+ID as conflict and refresh; choose an explicit update separately when your system's
+rules require one. Default creation continues to let Foundry allocate an ID. Return
+the mutation Promise and never retry automatically after uncertain acknowledgement.
+The mock host keeps sibling-ID collisions and separate parent namespaces; it does
+not simulate native ownership or replace the native acceptance requirement.

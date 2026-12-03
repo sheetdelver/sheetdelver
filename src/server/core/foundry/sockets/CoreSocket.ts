@@ -23,6 +23,7 @@ export class CoreSocket extends SocketBase {
     private lastConnectionFailureMessage: string | null = null;
     private suppressedConnectionFailures = 0;
     protected mainSocketTimeoutMs = 15_000;
+    protected worldSnapshotTimeoutMs = 10_000;
 
     constructor(config: any) {
         super(config);
@@ -113,13 +114,51 @@ export class CoreSocket extends SocketBase {
      * Request World data from server and return it.
      */
     private async getWorldData(): Promise<any> {
-        if (!this.socket || !this.socket.connected) return null;
+        const socket = this.socket;
+        const generation = this.connectionGeneration;
+        if (!socket?.connected) return null;
         return new Promise((resolve) => {
-            const t = setTimeout(() => resolve(null), 10000);
-            this.socket!.emit('world', (data: any) => {
-                clearTimeout(t);
+            const deadline = Date.now() + this.worldSnapshotTimeoutMs;
+            let settled = false, attempts = 0;
+            let retry: ReturnType<typeof setTimeout> | undefined;
+            const finish = (data: unknown) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timeout);
+                clearTimeout(retry);
+                socket.off('disconnect', disconnected);
                 resolve(data);
-            });
+            };
+            const disconnected = () => finish(null);
+            const timeout = setTimeout(disconnected, this.worldSnapshotTimeoutMs);
+            const current = () => socket === this.socket && socket.connected && generation === this.connectionGeneration;
+            const request = () => {
+                if (settled) return;
+                if (!current() || Date.now() >= deadline) { finish(null); return; }
+                attempts += 1;
+                socket.emit('world', (data: any) => {
+                    if (settled) return;
+                    if (!current()) { finish(null); return; }
+                    if (!data || typeof data !== 'object' || Array.isArray(data)) { finish(null); return; }
+                    // Native Foundry can acknowledge a read with a millisecond
+                    // cooldown instead of world data. Retry only this read on
+                    // the same transport, within its original time budget.
+                    if (Object.hasOwn(data, 'retryAfter')) {
+                        const delay = data.retryAfter;
+                        if (typeof delay !== 'number' || !Number.isFinite(delay) || delay <= 0
+                            || delay >= deadline - Date.now() || attempts >= 3) { finish(null); return; }
+                        retry = setTimeout(request, Math.ceil(delay));
+                        return;
+                    }
+                    // Empty/error acknowledgements are not identity evidence.
+                    // Actual user/role checks remain with ServiceAccountAuthority.
+                    if (typeof data.userId !== 'string' || typeof data.world?.id !== 'string'
+                        || typeof data.system?.id !== 'string' || !Array.isArray(data.users)) { finish(null); return; }
+                    finish(data);
+                });
+            };
+            socket.once('disconnect', disconnected);
+            request();
         });
     }
 

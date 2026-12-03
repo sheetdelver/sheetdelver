@@ -1,3 +1,4 @@
+import { matchesModuleSystem } from '@shared/security/moduleId';
 import fs from 'node:fs';
 import path from 'node:path';
 import { listModuleInventory } from '@modules/registry/server';
@@ -129,7 +130,7 @@ export function readAdminMigrationOverview(): AdminMigrationOverview {
             } catch (error) { failure = migrationReason(error); }
             const descriptor = { moduleId: entry.info.id, source, directory, version: info?.version };
             const sourceRevision = migrationSourceRevision(descriptor);
-            const activeWorld = !!frame.world && [entry.info.id, ...(info?.aliases ?? [])].includes(frame.world.systemId);
+            const activeWorld = !!frame.world && matchesModuleSystem(info ?? entry.info, frame.world.systemId);
             const selectedSource = entry.lifecycle.activeSource === source;
             const current = readMigrationEvidence(descriptor);
             let state: MigrationAttentionState = 'unknown'; let reason = 'No fresh check for this source/world. Job history and Enabled status are not readiness evidence.';

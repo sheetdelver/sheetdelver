@@ -29,7 +29,7 @@ export function PlayerSettingsDialog() {
     useEffect(() => {
         if (!appSocket) return;
         const retire = ({ moduleId }: { moduleId?: string } = {}) => {
-            if (!moduleId || moduleId.toLowerCase() === systemId?.toLowerCase()) {
+            if (!moduleId || (moduleId === activeUIModule?.info.id || moduleId.toLowerCase() === systemId?.toLowerCase())) {
                 clearSettingsPanelCache();
                 setSettingsOpen(false);
             }
@@ -37,10 +37,10 @@ export function PlayerSettingsDialog() {
         const events = ['moduleSourceChanged', 'moduleStateChanged', 'moduleRegistryChanged'];
         events.forEach(event => appSocket.on(event, retire));
         return () => { events.forEach(event => appSocket.off(event, retire)); };
-    }, [appSocket, systemId, setSettingsOpen]);
+    }, [appSocket, systemId, activeUIModule, setSettingsOpen]);
     if (!isSettingsOpen || !token || step !== 'dashboard') return null;
     return <SettingsDialog key={JSON.stringify([sessionEpoch, userId, worldId, systemId])}
-        moduleId={systemId ?? null} worldId={worldId} role={currentUser?.role ?? 0} onClose={() => setSettingsOpen(false)} />;
+        moduleId={activeUIModule?.info.id === 'generic' ? null : activeUIModule?.info.id ?? null} worldId={worldId} role={currentUser?.role ?? 0} onClose={() => setSettingsOpen(false)} />;
 }
 
 type Navigation = { tab: string } | { close: true } | { retry: true };

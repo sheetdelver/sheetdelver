@@ -238,6 +238,12 @@ function assertReleaseManifestMatches(
     const comparisons: Array<[string, unknown, unknown]> = [
         ['id', expected.id, info.id],
         ['version', expected.version, info.version],
+        ['kind', expected.kind, info.kind],
+        ['foundry', expected.foundry, info.foundry],
+        ['dashboardStatus', expected.dashboardStatus, info.dashboardStatus],
+        ['compendiumPacks', expected.kind ? expected.compendiumPacks : info.compendiumPacks, info.compendiumPacks],
+        // Old release metadata did not carry aliases; new manifests bind them.
+        ['aliases', expected.kind ? expected.aliases : info.aliases, info.aliases],
         ['compatibility', expected.compatibility, info.compatibility],
         ['permissions', expected.permissions, info.permissions],
         ['dependencies', expected.dependencies, info.dependencies],

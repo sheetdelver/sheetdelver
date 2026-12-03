@@ -1,3 +1,6 @@
+import { nativeRequirementsFor, compendiumAvailabilityFor, resolveRegistrySystem } from '@modules/registry/core/systemResolution';
+import { worldStateStore } from '@server/core/world/WorldStateStore';
+import { declaredNativeSystemIds } from '@shared/contracts/systemRequirements';
 import { affectsWorld, moduleImpactSnapshot, modulePresentationChanged } from '@server/services/modules/ModuleOperationImpact';
 /**
  * Admin module-lifecycle + dormant source-profile endpoints. Carved out of the
@@ -34,6 +37,8 @@ import { isDistributionHostAllowed } from '@modules/registry/distribution/public
 import { getConfig } from '@server/core/config';
 import { worldWorkGate } from '@server/core/world/WorldWorkGate';
 import { archiveUpgradeReview } from '@server/services/world/migrations/upgradeReview';
+import { contentSelectionReview } from '@server/services/compendium/contentSelectionReview';
+import { contentSelectionService } from '@server/services/compendium/ContentSelectionService';
 
 export interface RegisterAdminModuleRoutesOptions {
     adminRouter: express.Router;
@@ -65,6 +70,7 @@ export function registerAdminModuleRoutes(opts: RegisterAdminModuleRoutesOptions
         requireAdminAuth(req, res, () => requireAdminCsrf(req, res, () => {
             try {
                 if (worldWorkGate.hasBlock('module-upgrade')) return res.status(409).json({ error: 'An approved module upgrade owns installation state; use its recovery controls' });
+                if (worldWorkGate.hasBlock('content-selection')) return res.status(409).json({ error: 'World content choices are being applied. Refresh before another system change.' });
                 res.locals.moduleImpactBefore = moduleImpactSnapshot();
                 res.locals.moduleOperationSource = req.body?.source;
                 next();
@@ -118,6 +124,35 @@ export function registerAdminModuleRoutes(opts: RegisterAdminModuleRoutesOptions
             forgetUnavailableLocalModule(moduleId);
             respondWithRuntimeRestart(res, { success: true, moduleId }, moduleId, 'forget-local');
         } catch (error) { res.status(409).json({ error: getErrorMessage(error) }); }
+    });
+
+    // Same lifecycle/recovery owner, no second observer or process restart.
+    adminRouter.post('/lifecycle/:moduleId/content-selections', requireAdminAccountExists, requireAdminAuth, requireAdminCsrf, auditAdminAction, async (req, res) => {
+        const id = readRequestModuleId(req, res);
+        if (!id) return;
+        const result = await contentSelectionService.apply(id, req.body);
+        res.status(result.status).json(result.body);
+    });
+
+    adminRouter.post('/lifecycle/:moduleId/recheck-content', requireAdminAccountExists, requireAdminAuth, requireAdminCsrf, auditAdminAction, async (req, res) => {
+        const id = readRequestModuleId(req, res);
+        if (!id) return;
+        const worldId = worldStateStore.getCurrentWorldId();
+        const nativeId = worldStateStore.getSystem()?.id;
+        const selected = nativeId ? resolveRegistrySystem(nativeId) : null;
+        if (!worldId || req.body?.worldId !== worldId || selected?.status !== 'selected' || selected.integration.id !== id) {
+            res.status(409).json({ error: 'This system is not selected for the displayed world. Refresh Systems before retrying.' }); return;
+        }
+        try {
+            const { systemService } = await import('@server/services/world/SystemService');
+            await systemService.recoverOrBootstrap();
+            if (worldStateStore.getCurrentWorldId() !== worldId) {
+                res.status(409).json({ error: 'The world changed during recheck. Refresh Systems for its current status.' }); return;
+            }
+            res.json({ success: true });
+        } catch {
+            res.status(409).json({ error: 'Content recheck could not complete. Review Foundry prerequisites and world preparation diagnostics. No migration approval was granted.' });
+        }
     });
 
     /** Reject decoded separators and other non-slug IDs before registry mutation. */
@@ -221,6 +256,11 @@ export function registerAdminModuleRoutes(opts: RegisterAdminModuleRoutesOptions
                     modules: modules.map((m) => {
                         return {
                             moduleId: m.info.id,
+                            supportedSystems: declaredNativeSystemIds(m.info),
+                            contentWorldId: worldStateStore.getCurrentWorldId(),
+                            contentAvailability: compendiumAvailabilityFor(m.info),
+                            contentSelections: contentSelectionReview(m.info.id)?.review,
+                            ...(m.info.foundry ? { nativeRequirements: nativeRequirementsFor(m.info) } : {}),
                             title: m.info.title,
                             directory: m.directory,
                             enabled: m.enabled,

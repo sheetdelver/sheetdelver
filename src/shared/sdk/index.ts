@@ -33,6 +33,7 @@ export type {
     PreparedActorData,
     ActorCardData,
     ActorCardBlock,
+    ActorCardStatus,
 } from './interfaces';
 
 export type {
@@ -52,6 +53,8 @@ export type {
     ModuleTrustTier,
     ModuleManifest,
     CompendiumPackConfig,
+    CompendiumCategory,
+    CompendiumCategorySelection,
     CompendiumPackDeclaration,
     CompendiumPackDocumentType,
     RollMode,
@@ -60,6 +63,7 @@ export type {
 } from './interfaces';
 
 export { BaseSystemAdapter } from './base';
+export type { NativePackageRequirement, NativeSystemRequirements } from '../contracts/systemRequirements';
 
 // ---------------------------------------------------------------------------
 // Platform contracts — chat/session shapes

@@ -15,7 +15,18 @@ export async function packageMigrations(source: string, destination: string, inf
         for (const step of output.steps) for (const hook of ['check', 'plan', 'verify'] as const) {
             const entry = confinedMigrationFile(source, `${directory}/${step.hooks[hook]}`);
             const outfile = `${step.id}.${hook}.cjs`;
-            await esbuild.build({ entryPoints: [entry], outfile: path.join(destination, directory, outfile), bundle: true,
+            // This reserved name is already a packaged hook. Authors retain the
+            // published artifact to preserve durable step digests across releases.
+            // Rebundling it would change history even when its behavior is unchanged.
+            if (step.hooks[hook] === outfile) {
+                fs.copyFileSync(entry, path.join(destination, directory, outfile));
+                continue;
+            }
+            await esbuild.build({ absWorkingDir: path.resolve(source), entryPoints: [path.resolve(entry)],
+                outfile: path.resolve(destination, directory, outfile), bundle: true,
+                // Hooks are isolated pure programs, not consumers of an author's
+                // app tsconfig. Relative build labels keep bytes location-independent.
+                tsconfigRaw: { compilerOptions: { useDefineForClassFields: true } },
                 platform: 'browser', format: 'cjs', target: 'es2022', logLevel: 'silent',
                 plugins: [{ name: 'confined-pure-migration', setup(build) {
                     build.onLoad({ filter: /.*/ }, args => {

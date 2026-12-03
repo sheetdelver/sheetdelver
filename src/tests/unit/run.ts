@@ -117,6 +117,9 @@ import { run as runAdminSystemModuleRoutes } from './routing/admin-system-module
 // ── compendium ────────────────────────────────────────────────────────────────
 import { run as runCompendiumStore } from './compendium/compendium-store.test';
 import { run as runCompendiumService } from './compendium/compendium-service.test';
+import { run as runCompendiumAvailability } from './compendium/compendium-availability.test';
+import { run as runCompendiumSelections } from './compendium/compendium-selections.test';
+import { run as runCompendiumSelectionIntegration } from './compendium/compendium-selection-integration.test';
 import { run as runCompendiumHydrate } from './compendium/compendium-hydrate.test';
 import { run as runModuleContextCompendiumPacks } from './compendium/module-context-compendium-packs.test';
 
@@ -149,6 +152,8 @@ import { run as runAdminImportWorlds } from './admin/admin-import-worlds.test';
 import { run as runModuleProxyMatcher } from './modules/module-proxy-matcher.test';
 import { run as runModuleLifecycleState } from './modules/module-lifecycle-state.test';
 import { run as runModuleManifestValidation } from './modules/module-manifest-validation.test';
+import { run as runNativeSystemResolution } from './modules/native-system-resolution.test';
+import { run as runSystemRequirements } from './modules/system-requirements.test';
 import { run as runModuleArtifactHealth } from './modules/module-artifact-health.test';
 import { run as runModuleUiHealthReport } from './modules/module-ui-health-report.test';
 import { run as runModuleUiSourceResolution } from './modules/module-ui-source-resolution.test';
@@ -182,6 +187,9 @@ import { run as runModuleInitScaffold } from './modules/module-init-scaffold.tes
 // ── sdk ───────────────────────────────────────────────────────────────────────
 import { run as runChatCardContract } from './sdk/chat-card.test';
 import { run as runSdkIntegrity } from './sdk/sdk-integrity.test';
+import { run as runEffectIdCreation } from './sdk/effect-id-creation.test';
+import { run as runWorldClock } from './sdk/world-clock.test';
+import { run as runActorCardStatus } from './actors/actor-card-status.test';
 import { run as runModuleDocumentStore } from './sdk/module-document-store.test';
 import { run as runModuleDataStore } from './sdk/module-datastore.test';
 import { run as runSdkContract } from './sdk/contract.test';
@@ -249,6 +257,8 @@ async function runAllUnitTests() {
     runModuleLifecycleState();
     await runModuleLifecycleRecovery();
     runModuleManifestValidation();
+    runSystemRequirements();
+    await runNativeSystemResolution();
     runModuleArtifactHealth();
     await runModuleUiHealthReport();
     await runModuleUiSourceResolution();
@@ -296,6 +306,9 @@ async function runAllUnitTests() {
     await runCompendiumStore();
     await runCompendiumService();
     await runCompendiumHydrate();
+    await runCompendiumAvailability();
+    await runCompendiumSelections();
+    await runCompendiumSelectionIntegration();
     await runModuleContextCompendiumPacks();
     await runClientSocketTransport();
     runDisconnectDiagnostics();
@@ -342,6 +355,9 @@ async function runAllUnitTests() {
     await runSdkIntegrity();
     await runChatCardContract();
     await runModuleDocumentStore();
+    await runEffectIdCreation();
+    await runWorldClock();
+    await runActorCardStatus();
     await runModuleDataStore();
     await runSdkContract();
     await runModuleInitScaffold();

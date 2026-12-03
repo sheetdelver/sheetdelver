@@ -8,6 +8,8 @@ import {
     setPlayerSessionCookie,
 } from '@server/security/playerSessionCookie';
 import { summarizeCspReports } from '@server/security/cspReport';
+import { resolveCurrentSystemPresentation } from '@modules/registry/core/systemResolution';
+import { isNativePackageId } from '@shared/contracts/systemRequirements';
 
 const cspReportParser = express.json({
     limit: '16kb',
@@ -65,7 +67,13 @@ export function registerPublicRoutes(appRouter: express.Router, deps: PublicRout
     // When an admin switches a module source, clients receive a 'moduleSourceChanged'
     // socket event and re-fetch this endpoint to pick the correct webpack alias.
     appRouter.get('/registry/sources', (req, res) => {
-        res.json(getModuleActiveSources());
+        const sources = getModuleActiveSources();
+        if (req.query.systemId !== undefined) {
+            if (!isNativePackageId(req.query.systemId)) return res.status(400).json({ error: 'Invalid system ID' });
+            const plugin = resolveCurrentSystemPresentation(req.query.systemId);
+            return res.json(plugin ? { moduleId: plugin.info.id, source: sources[plugin.info.id] ?? plugin.source } : null);
+        }
+        res.json(sources);
     });
 
     appRouter.post('/login', deps.loginLimiter, async (req, res) => {

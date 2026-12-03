@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { FoundryUserConnectionService } from '@server/services/foundry/FoundryUserConnectionService';
 import { FoundryUserDiscoveryProbe } from '@server/services/foundry/FoundryUserDiscoveryProbe';
+import { SetupManager } from '@server/core/world/SetupManager';
+import { FoundryUserIdentityResolver } from '@server/services/foundry/FoundryUserIdentityResolver';
 import { ClientSocket } from '@server/core/foundry/sockets/ClientSocket';
 import { worldStateStore } from '@server/core/world/WorldStateStore';
 import { worldLifecycleStore } from '@server/core/world/WorldLifecycleStore';
@@ -8,6 +10,7 @@ import { userStore } from '@server/core/documents/primary/users/UserStore';
 import type { FoundrySessionStore, PersistedFoundrySessions } from '@server/security/foundrySessionStore';
 
 export async function run(): Promise<void> {
+    const originalLoadCache = SetupManager.loadCache;
     const originalLogin = ClientSocket.prototype.login;
     const originalLogout = ClientSocket.prototype.logout;
     const originalDiscover = FoundryUserDiscoveryProbe.prototype.discoverUsers;
@@ -42,6 +45,16 @@ export async function run(): Promise<void> {
         };
     };
     try {
+        SetupManager.loadCache = async () => { throw new Error('Login must not read the imported-world cache'); };
+        userStore.clear('login-security-test');
+        worldStateStore.setCachedWorlds({ currentWorldId: 'old-world', worlds: { 'old-world': {
+            worldId: 'old-world', worldTitle: 'Old', worldDescription: null, systemId: 'test', backgroundUrl: null,
+            lastUpdated: '2000-01-01', users: [{ _id: 'obsolete-user-id', name: 'player', role: 1 }],
+        } } });
+        const resolver = new FoundryUserIdentityResolver({ getUsers: async () => [{ _id: 'fresh-probe-id', name: 'player' }] });
+        assert.equal(await resolver.resolveUserId('player'), 'fresh-probe-id', 'native discovery supersedes imported IDs');
+        await userStore.seed(async () => [{ _id: 'current-store-id', name: 'player', role: 1 }]);
+        assert.equal(await resolver.resolveUserId('player'), 'current-store-id', 'accepted live UserStore owns ready-world IDs');
         userStore.clear('login-security-test');
         worldStateStore.seed({ world: { id: 'test-world' }, system: { id: 'test' }, users: [] } as any);
         worldLifecycleStore.setState('active', 'login-security-test');
@@ -117,6 +130,7 @@ export async function run(): Promise<void> {
         for (const manager of managers) {
             for (const id of [...(manager as any).connections.keys()]) await manager.destroySession(id);
         }
+        SetupManager.loadCache = originalLoadCache;
         ClientSocket.prototype.login = originalLogin;
         ClientSocket.prototype.logout = originalLogout;
         ClientSocket.prototype.disconnect = originalDisconnect;

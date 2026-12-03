@@ -8,6 +8,24 @@ import Button from './ui/Button';
 const linkClass = 'inline-flex max-w-full rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-sm font-semibold text-[var(--admin-text-primary)] underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-accent)]';
 const attentionStates = ['required', 'blocked', 'in-progress', 'recovery-required'];
 
+/** Installed cards explain whether this source can be used before showing a
+ * world-data check. Detailed historical/source evidence remains in Details. */
+export function InstalledSourceReadiness({ blocked, errors, enabled, selectedSource, activeSystemId, matchesWorld, status, onReview }: {
+    blocked: boolean; errors: string[]; enabled: boolean; selectedSource: boolean;
+    activeSystemId?: string | null; matchesWorld: boolean; status?: AdminMigrationStatus; onReview: () => void;
+}) {
+    if (blocked) return <div className="space-y-1 break-words text-sm text-[var(--admin-danger-text)]">
+        {errors.length ? errors.map(message => <p key={message}>{message}</p>) : <p>This source cannot be used. Open Details to review its validation errors.</p>}
+    </div>;
+    const reason = !selectedSource ? 'Another source is selected. This copy is not in use.'
+        : !enabled ? 'Enable this system to use its sheets and tools. World data is checked when a matching world is connected.'
+            : !activeSystemId ? 'No Foundry world is connected. World data will be checked when a matching world connects.'
+                : !matchesWorld ? `Not used by the current ${activeSystemId} world. No world-data check is needed for this system now.` : null;
+    if (reason) return <p className="break-words text-sm text-[var(--admin-text-secondary)]">{reason}</p>;
+    return status ? <MigrationSourceStatus status={status} onReview={onReview} />
+        : <p className="text-sm text-[var(--admin-text-secondary)]">Retrieving world-data status…</p>;
+}
+
 export function MigrationSourceStatus({ status, onReview, showAction = true, collapsible = true }: { status: AdminMigrationStatus; onReview?: () => void; showAction?: boolean; collapsible?: boolean }) {
     const attention = attentionStates.includes(status.state);
     const style = attention ? 'border-[var(--admin-warning-border)] bg-[var(--admin-warning-bg)]' : 'border-[var(--admin-border)] bg-[var(--admin-surface)]';
@@ -54,7 +72,7 @@ export function InstalledMigrationStatus() {
             <span className="text-sm text-[var(--admin-text-secondary)]"> · {error ? 'Status unavailable' : status?.label ?? (loading || !data ? 'Retrieving status…' : 'No active source')}</span></summary>
         <div className="mt-3 space-y-3"><div className="flex justify-end"><Button size="sm" disabled={loading} onClick={() => void refresh()}>Refresh migration status</Button></div>
         {error ? <p role="alert" className="break-words text-sm text-[var(--admin-warning-text)]">{error}</p> : status ? <MigrationSourceStatus status={status} collapsible={false} />
-            : <p className="text-sm text-[var(--admin-text-secondary)]">{loading || !data ? 'Retrieving authoritative migration status…' : 'No active world/module source identified. Start the intended world to check its data; history does not establish readiness.'}</p>}
+            : <p className="text-sm text-[var(--admin-text-secondary)]">{loading || !data ? 'Retrieving authoritative migration status…' : 'No enabled system is serving a connected world. Connect Foundry and enable the matching system to check its world data.'}</p>}
         <Link className="inline-block text-sm underline" prefetch={false} href="/admin/audit#module-upgrade-history">View migration job history in Audit</Link>
         </div></details>
     </section>;

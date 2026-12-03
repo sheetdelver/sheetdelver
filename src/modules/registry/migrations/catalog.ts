@@ -1,3 +1,4 @@
+import { declaredNativeSystemIds } from '@shared/contracts/systemRequirements';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -144,7 +145,7 @@ export function discoverMigrations(root: string, info: SystemModuleInfo, source 
                 if (!/^(?:system(?:\.[a-zA-Z0-9_-]+)*|changes|disabled|statuses|flags\.[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)+)$/.test(field)
                     || field.split('.').some(part => ['__proto__', 'prototype', 'constructor'].includes(part))
                     || field.startsWith('flags.core.') || field.startsWith('flags.sheet-delver.')) throw new Error('Unsafe migration write path');
-                if (field.startsWith('flags.') && ![info.id, ...(info.aliases ?? [])].includes(field.split('.')[1])) throw new Error('Undeclared migration flag namespace');
+                if (field.startsWith('flags.') && ![info.id, ...declaredNativeSystemIds(info)].includes(field.split('.')[1])) throw new Error('Undeclared migration flag namespace');
             }
             const entries = {} as ResolvedMigrationStep['entries'];
             exactKeys(step.hooks, ['check', 'plan', 'verify']);

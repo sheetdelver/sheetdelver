@@ -1,7 +1,9 @@
-import { matchesModuleSystem } from '@shared/security/moduleId';
+import { evaluateNativeRequirements, selectSystemIntegration } from '@shared/contracts/systemRequirements';
+import { projectNativePackages } from './FoundryPackageService';
+import { resolveRegistrySystem } from '@modules/registry/core/systemResolution';
+import { selectedWorldCompendiumConfig } from '@server/services/compendium/contentSelections';
 import { runModuleCommand } from '@modules/registry/core/commands';
 import { refreshRegistry } from '@modules/registry/core/bootstrap';
-import { pluginMap } from '@modules/registry/core/state';
 import { assertModuleRevision, ModuleRevisionRestartRequired } from '@modules/registry/core/revisions';
 import { requestFullStackRestart } from '@shared/runtime/fullStackRestart';
 import { getAdapter, getRegisteredModules } from '@modules/registry/server';
@@ -175,6 +177,7 @@ export class WorldBootstrapper {
     // Retained so the courtesy `adapter.dispose(runtime)` (decision 22) gets the same
     // runtime instance that `initialize` received.
     private activeRuntime: ModuleRuntime | null = null;
+    private activeModuleId: string | undefined;
     private lastCompatibility: FoundryVersionCompatibilityDiagnostic | null = null;
     private ready = false;
     private bootstrapPromise: Promise<WorldBootstrapResult> | null = null;
@@ -196,8 +199,9 @@ export class WorldBootstrapper {
             }, info?.worldSettings, data);
         });
         this.checkDataCompatibility = deps.checkDataCompatibility ?? (async (systemId, prepare) => {
-            const plugin = [...pluginMap.values()].find(entry => matchesModuleSystem(entry.info, systemId));
-            if (plugin?.revision) {
+            const selected = resolveRegistrySystem(systemId);
+            const plugin = selected.status === 'selected' ? selected.plugin : undefined;
+            if (selected.status === 'selected' && selected.available && plugin?.revision) {
                 try { assertModuleRevision(plugin.info.id, plugin.revision); }
                 catch (error) {
                     if (error instanceof ModuleRevisionRestartRequired) {
@@ -242,17 +246,22 @@ export class WorldBootstrapper {
         this.createCompendiumService = deps.createCompendiumService ?? ((transport) => new CompendiumService({
             transport,
             store: compendiumStore,
+            nativeRequirements: () => {
+                const nativeId = worldStateStore.getSystem()?.id;
+                const info = nativeId ? selectSystemIntegration(this.getRegisteredModules(), nativeId) : null;
+                return info?.status === 'selected' ? evaluateNativeRequirements(info.integration, projectNativePackages(worldStateStore.getGameDataSnapshot())) : undefined;
+            },
         }));
         this.seedPackMetadata = deps.seedPackMetadata ?? ((gameData) => {
             // Passive seed of pack metadata from the bootstrap envelope.
             // Per ADR-0021 this records which packs exist; it does NOT issue
             // any transport calls. Hydration of index rows or documents is
             // module-driven via CompendiumService.hydratePacks(...).
-            compendiumStore.seedPackMetadataFromGameData(gameData, 'world-bootstrap');
+            compendiumStore.seedPackMetadataFromGameData(gameData, 'world-bootstrap', true);
         });
         this.getSystem = deps.getSystem ?? (() => worldStateStore.getSystem());
         this.getCurrentWorldId = deps.getCurrentWorldId ?? (() => worldStateStore.getCurrentWorldId());
-        this.getRegisteredModules = deps.getRegisteredModules ?? (() => { refreshRegistry(); return getRegisteredModules({ includeExperimental: true }); });
+        this.getRegisteredModules = deps.getRegisteredModules ?? (() => { refreshRegistry(); return getRegisteredModules({ includeExperimental: true, includeDisabled: false }); });
         this.hydrateCompendiumPacks = deps.hydrateCompendiumPacks ?? (async (systemId, config, compendiumService) => {
             await compendiumService.hydratePacks(systemId, config);
         });
@@ -463,13 +472,19 @@ export class WorldBootstrapper {
                 ? snapshot.gameData.activeUsers : []);
             this.seedPackMetadata(snapshot.gameData);
             const registered = this.getRegisteredModules();
-            const moduleInfo = registered.find(module => (module.id.toLowerCase() === nextSystemId || module.aliases?.includes(nextSystemId)));
+            const moduleInfo = this.selectAvailableIntegration(registered, nextSystemId, snapshot.gameData);
+            if (moduleInfo?.id !== this.activeModuleId) {
+                this.reset('native-prerequisites-changed');
+                timings.finish('replaced');
+                return this.bootstrap(transport, options);
+            }
             let packConfig = moduleInfo?.compendiumPacks;
             timings.phase('compendiums');
             if (!packConfig && hasCompendiumPackConfig(this.activeAdapter)) {
                 packConfig = this.activeAdapter.getCompendiumPackConfig();
             }
             if (packConfig) {
+                packConfig = selectedWorldCompendiumConfig(moduleInfo?.id ?? nextSystemId, packConfig, true);
                 await this.hydrateCompendiumPacks(nextSystemId, packConfig, this.createCompendiumService(transport));
                 this.assertCurrentConnection(transport, epoch, connectionEpoch);
             }
@@ -587,8 +602,10 @@ export class WorldBootstrapper {
             if (sysInfo?.id) {
                 const sysId = sysInfo.id.toLowerCase();
                 const registered = this.getRegisteredModules();
-                const moduleInfo = registered.find(module => matchesModuleSystem(module, sysId));
-                const compendiumPackConfig = moduleInfo?.compendiumPacks;
+                const moduleInfo = this.selectAvailableIntegration(registered, sysId, snapshot.gameData);
+                this.activeModuleId = moduleInfo?.id;
+                const compendiumPackConfig = moduleInfo?.compendiumPacks
+                    ? selectedWorldCompendiumConfig(moduleInfo.id, moduleInfo.compendiumPacks, true) : undefined;
 
                 phase = timings.phase('compendiums');
                 if (compendiumPackConfig) {
@@ -615,13 +632,13 @@ export class WorldBootstrapper {
                     this.assertCurrentEpoch(epoch);
                 }
                 if (!compendiumPackConfig && hasCompendiumPackConfig(adapter)) {
-                    await this.hydrateCompendiumPacks(sysId, adapter.getCompendiumPackConfig(), compendiumService);
+                    await this.hydrateCompendiumPacks(sysId, selectedWorldCompendiumConfig(moduleInfo?.id ?? sysId, adapter.getCompendiumPackConfig(), true), compendiumService);
                     this.assertCurrentEpoch(epoch);
                 }
 
                 if (hasInitialize(adapter)) {
                     logger.info(`WorldBootstrapper | Initializing adapter for ${sysInfo.id}...`);
-                    const runtime = await this.createModuleRuntime(sysId);
+                    const runtime = await this.createModuleRuntime(moduleInfo?.id ?? sysId);
                     this.assertCurrentEpoch(epoch);
                     this.activeRuntime = runtime;
                     await adapter.initialize(runtime);
@@ -683,6 +700,20 @@ export class WorldBootstrapper {
         }
     }
 
+    private selectAvailableIntegration(registered: SystemModuleInfo[], systemId: string, data: GameData): SystemModuleInfo | undefined {
+        const selected = selectSystemIntegration(registered, systemId);
+        if (selected.status !== 'selected') {
+            if (selected.status === 'ambiguous') logger.warn(`WorldBootstrapper | Multiple enabled integrations for ${systemId}: ${selected.ids.join(', ')}. Disable all but one in Systems; using Core fallback.`);
+            return undefined;
+        }
+        const prerequisites = evaluateNativeRequirements(selected.integration, projectNativePackages(data));
+        if (prerequisites.status !== 'ready') {
+            logger.warn(`WorldBootstrapper | ${selected.integration.id} prerequisites unavailable; using Core fallback. ${prerequisites.diagnostics.filter(row => row.required && row.remediation).map(row => row.remediation).join(' ')}`);
+            return undefined;
+        }
+        return selected.integration;
+    }
+
     public async loadActiveAdapter(systemId: string): Promise<SystemAdapter | null> {
         return this.loadActiveAdapterForEpoch(systemId, this.runtimeEpoch);
     }
@@ -729,8 +760,9 @@ export class WorldBootstrapper {
 
     public refreshWorldContext(packId?: string): Promise<void> {
         if (!this.ready || !this.activeAdapter) return Promise.resolve();
-        const config = this.getRegisteredModules().find(row => (row.id === this.activeSystemId || row.aliases?.includes(this.activeSystemId!)))?.compendiumPacks
+        const declared = this.getRegisteredModules().find(row => row.id === this.activeModuleId)?.compendiumPacks
             ?? (hasCompendiumPackConfig(this.activeAdapter) ? this.activeAdapter.getCompendiumPackConfig() : undefined);
+        const config = declared ? selectedWorldCompendiumConfig(this.activeModuleId ?? this.activeSystemId!, declared, true) : undefined;
         if (packId && !config?.packs.some(row => row.id === packId)) return Promise.resolve();
         this.contextRequestSerial += 1;
         if (this.recoveryPromise) return Promise.resolve(); // recovery fences this notification before publication
@@ -790,6 +822,7 @@ export class WorldBootstrapper {
     }
 
     public clearActiveAdapter(reason = 'clear-active-adapter'): void {
+        this.activeModuleId = undefined;
         if (!this.activeSystemId && !this.activeAdapter) return;
 
         logger.debug(`WorldBootstrapper | Clearing active adapter (${reason})`);

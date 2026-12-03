@@ -1,8 +1,8 @@
 # Core decision and completion index
 
-## Current disposition — November 9, 2026
+## Current disposition — December 2, 2026
 
-Core 0.22.3 is published. SDK/API version authority remains
+Core 0.23.0 is published. SDK/API version authority remains
 [contractVersions.ts](../../src/shared/sdk/contractVersions.ts); current authoring
 requirements are explained in [Module Authoring](../MODULE_AUTHORING.md).
 The table reconciles the recent release scopes that previously retained pending
@@ -35,7 +35,9 @@ precedence: for example, ADR-0075 replaces ADR-0017/0021's old ID/name-based war
 cache shortcut. Deferred follow-up dice timing, W1/W2 bootstrap proposals and the
 parked D&D experiment are not implementation tasks created by this cleanup.
 
-- [ADR-0077: Native system admission and recovery guidance](0077-native-system-admission-and-recovery.md) — completed with automated and operator production verification; Core publication pending.
+- [ADR-0077: Native system admission and recovery guidance](0077-native-system-admission-and-recovery.md) — completed with automated and operator production verification; published in Core 0.22.4.
 - [ADR-0078: Core authentication and admin network hardening](0078-core-authentication-and-admin-network-hardening.md) — completed in Core0.22.5; operator reported release completion.
 - [ADR-0079: Module installation and world activation](0079-module-installation-and-world-activation.md) — released in Core 0.23.0; operator feedback, isolated service/security verification and final PR checks passed.
 - [ADR-0080: Browser-independent world monitoring](0080-browser-independent-world-monitoring.md) — released in Core 0.23.0; cacheless full-service discovery without clients; native verification remains separately qualified.
+
+- [ADR-0081: System contracts, SDK capabilities and administration](0081-system-contracts-sdk-and-administration.md) — implemented coordinated post-0.23.0 work; C0–C7 and selected operator acceptance complete, including four-system adoption, provider recovery, editing, dice, dashboard status and DMG item addition. Remote CI and coordinated publication remain pending. These changes are unreleased; module-specific rules and recovery-dialog refinements remain separate.

@@ -161,6 +161,7 @@ export interface DocumentResolverWorldStateReader {
 }
 
 export interface DocumentResolverCompendiumPackStoreReader {
+    getPackExclusion?(packId: string): string | null;
     getManifest(systemId: string): Promise<CompendiumPackManifest | null>;
     findDocument(
         systemId: string,
@@ -385,7 +386,9 @@ export class DocumentResolver {
     }
 
     private async resolveCompendiumDocument(parsed: ParsedCompendiumUuid): Promise<Record<string, unknown> | null> {
+        if (this.compendiumPacks.getPackExclusion?.(parsed.packId)) return null;
         const packLookup = await this.resolveHydratedPackDocument(parsed);
+        if (this.compendiumPacks.getPackExclusion?.(parsed.packId)) return null;
         if (packLookup.status === 'hit') return packLookup.document;
 
         this.warnCompendiumPackMiss(parsed, packLookup);

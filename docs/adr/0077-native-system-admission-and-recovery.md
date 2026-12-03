@@ -1,6 +1,6 @@
 # ADR-0077: Native system admission and recovery guidance
 
-**Status:** Completed — automated checks and operator production verification passed; Core publication pending
+**Status:** Completed — automated checks and operator production verification passed; published in Core 0.22.4
 **Date:** 2026-11-26
 
 ---
@@ -71,10 +71,11 @@ exhaustive gameplay parity for newer native systems.
 [PR #66](https://github.com/sheetdelver/sheetdelver/pull/66) passed
 [Core CI and dependency review](https://github.com/sheetdelver/sheetdelver/actions/runs/45922206345)
 and [CodeQL](https://github.com/sheetdelver/sheetdelver/actions/runs/45922202985).
-The operator owns the merge. Core **0.22.4** is the recommended patch release:
+The operator subsequently completed the release. Core **0.22.4** contains the
 dependency security fixes, Foundry login compatibility and recovery guidance.
-Current package metadata remains **0.22.3** until release preparation. SDK 3.8.0,
-module API 1.7.0, UI API 3.6.0 and roll API 1.0.0 remain unchanged.
+The local `v0.22.4` tag records package version 0.22.4 and these changelog entries;
+the operator reported publication complete. This release kept SDK 3.8.0, module
+API 1.7.0, UI API 3.6.0 and roll API 1.0.0 unchanged.
 
 [Shadowdark 1.0.3](https://github.com/sheetdelver/sd-shadowdark/releases/tag/v1.0.3)
 and [Mörk Borg 1.0.4](https://github.com/sheetdelver/sd-morkborg/releases/tag/v1.0.4)

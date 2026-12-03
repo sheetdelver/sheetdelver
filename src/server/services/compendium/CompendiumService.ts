@@ -10,7 +10,10 @@ import type {
     GameDataPackEnvelope,
 } from '@server/core/compendium/types';
 import type { CompendiumPackConfig, CompendiumPackDeclaration } from '@shared/sdk';
-import { isSdkError } from '@shared/sdk/errors';
+import { isSdkError, SdkError } from '@shared/sdk/errors';
+import { compendiumProviderState } from '@shared/contracts/compendiumRequirements';
+import type { NativeRequirementsResult } from '@shared/contracts/systemRequirements';
+import { compendiumDocumentMatchesCategory, type CompendiumCategory } from '@shared/contracts/compendiumSelections';
 
 export interface CompendiumTransport {
     isConnected: boolean;
@@ -28,6 +31,7 @@ export interface CompendiumTransport {
 export interface CompendiumServiceDeps {
     transport: CompendiumTransport;
     store?: CompendiumStore;
+    nativeRequirements?: () => NativeRequirementsResult | undefined;
 }
 
 export interface GetPackEntriesOptions extends CompendiumIndexOptions {
@@ -162,13 +166,19 @@ function indexMatchesRequest(index: unknown[], fields?: readonly string[] | null
 /** Read-only pack hydration. Persisted rows are snapshots, not freshness proof.
  * Lifecycle hydration reads the declared contents from Foundry; ordinary SDK
  * reads remain cache-only. See ADR-0075 for the replaced ID/name hash policy. */
+class CompendiumSchemaError extends Error {
+    constructor() { super('Selected pack does not match its supported category schema'); }
+}
+
 export class CompendiumService {
     private readonly transport: CompendiumTransport;
     private readonly store: CompendiumStore;
+    private readonly nativeRequirements: () => NativeRequirementsResult | undefined;
 
     public constructor(deps: CompendiumServiceDeps) {
         this.transport = deps.transport;
         this.store = deps.store || compendiumStore;
+        this.nativeRequirements = deps.nativeRequirements ?? (() => undefined);
     }
 
     /**
@@ -210,11 +220,13 @@ export class CompendiumService {
 
         for (const declaration of config.packs) {
             try {
-                const result = await this.hydrateDeclaration(systemId, declaration, newManifest);
+                const result = await this.hydrateWithPolicy(systemId, declaration, newManifest,
+                    config.categories?.find(category => category.packs.includes(declaration.id)));
                 if (result === 'hydrated') hydrated++;
                 else if (result === 'skipped') skipped++;
                 else if (result === 'missing') missing++;
             } catch (err: unknown) {
+                if (isSdkError(err) && ['conflict', 'not_ready'].includes(err.code)) throw err;
                 const message = `Failed to hydrate pack ${declaration.id}: ${getErrorMessage(err)}`;
                 logger.error(`CompendiumService | ${message}`);
                 failures.push(new Error(message));
@@ -251,9 +263,36 @@ export class CompendiumService {
             packs: { ...existingManifest.packs },
         };
 
-        const result = await this.hydrateDeclaration(systemId, declaration, manifest);
+        const result = await this.hydrateWithPolicy(systemId, declaration, manifest);
         if (result === 'hydrated') await this.store.setManifest(manifest);
         return result;
+    }
+
+    private async hydrateWithPolicy(systemId: string, declaration: CompendiumPackDeclaration, manifest: CompendiumPackManifest, category?: CompendiumCategory): Promise<'hydrated' | 'skipped' | 'missing'> {
+        const provider = compendiumProviderState(declaration, this.nativeRequirements());
+        const metadata = this.store.getPackMetadata(declaration.id);
+        const unavailable = provider !== 'available' ? `provider-${provider}`
+            : !metadata ? 'pack-missing'
+                : declaration.availability && inferDocumentType(declaration.id, metadata) !== declaration.type ? 'type-mismatch' : null;
+        if (unavailable) {
+            this.store.excludePack(declaration.id, unavailable);
+            if (declaration.availability === 'essential') throw new Error(`Essential pack ${declaration.id} unavailable (${unavailable}). Check its provider in Foundry, then retry world preparation.`);
+            return 'missing';
+        }
+        // Never publish the last good snapshot after a failed optional read.
+        // The existing world gate owns readiness during this bounded refresh.
+        try {
+            const result = await this.hydrateDeclaration(systemId, declaration, manifest, category);
+            this.store.restorePack(declaration.id);
+            return result;
+        } catch (error) {
+            // Retirement/conflict is never an optional content failure.
+            if (isSdkError(error) && ['conflict', 'not_ready'].includes(error.code)) throw error;
+            this.store.excludePack(declaration.id, error instanceof CompendiumSchemaError ? 'schema-mismatch' : 'read-failed');
+            if (declaration.availability !== 'supplemental') throw error;
+            logger.warn(`CompendiumService | Supplemental pack ${declaration.id} unavailable; excluded until a successful refresh.`);
+            return 'missing';
+        }
     }
 
     /** Fetch full documents or the requested index fields once per lifecycle
@@ -263,6 +302,7 @@ export class CompendiumService {
         systemId: string,
         declaration: CompendiumPackDeclaration,
         manifest: CompendiumPackManifest,
+        category?: CompendiumCategory,
     ): Promise<'hydrated' | 'skipped' | 'missing'> {
         const packId = declaration.id;
         const assertCurrent = this.captureScope(packId);
@@ -287,6 +327,9 @@ export class CompendiumService {
                 index: true, fields: packFields, metadata: this.getDeclarationMetadata(declaration),
             });
         }
+        // Validate every fresh row before deduplication, index publication or a
+        // persisted-content comparison; never publish a partly compatible pack.
+        if (category && documents.some(document => !compendiumDocumentMatchesCategory(document, category))) throw new CompendiumSchemaError();
         documents = dedupeById(documents);
         assertCurrent();
         if (declaration.hydrate) {
@@ -352,7 +395,7 @@ export class CompendiumService {
                     return rows;
                 }
             } catch (error) {
-                if (isSdkError(error) && error.code === 'permission_denied') throw error;
+                if (isSdkError(error) && ['permission_denied', 'conflict', 'not_ready'].includes(error.code)) throw error;
                 // Preserve the existing socket ladder: failed probes fall through.
             }
 
@@ -376,7 +419,7 @@ export class CompendiumService {
                     return rows;
                 }
             } catch (error) {
-                if (isSdkError(error) && error.code === 'permission_denied') throw error;
+                if (isSdkError(error) && ['permission_denied', 'conflict', 'not_ready'].includes(error.code)) throw error;
                 // Preserve the existing socket ladder: failed probes fall through.
             }
 
@@ -390,7 +433,7 @@ export class CompendiumService {
                     return rows;
                 }
             } catch (error) {
-                if (isSdkError(error) && error.code === 'permission_denied') throw error;
+                if (isSdkError(error) && ['permission_denied', 'conflict', 'not_ready'].includes(error.code)) throw error;
                 // Preserve the existing socket ladder: failed probes fall through.
             }
 
@@ -422,7 +465,7 @@ export class CompendiumService {
                     return rows;
                 }
             } catch (error) {
-                if (isSdkError(error) && error.code === 'permission_denied') throw error;
+                if (isSdkError(error) && ['permission_denied', 'conflict', 'not_ready'].includes(error.code)) throw error;
                 // Preserve the existing socket ladder: failed probes fall through.
             }
 
@@ -444,7 +487,7 @@ export class CompendiumService {
                         return rows;
                     }
                 } catch (error) {
-                    if (isSdkError(error) && error.code === 'permission_denied') throw error;
+                    if (isSdkError(error) && ['permission_denied', 'conflict', 'not_ready'].includes(error.code)) throw error;
                     // Try next type alias.
                 }
             }
@@ -464,7 +507,7 @@ export class CompendiumService {
                     return rows;
                 }
             } catch (error) {
-                if (isSdkError(error) && error.code === 'permission_denied') throw error;
+                if (isSdkError(error) && ['permission_denied', 'conflict', 'not_ready'].includes(error.code)) throw error;
                 // Ignore packData errors, matching the old CoreSocket behavior.
             }
 
@@ -490,7 +533,7 @@ export class CompendiumService {
                     const rows = responseArray(response);
                     if (rows) { assertCurrent(); return rows; }
                 } catch (error) {
-                    if (isSdkError(error) && error.code === 'permission_denied') throw error;
+                    if (isSdkError(error) && ['permission_denied', 'conflict', 'not_ready'].includes(error.code)) throw error;
                     // Try next type alias.
                 }
             }
@@ -504,7 +547,7 @@ export class CompendiumService {
                 const rows = responseArray(response);
                 if (rows) { assertCurrent(); return rows; }
             } catch (error) {
-                if (isSdkError(error) && error.code === 'permission_denied') throw error;
+                if (isSdkError(error) && ['permission_denied', 'conflict', 'not_ready'].includes(error.code)) throw error;
                 // Ignore errors, matching the old CoreSocket behavior.
             }
 
@@ -537,7 +580,7 @@ export class CompendiumService {
                 const found = findDocumentInResponse(response, documentId);
                 if (found) return found;
             } catch (error) {
-                if (isSdkError(error) && error.code === 'permission_denied') throw error;
+                if (isSdkError(error) && ['permission_denied', 'conflict', 'not_ready'].includes(error.code)) throw error;
                 // Preserve the legacy fetchByUuid ladder: failed probes fall through.
             }
 
@@ -550,7 +593,7 @@ export class CompendiumService {
                 const found = findDocumentInResponse(response, documentId);
                 if (found) return found;
             } catch (error) {
-                if (isSdkError(error) && error.code === 'permission_denied') throw error;
+                if (isSdkError(error) && ['permission_denied', 'conflict', 'not_ready'].includes(error.code)) throw error;
                 // Try the next inferred type.
             }
         }
@@ -571,7 +614,7 @@ export class CompendiumService {
         const revision = this.store.getPackContentRevision(packId);
         return () => {
             if (revision !== this.store.getPackContentRevision(packId) || metadata !== JSON.stringify(this.store.getPackMetadata(packId))) {
-                throw new Error(`Pack index scope changed: ${packId}; retry with current metadata/content`);
+                throw new SdkError('conflict', `Pack index scope changed: ${packId}; retry with current metadata/content`, 409);
             }
         };
     }

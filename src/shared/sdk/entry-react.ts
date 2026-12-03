@@ -62,6 +62,7 @@ export type {
     ConfirmationModalProps,
     SharedContentModalProps,
     RichTextEditorProps,
+    RichTextTheme,
     UseFoundry,
     UseUI,
     UseNotifications,

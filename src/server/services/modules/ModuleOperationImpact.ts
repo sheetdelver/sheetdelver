@@ -7,7 +7,7 @@ import type { ModuleSourceCategory } from '@shared/types/modules';
 
 export interface ModuleImpactSnapshot {
     systemId?: string;
-    modules: Array<{ id: string; aliases?: string[]; dependencies?: string[]; source?: ModuleSourceCategory; revision?: string; enabled: boolean }>;
+    modules: Array<{ id: string; aliases?: string[]; foundry?: SystemModuleInfo['foundry']; dependencies?: string[]; source?: ModuleSourceCategory; revision?: string; enabled: boolean }>;
 }
 
 /** Retained game data remains authoritative during a temporary disconnection. */
@@ -16,7 +16,7 @@ export function moduleImpactSnapshot(): ModuleImpactSnapshot {
     return {
         systemId: worldStateStore.getSystem()?.id,
         modules: [...pluginMap.values()].map(plugin => ({
-            id: plugin.info.id, revision: plugin.revision, aliases: plugin.info.aliases, dependencies: plugin.info.dependencies,
+            id: plugin.info.id, revision: plugin.revision, aliases: plugin.info.aliases, foundry: plugin.info.foundry, dependencies: plugin.info.dependencies,
             source: lifecycleStore.modules[plugin.info.id]?.activeSource ?? plugin.source,
             enabled: lifecycleStore.modules[plugin.info.id]?.enabled === true,
         })),
@@ -26,13 +26,13 @@ export function moduleImpactSnapshot(): ModuleImpactSnapshot {
 export function affectsWorld(snapshot: ModuleImpactSnapshot, moduleId: string, options: {
     source?: ModuleSourceCategory;
     selection?: boolean;
-    info?: Pick<SystemModuleInfo, 'id' | 'aliases'>;
+    info?: Pick<SystemModuleInfo, 'id' | 'aliases' | 'foundry'>;
 } = {}): boolean {
     if (!snapshot.systemId) return false;
     const entry = snapshot.modules.find(entry => parseModuleId(entry.id) === parseModuleId(moduleId));
     if (!options.selection && options.source && !entry) return false;
     if (!options.selection && entry && (entry.enabled === false || (options.source && entry.source !== options.source))) return false;
-    const matches = (entry: { id: string; aliases?: string[] }) => matchesModuleSystem(entry, snapshot.systemId);
+    const matches = (entry: Pick<SystemModuleInfo, 'id' | 'aliases' | 'foundry'>) => matchesModuleSystem(entry, snapshot.systemId);
     if (matches(entry ?? options.info ?? { id: moduleId })) return true;
     const root = snapshot.modules.find(matches);
     if (!root?.enabled) return false;

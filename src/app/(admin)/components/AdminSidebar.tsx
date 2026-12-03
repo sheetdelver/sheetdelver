@@ -29,7 +29,7 @@ type NavItem = NavLeaf | NavGroup;
 const NAV: NavItem[] = [
     { label: 'Overview', href: '/admin', exact: true },
     {
-        label: 'Modules',
+        label: 'Systems',
         children: [
             { label: 'Installed', href: '/admin/modules', exact: true },
             { label: 'Available', href: '/admin/modules/available' },

@@ -79,6 +79,12 @@ not converted to internal errors.
 
 ## Session And Status
 
+### `GET /api/config/setup-status`
+
+Public. Returns `{ "isConfigured": boolean }` from the same configuration indicator
+as `/api/status`. An empty legacy import cache does not make a configured instance
+unconfigured. This flag alone does not authorize world requests or establish readiness.
+
 ### `GET /api/status`
 
 Auth: try-auth.
@@ -89,7 +95,9 @@ eligibility only. It omits user/world identifiers, roles, actor links, avatars,
 Foundry URL, private world content, and debug configuration.
 
 Authenticated callers receive connection, world, current-user, and readiness
-status. `initialized: true` means world bootstrap has completed, including
+status. `isConfigured` reports whether the loaded configuration provides a Foundry
+endpoint; it does not inspect imported world metadata or establish authentication.
+`initialized: true` means world bootstrap has completed, including
 module discovery, compendium indexing/hydration, and primary document cache
 seeding.
 During startup, `isAuthenticated: false` on this status response is not proof
@@ -781,8 +789,12 @@ Source values:
 }
 ```
 
-The browser uses this map to choose between local bundled UI source and the
-managed runtime ESM route. It is cached until module lifecycle events invalidate
+The legacy map response remains available. With `?systemId=<native-or-package-id>`,
+the endpoint resolves the current enabled integration and returns
+`{"moduleId":"my-integration","source":"managed"}` or `null` for Core fallback.
+Invalid identifiers return 400. It does not disclose native package inventories.
+The browser uses this scoped resolution to choose local bundled UI or the managed
+runtime ESM route, keeping the package ID distinct from the native system ID. It is cached until module lifecycle events invalidate
 the module source cache.
 
 ---
@@ -829,6 +841,12 @@ Pass `RollResult.rolls` as `evaluatedRolls` to `req.runtime.chat.card`, or as
 ChatMessage rolls; invalid card data fails before dispatch. Author, speaker,
 visibility and existing chat delivery remain unchanged. See the
 [authoring example](MODULE_AUTHORING.md#shared-dice-presentation).
+
+Optional `ChatCard.diceSequence: 'linked'` (SDK 3.9 / UI 3.7) marks ordered top-level
+recorded Rolls as presentation stages. It serializes to
+`flags.sheetDelver.diceSequence`; raw chat may set the same marker. The browser
+advances at settlement and keeps independent messages concurrent. Unmarked messages
+remain simultaneous; server execution and authorization never wait for animation.
 
 ---
 
@@ -893,11 +911,13 @@ gates. Returns Core Service and world status with `Cache-Control: no-store`.
 
 ### `GET /admin/worlds`
 
-Requires an authenticated Admin session. Returns available worlds; `no-store`.
+Requires an authenticated Admin session. Returns the selected entry from the legacy imported-world snapshot when present; `no-store`. It is not live discovery of all installed Foundry worlds. An empty list does not mean the current world is unconfigured.
 
 ### `GET /admin/cache`
 
-Requires an authenticated Admin session. Returns cache diagnostics; `no-store`.
+Requires an authenticated Admin session. Returns the retained legacy imported-world snapshot; `no-store`. It is not an
+inventory of live primary-document or compendium Stores and is not used to decide
+whether players can log in. An empty result is normal on a fresh instance.
 
 Availability for login/setup remains on `/admin/auth/status`, not these
 operational endpoints.
@@ -1215,19 +1235,18 @@ is not world readiness evidence. See [Module lifecycle](MODULE_LIFECYCLE.md).
 
 ## Dependencies And Conflicts
 
-Module manifests can declare dependencies and conflicts:
+New `kind: "system"` manifests declare native prerequisites in `foundry.systems`
+and `foundry.modules.required` / `optional` (module-api 1.8.0). These are Foundry
+packages, not SheetDelver integrations. See [the manifest contract](MODULE_MANIFEST.md#native-system-prerequisites).
+Legacy `dependencies` still names other SheetDelver packages; nonempty dependencies
+are rejected for explicit systems. `conflicts` retains its package-ID meaning.
+Enable preflight also rejects overlapping enabled native system ownership. Missing
+native prerequisites do not prevent installing/enabling an unrelated integration.
 
-```json
-{
-  "id": "example-system",
-  "title": "Example System",
-  "dependencies": ["required-module-id"],
-  "conflicts": ["conflicting-module-id"]
-}
-```
-
-Enable validates dependencies and conflicts before changing lifecycle state.
-Disable rejects when another enabled module depends on the target.
+Admin lifecycle entries include `supportedSystems` and, for explicit declarations,
+`nativeRequirements` with `ready`, `unavailable` or `unrelated-world` status and
+per-package diagnostics/remediation. This is observed world evidence, not a native
+package installation API. Unavailable optional packages never block base support.
 
 
 ## Chat Presentation and Notifications
@@ -1265,6 +1284,30 @@ server contract changes. See [Notifications and Chat](NOTIFICATIONS.md).
 
 ## Module world-context and maintenance APIs
 
+Dashboard Actor card payloads may include `statuses` under the optional
+`info.json.dashboardStatus` declaration (SDK 3.9 / UI 3.7). Core bounds and filters
+the existing adapter projection, including fresh OBSERVER-level access; omitted
+support produces no field or placeholder. Optional `img` contains a validated
+Foundry-relative static asset path, never an arbitrary image URL; the named `icon`
+remains a load-failure fallback. No new endpoint or condition-write
+permission is introduced. See [status fields](MODULE_AUTHORING.md#optional-dashboard-status).
+
+SDK 3.9 / module-api 1.8 adds server-side `runtime.world.clock.snapshot()` and
+`runtime.world.clock.assertRevision(revision)`. A ready snapshot contains recorded
+native `seconds` and an opaque `revision`; unavailable results identify `not-ready`,
+`not-observed` or `invalid-value`. Missing `core.time` is not assumed zero. Only
+safe integer world-scoped values are accepted, including backward time changes.
+The snapshot is immutable and does not advance with wall-clock time.
+
+Clock assertions reject unavailable data with `not_ready` and changed observations
+with `conflict`. World replacement retires existing handles. A separate clock
+revision preserves change-and-revert detection without rebuilding all prepared
+Actors. It also retires after suspension/reconfiguration or store reconciliation.
+This adds no clock write, polling loop, raw Setting route or automatic effect expiry.
+It does not add clock values to client world-context projections. Combat remains
+available through existing caller-authorized document reads and invalidations;
+system integrations determine which encounter is relevant.
+
 [Core ADR-0064](adr/0064-module-world-context-and-data-migrations.md) implements
 authorized context projections and an **admin-owned upgrade job**. See
 [the complete contract](MODULE_MIGRATIONS.md). Existing request writes remain
@@ -1293,6 +1336,12 @@ inputs do not create another revision.
 SDK taxonomy and integer error status400–599. Custom error statuses and subclasses
 are supported; use this helper rather than constructor identity. Ordinary objects,
 message matching, malformed errors and unbranded exceptions are not typed errors.
+`runtime.world.assertRevision()` reports changed or retired contexts as
+`SdkError("conflict", ...)` / HTTP 409, including changes detected after an awaited
+operation. An unavailable current context reports `not_ready` / 503. Refresh context
+before another action; do not automatically retry a mutation with an uncertain
+outcome. Existing pre-request revision headers retain their response codes.
+
 Unknown module-route exceptions return sanitized500/internal while diagnostic
 details stay in server logs. Legitimate nonowner404 concealment remains unchanged.
 
@@ -1516,3 +1565,59 @@ without mounting module CSS scope. Automatic Core styles cover text and controls
 in dark/light themes. Other module surfaces retain their normal module styling.
 Single module tabs omit the group caption; their authored label should identify
 the module. Multiple tabs retain a module-title caption.
+
+### System content recheck
+
+`POST /admin/lifecycle/:moduleId/recheck-content` (browser proxy: `/api/admin/lifecycle/:moduleId/recheck-content`) accepts `{ "worldId": "…" }`
+for the selected integration and currently observed world. It requires Admin
+session, CSRF, mutation rate limiting and audit logging. Stale/unrelated selection
+returns 409 without restarting or preparing that world. The existing world recovery
+owner re-reads native metadata and declared contents; migration and integrity gates
+remain in force. A successful response means recovery completed, not that every
+supplemental pack is available. Closely spaced rechecks may wait for Foundry’s
+world-read cooldown within the existing bounded snapshot timeout; no native write
+is retried and no process restart is needed. Refresh lifecycle diagnostics afterward.
+
+The Admin lifecycle response includes `contentWorldId` and `contentAvailability`.
+`present` describes native catalog presence, not hydration, script execution or player
+entitlement. Unavailable supplemental packs are excluded; essential failures retain
+preparation diagnostics. Public discovery and request-bound reads still apply native
+caller permissions and current-world fences.
+
+For a selected, available integration with supported categories and a current world
+context, lifecycle also returns optional `contentSelections`: an opaque `revision`,
+review `issues`, and category labels, modes, defaults, effective `packIds`,
+`needsReview` and candidate labels/statuses. This is Admin-only configuration metadata.
+
+`POST /admin/lifecycle/:moduleId/content-selections` (browser proxy prefix `/api/admin`)
+accepts `{ "worldId": "…", "revision": "…", "selections": [{ "categoryId": "gear",
+"packIds": ["provider.pack"] }] }`. It uses the same Admin session, CSRF, audit and
+mutation limiter. Only declared category candidates are accepted. The revision fences
+world/runtime, source, context and preference changes; stale or overlapping saves
+return 409, and invalid choices return 400. No mutation is automatically replayed.
+
+Successful saves persist world-scoped choices and run existing world recovery without
+a process restart. Response `{ "success": true, "saved": true }` means recovery
+finished; optional pack/schema failures still appear in lifecycle diagnostics. A 409
+with `saved: true` means choices persisted but recovery failed or runtime changed:
+refresh diagnostics and recheck content rather than repeating the save. Required
+maintenance gates remain owned by their original workflows. No new migration approval
+or native package installation is granted.
+
+The shared rich-text UI contract is UI extension3.7 (SDK3.9). No REST route changes
+are required: editor callbacks must return their existing authenticated mutation
+Promise. Rejected persistence keeps the local draft and does not imply a successful
+write or trigger automatic replay.
+
+### Preserving an effect ID on creation
+
+`runtime.documents.effects.create(parent, data, { keepId: true })` (SDK3.9 /
+module-api1.8) preserves a supplied16-character alphanumeric `data._id`. This narrow
+`EffectCreateOptions` flag applies only to creation; omitted/false keeps native random
+ID behavior. Parent ownership is checked before dispatch and after the collision read.
+Malformed IDs report validation; existing sibling IDs report conflict. Core forwards
+only keepId, not arbitrary native operation options. The native acknowledgement must
+contain the requested ID. A mismatched/missing acknowledgement reports conflict with
+refresh guidance; the result may be uncertain, so do not automatically retry.
+No update/upsert or delete-all-dependent behavior is implied. Native acceptance for
+this unreleased checkpoint is pending a disposable local-world fixture.

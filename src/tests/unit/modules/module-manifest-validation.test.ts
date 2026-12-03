@@ -23,6 +23,20 @@ export function run() {
     const validResult = validateModuleInfoShape(validManifest);
     assert.equal(validResult.valid, true);
     assert.equal(validResult.errors.length, 0);
+    for (const dashboardStatus of [undefined, false, true]) assert.equal(validateModuleInfoShape({ ...validManifest, dashboardStatus }).valid, true);
+    for (const dashboardStatus of ['true', {}, null]) assert.equal(validateModuleInfoShape({ ...validManifest, dashboardStatus }).valid, false);
+
+    const explicitSystem: SystemModuleInfo = { ...validManifest, id: 'sd-shadowdark', kind: 'system',
+        foundry: { systems: [{ id: 'shadowdark', minimumVersion: '4.0.0' }], modules: { optional: [{ id: 'art' }] } },
+        compatibility: { apiContracts: { 'module-api': '>=1.8.0 <2.0.0' } } };
+    assert.deepEqual(validateModuleInfoShape(explicitSystem), { valid: true, errors: [] });
+    for (const invalid of [
+        { ...explicitSystem, kind: 'plugin' }, { ...explicitSystem, kind: undefined },
+        { ...explicitSystem, foundry: undefined }, { ...explicitSystem, dependencies: ['another-system'] },
+        { ...explicitSystem, compatibility: undefined },
+        { ...explicitSystem, compatibility: { apiContracts: { 'module-api': '>=1.7.0 <2.0.0' } } },
+        { ...explicitSystem, aliases: 23 }, { ...explicitSystem, foundry: { systems: [] } },
+    ]) assert.equal(validateModuleInfoShape(invalid).valid, false);
 
     const invalidResult = validateModuleInfoShape({
         id: 'broken',

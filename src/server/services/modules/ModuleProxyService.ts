@@ -16,6 +16,7 @@ import type { RouteFoundryClient } from '@server/shared/types/requestContext';
 import { userStore } from '@server/core/documents/primary/users/UserStore';
 import { FoundryUserRole } from '@server/core/documents/primary/base/ownership';
 import { moduleWorldContext } from '@server/services/world/ModuleWorldContextService';
+import { resolveCurrentSystemPresentation } from '@modules/registry/core/systemResolution';
 
 // Base runtime is module-scoped (logger/dataStore/compendium/foundryUrl + read-only
 // documents) — memoize per module so per-request work is just binding the user-bound
@@ -147,7 +148,9 @@ export function createModuleProxyService(deps: ModuleProxyServiceDeps = {}) {
 
         // Per-request runtime handle (ADR-0027): base (memoized per module) + the caller's
         // user-bound document/roll/table services. Document ops default to the caller.
-        const baseRuntime = await resolveBaseRuntime(systemId);
+        const moduleId = deps.getServerModule ? systemId : resolveCurrentSystemPresentation(systemId)?.info.id;
+        if (!moduleId) throw new SdkError('not_ready', 'System integration changed; refresh before retrying');
+        const baseRuntime = await resolveBaseRuntime(moduleId);
         const runtime = createModuleRequestRuntime(baseRuntime, transportClient);
         const userSession = createModuleUserSession(request.userSession);
 
@@ -158,9 +161,9 @@ export function createModuleProxyService(deps: ModuleProxyServiceDeps = {}) {
             headers: request.headers,
             runtime,
             userSession,
-            getAccessContext: () => createAccessContext(systemId, request.userSession!),
+            getAccessContext: () => createAccessContext(moduleId, request.userSession!),
         };
-        const nextParams = { params: Promise.resolve({ systemId, route: routePath.split('/') }) };
+        const nextParams = { params: Promise.resolve({ systemId: moduleId, route: routePath.split('/') }) };
 
         logger.info(`Module Router | Calling handler for ${matchedPattern} with actorId: ${routePath.split('/')[1]}`);
         const result = await handler(nextRequest as any, nextParams) as NextLikeResponse | unknown;

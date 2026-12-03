@@ -1,3 +1,4 @@
+import { matchesModuleSystem } from '@shared/security/moduleId';
 import { randomUUID } from 'node:crypto';
 import { canonicalJson, discoverMigrations, migrationDirectoryDigest, type ResolvedMigrationCatalog } from '@modules/registry/migrations/catalog';
 import { assertMigrationSource } from '@modules/registry/migrations/sourceInspection';
@@ -66,7 +67,7 @@ export class ModuleUpgradeCoordinator {
         this.deps.assertAuthority();
         const source = await this.deps.snapshot(catalog);
         this.deps.assertAuthority();
-        if (source.world.identity.systemId !== candidate.moduleId && !candidate.info.aliases?.includes(source.world.identity.systemId)) throw new Error('Wrong world/system for migration preview');
+        if (!matchesModuleSystem(candidate.info, source.world.identity.systemId)) throw new Error('Wrong world/system for migration preview');
         const plan = await computeWorldMigrations(candidate.root, catalog, source.world, source.targets, false, source.exclusions, this.deps.progress);
         source.assertCurrent?.();
         const preview: UpgradePreview = { id: randomUUID(), moduleId: candidate.moduleId, artifactDigest: candidate.artifactDigest,

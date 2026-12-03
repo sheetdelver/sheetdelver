@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { useFoundry } from '@client/ui/context/FoundryContext';
 import { useRealtime } from '@client/ui/context/RealtimeContext';
 import { useSession } from '@client/ui/context/SessionContext';
@@ -10,7 +11,9 @@ import { LoginView } from '@client/ui/main/views/LoginView';
 import { SetupView } from '@client/ui/main/views/SetupView';
 import { WorldClosedView } from '@client/ui/main/views/WorldClosedView';
 import LoadingModal from '@client/ui/components/LoadingModal';
-import { decidePlayerBoundary } from './playerWorldBoundaryPolicy';
+import { decidePlayerBoundary, shouldResetPlayerRouteWorld } from './playerWorldBoundaryPolicy';
+
+const ROUTE_WORLD_KEY = 'sd-player-route-world';
 
 /** One presentation owner for every player route; server routes still authorize every action. */
 export function PlayerWorldBoundary({ children }: { children: ReactNode }) {
@@ -18,6 +21,25 @@ export function PlayerWorldBoundary({ children }: { children: ReactNode }) {
     const { token, currentUserId, sessionEpoch } = useSession();
     const { linkState, maintenance } = useRealtime();
     const { resetUI } = useUI();
+    const router = useRouter();
+    const pathname = usePathname();
+    // Non-credential, tab-local route ownership survives a runtime/page reload.
+    const [routeWorldId, setRouteWorldId] = useState<string | null>(() => {
+        try { return window.sessionStorage.getItem(ROUTE_WORLD_KEY); } catch { return null; }
+    });
+    const routeWorldChanged = shouldResetPlayerRouteWorld(routeWorldId, worldId ?? null, pathname);
+    useEffect(() => {
+        if (!worldId || !pathname) return;
+        if (routeWorldChanged) {
+            resetUI();
+            router.replace('/');
+            // Keep the old owner until navigation completes; children must not
+            // mount under the new session while the old URL is still present.
+            return;
+        }
+        setRouteWorldId(worldId);
+        try { window.sessionStorage.setItem(ROUTE_WORLD_KEY, worldId); } catch { /* In-memory ownership still applies. */ }
+    }, [worldId, pathname, routeWorldChanged, router, resetUI]);
     const [mountedScope, setMountedScope] = useState<string | null>(null);
     const [loginLoading, setLoginLoading] = useState(false);
     const [prolonged, setProlonged] = useState(false);
@@ -28,7 +50,7 @@ export function PlayerWorldBoundary({ children }: { children: ReactNode }) {
     const currentScope = worldId && currentUserId
         ? JSON.stringify([worldId, currentUserId, sessionEpoch]) : null;
     const { ready, terminal, retainPage, blocked } = decidePlayerBoundary({
-        step, linkState, hasSessionMarker: !!token, currentScope, mountedScope,
+        step, linkState, hasSessionMarker: !!token, currentScope, mountedScope, routeWorldChanged,
     });
 
     useEffect(() => {

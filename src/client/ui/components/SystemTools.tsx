@@ -7,6 +7,7 @@ import { dashboardActionsForSection, resolveDashboardActions } from './dashboard
 import { DashboardActionCards, DashboardActionSection } from './DashboardActionSection';
 
 export default function SystemTools({ systemId, section = 'tools' }: { systemId: string; section?: 'tools' | 'gm' }) {
+    const [moduleId, setModuleId] = React.useState(systemId);
     const [actions, setActions] = React.useState<ModuleDashboardAction[] | null>(null);
     const [Dialog, setDialog] = React.useState<React.ComponentType<ModuleDashboardDialogProps> | null>(null);
 
@@ -18,6 +19,7 @@ export default function SystemTools({ systemId, section = 'tools' }: { systemId:
 
             const resolved = resolveDashboardActions(manifest);
             if (resolved.rejected) logger.warn(`[SystemTools] Rejected ${resolved.rejected} invalid dashboard actions for ${systemId}.`);
+            setModuleId(manifest.info.id);
             setActions(resolved.actions);
         }
         void resolveTools().catch(error => logger.warn(`[SystemTools] Could not load dashboard actions for ${systemId}.`, error));
@@ -34,9 +36,9 @@ export default function SystemTools({ systemId, section = 'tools' }: { systemId:
         if (visibleActions.length === 0) return null;
         const Cards = section === 'gm' ? DashboardActionCards : DashboardActionSection;
         return <>
-            <Cards systemId={systemId} actions={visibleActions} onOpenDialog={openDialog} />
+            <Cards systemId={moduleId} actions={visibleActions} onOpenDialog={openDialog} />
             {Dialog && <SurfaceHost
-                moduleId={systemId}
+                moduleId={moduleId}
                 surface="dashboardDialog"
                 fallback={<div className="sd-ui-panel-raised rounded-lg p-4">
                     <p className="sd-ui-danger">This tool could not be opened.</p>

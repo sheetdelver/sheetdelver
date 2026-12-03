@@ -107,7 +107,7 @@ export class WorldStateStore {
 
     public setCachedWorlds(cache: CacheData): void {
         // SetupManager cache represents the setup-mode world list. It is not
-        // authoritative for an active world, but status uses it while disconnected.
+        // authoritative for an active world or a prerequisite for player login.
         this.cachedWorlds = cloneRecord(cache.worlds || {});
         this.cachedWorldData = cache.currentWorldId ? cloneOrNull(this.cachedWorlds[cache.currentWorldId]) : null;
     }

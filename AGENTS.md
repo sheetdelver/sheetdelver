@@ -105,6 +105,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   components in system modules); create a new modal only if no existing one
   fits. Check current state before asking for a conditional confirmation, and
   keep new tool pages/cards aligned with Core's active theme and world background.
+- System integrations use explicit `kind: "system"` / `foundry` declarations (module-api 1.8+)
+  or legacy ID/alias matching. Native prerequisites are not SheetDelver package
+  dependencies. Preserve package IDs, URL/CLI names and storage paths during adoption;
+  no plugin runtime is supported. See ADR-0081 and MODULE_MANIFEST.md.
 - Module settings panels contribute semantic content, controls and behavior. Core
   owns their appearance; do not add module theme wrappers or branded panel CSS.
   Other module surfaces retain their normal styling (ADR-0072).

@@ -1,5 +1,29 @@
 # Releases
 
+## Unreleased
+
+- Resolve derived compendium identities
+- Support native status artwork
+
+- Reset cross-world player routes
+- Remove import-dependent login gate
+- Clarify live setup ownership
+- Scope system action feedback
+- Clarify inactive system readiness
+- Respect native snapshot cooldowns
+- Select supported world content
+- Stage explicitly linked dice
+- Optional dashboard status badges
+- Read-only world clock snapshots
+- Preserve explicit effect IDs
+- Await shared rich-text saves
+- Provider-linked content recovery
+- Explicit native system prerequisites
+- System readiness and recovery guidance
+- SDK 3.8.0 → 3.9.0; module-api 1.7.0 → 1.8.0; UI 3.6.0 → 3.7.0
+- Preserve typed world-context conflicts
+- Stabilize migration hook packaging
+
 ## 0.23.0
 - Throttle module administration mutations
 - Escape generated module imports

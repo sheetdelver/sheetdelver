@@ -13,7 +13,7 @@ export default function AdminModulesPage() {
     const { data } = useAdminMigration();
     return (
         <>
-            <PageHeading title="Modules - Installed" description="Lifecycle state of installed system modules." />
+            <PageHeading title="Systems - Installed" description="Installed system integrations and their readiness." />
             <InstalledMigrationStatus />
             {data?.maintenance ? <MaintenanceControlPanel /> : data ? <>
                 <ModuleUpgradeStatus diagnosticsOnly />

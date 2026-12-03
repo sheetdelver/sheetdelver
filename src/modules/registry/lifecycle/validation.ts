@@ -8,6 +8,9 @@ import {
 import { isSafeModuleRelativePath, parseModuleId } from '../../../shared/security/moduleId';
 import { parseCombatStatAttributes } from '../../../shared/contracts/combatStatAttributes';
 import { validateWorldSettings } from '../../../shared/sdk/world';
+import { declaredNativeSystemIds, validateNativeSystemRequirements } from '../../../shared/contracts/systemRequirements';
+import { SYSTEM_MANIFEST_API_MINIMUM } from '../../../shared/sdk/contractVersions';
+import { validateCompendiumRequirements } from '../../../shared/contracts/compendiumRequirements';
 
 export interface ModuleValidationResult {
     valid: boolean;
@@ -50,8 +53,29 @@ export function validateModuleInfoShape(info: unknown): ModuleValidationResult {
     }
 
     const candidate = info as Partial<SystemModuleInfo>;
-    errors.push(...validateWorldSettings(candidate.worldSettings, [candidate.id ?? '', ...(candidate.aliases ?? [])]));
+    if (candidate.dashboardStatus !== undefined && typeof candidate.dashboardStatus !== 'boolean') {
+        errors.push('Manifest field "dashboardStatus" must be a boolean when provided');
+    }
+    errors.push(...validateCompendiumRequirements(candidate.compendiumPacks, candidate.foundry));
+    const nativeIds = declaredNativeSystemIds({ ...candidate, id: candidate.id ?? '' });
+    errors.push(...validateWorldSettings(candidate.worldSettings, [...new Set([...nativeIds, ...nativeIds.map(id => id.toLowerCase())]) ]));
     if ('migrations' in candidate || 'migration' in candidate) errors.push('Migration maps/entries belong in migration.json, not info.json');
+
+    if (candidate.kind !== undefined && candidate.kind !== 'system') errors.push('Manifest kind must be system; SheetDelver plugins are not supported');
+    if (candidate.kind === 'system' && candidate.foundry === undefined) errors.push('System manifests must declare foundry.systems');
+    if (candidate.foundry !== undefined) {
+        if (candidate.kind !== 'system') errors.push('foundry prerequisites require kind: system');
+        errors.push(...validateNativeSystemRequirements(candidate.foundry));
+    }
+    if (candidate.kind !== undefined || candidate.foundry !== undefined) {
+        if (Array.isArray(candidate.dependencies) && candidate.dependencies.length) errors.push('Systems cannot depend on other SheetDelver systems; declare native requirements in foundry.modules');
+        const range = candidate.compatibility?.apiContracts?.['module-api'];
+        const floor = typeof range === 'string' && range.split(/[\s,]+/).some(token => {
+            const match = token.match(/^(>=|>|=)?(\d+\.\d+\.\d+)$/);
+            return !!match && resolveModuleCompatibility({ coreVersion: match[2], requiredCoreVersion: `>=${SYSTEM_MANIFEST_API_MINIMUM}`, providedApiContracts: {} }).compatible;
+        });
+        if (!floor) errors.push(`System manifests require an explicit module-api lower bound of ${SYSTEM_MANIFEST_API_MINIMUM} or later`);
+    }
 
     if (!parseModuleId(candidate.id)) {
         errors.push('Manifest field "id" must be a valid module ID');

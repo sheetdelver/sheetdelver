@@ -6,6 +6,21 @@ export interface DicePresentation {
     physicalDiceCount?: number;
     authorId?: string;
     privateRoll?: boolean;
+    /** Explicitly linked top-level recorded Rolls; nested dice stay together. */
+    stages?: DicePresentationStage[];
+}
+export interface DicePresentationStage { notation: string; physicalDiceCount: number }
+
+function recordedStage(dice: string[], results: number[]): DicePresentationStage {
+    // The renderer merges same-type sets. Forced faces must follow that order.
+    const grouped = new Map<string, number[]>();
+    dice.forEach((die, index) => {
+        if (!grouped.has(die)) grouped.set(die, []);
+        grouped.get(die)!.push(results[index]);
+    });
+    const groups = [...grouped];
+    return { physicalDiceCount: results.length,
+        notation: `${groups.flatMap(([die, faces]) => faces.map(() => die)).join('+')}@${groups.flatMap(([, faces]) => faces).join(',')}` };
 }
 
 const supportedFaces = new Set([2, 4, 6, 8, 10, 12, 20, 100]);
@@ -93,18 +108,16 @@ export function toDicePresentation(value: unknown): DicePresentation | null {
         }
     }
 
-    if (!message.rolls.every(roll => visitRoll(roll, 0))) return null;
-    // The renderer merges all sets of the same type, even when non-adjacent.
-    // Match that order before assigning forced faces.
-    const grouped = new Map<string, number[]>();
-    dice.forEach((die, index) => {
-        if (!grouped.has(die)) grouped.set(die, []);
-        grouped.get(die)!.push(results[index]);
-    });
-    const groups = [...grouped];
+    const stages: DicePresentationStage[] = [];
+    for (const roll of message.rolls) {
+        const start = dice.length;
+        if (!visitRoll(roll, 0)) return null;
+        if (dice.length > start) stages.push(recordedStage(dice.slice(start), results.slice(start)));
+    }
+    const linked = record(record(message.flags)?.sheetDelver)?.diceSequence === 'linked';
     return dice.length ? {
-        id, physicalDiceCount: results.length,
-        notation: `${groups.flatMap(([die, faces]) => faces.map(() => die)).join('+')}@${groups.flatMap(([, faces]) => faces).join(',')}`,
+        id, ...recordedStage(dice, results),
+        ...(linked && stages.length > 1 ? { stages } : {}),
         ...(typeof message.author === 'string' ? { authorId: message.author } : {}),
         ...(message.blind || (Array.isArray(message.whisper) && message.whisper.length) ? { privateRoll: true } : {}),
     } : null;

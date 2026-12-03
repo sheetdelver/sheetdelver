@@ -8,6 +8,7 @@
 import { pluginMap, lifecycleStore, isInitialized } from './state';
 import { initializeRegistry } from './bootstrap';
 import { parseModuleId } from '@shared/security/moduleId';
+import { declaredNativeSystemIds } from '@shared/contracts/systemRequirements';
 
 /**
  * Check if a module can be enabled based on dependency constraints.
@@ -59,6 +60,13 @@ export function checkCanEnableModule(moduleId: string): {
     }
 
     // Check dependencies
+    const systems = declaredNativeSystemIds(moduleInfo).map(id => id.toLowerCase());
+    for (const [otherId, other] of pluginMap) {
+        if (otherId === id || !lifecycleStore.modules[otherId]?.enabled) continue;
+        const overlap = declaredNativeSystemIds(other.info).filter(nativeId => systems.includes(nativeId.toLowerCase()));
+        if (overlap.length) violations.push({ type: 'conflicting-system', moduleId: id, affectedModule: otherId,
+            reason: `System ${otherId} already supports ${overlap.join(', ')}. Disable it before enabling ${id}.` });
+    }
     if (moduleInfo.dependencies && moduleInfo.dependencies.length > 0) {
         for (const depId of moduleInfo.dependencies) {
             const depIdLower = parseModuleId(depId)!;

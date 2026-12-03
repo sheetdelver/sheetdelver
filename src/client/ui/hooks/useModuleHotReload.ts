@@ -8,11 +8,15 @@ import { getUIModule, invalidateModuleSourceCache } from '@modules/registry/clie
 interface UseModuleHotReloadOptions {
     appSocket: Socket | null;
     systemId: string | null | undefined;
+    scope?: string;
 }
 
-export function useModuleHotReload({ appSocket, systemId }: UseModuleHotReloadOptions): UIModuleManifest | null {
+export function useModuleHotReload({ appSocket, systemId, scope }: UseModuleHotReloadOptions): UIModuleManifest | null {
     const [activeUIModule, setActiveUIModule] = useState<UIModuleManifest | null>(null);
     const systemIdRef = useRef(systemId);
+    const moduleIdRef = useRef<string | undefined>(undefined);
+    const previousScope = useRef(JSON.stringify([systemId, scope]));
+    const [revision, setRevision] = useState(0);
 
     useEffect(() => {
         systemIdRef.current = systemId;
@@ -20,11 +24,16 @@ export function useModuleHotReload({ appSocket, systemId }: UseModuleHotReloadOp
 
     useEffect(() => {
         let isMounted = true;
+        const nextScope = JSON.stringify([systemId, scope]);
+        if (previousScope.current !== nextScope) invalidateModuleSourceCache();
+        previousScope.current = nextScope;
+        setActiveUIModule(null);
 
         async function hydrateUI() {
             if (systemId) {
                 const uiManifest = await getUIModule(systemId);
                 if (isMounted) {
+                    moduleIdRef.current = uiManifest?.info.id;
                     setActiveUIModule(uiManifest || null);
                 }
             } else if (isMounted) {
@@ -36,15 +45,16 @@ export function useModuleHotReload({ appSocket, systemId }: UseModuleHotReloadOp
         return () => {
             isMounted = false;
         };
-    }, [systemId]);
+    }, [systemId, scope, revision]);
 
     useEffect(() => {
         if (!appSocket) return;
 
         const handleModuleCacheInvalidation = ({ moduleId }: { moduleId?: string }) => {
             invalidateModuleSourceCache(moduleId);
-            if (systemIdRef.current?.toLowerCase() === moduleId?.toLowerCase()) {
+            if (!moduleId || moduleIdRef.current === moduleId || systemIdRef.current?.toLowerCase() === moduleId.toLowerCase()) {
                 setActiveUIModule(null);
+                setRevision(value => value + 1);
             }
         };
 

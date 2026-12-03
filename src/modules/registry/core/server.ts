@@ -45,7 +45,7 @@ export interface RegisteredModuleRuntimeInfo {
 
 /** Admin inventory includes physically present packages even when no code may load. */
 export interface ModuleInventoryEntry extends Omit<RegisteredModuleRuntimeInfo, 'info'> {
-    info: Pick<SystemModuleInfo, 'id' | 'title' | 'experimental'>;
+    info: Pick<SystemModuleInfo, 'id' | 'title' | 'experimental' | 'aliases' | 'foundry' | 'compendiumPacks'>;
     managedDirectoryPresent: boolean;
 }
 
@@ -198,8 +198,8 @@ export { checkCanEnableModule, checkCanDisableModule } from './lifecyclePrefligh
  * Returns all discovered system manifests.
  * Used by the Core Service to expose available systems to the frontend.
  */
-export function getRegisteredModules(options?: { includeExperimental?: boolean }) {
-    return listModules({ includeExperimental: options?.includeExperimental, includeDisabled: true })
+export function getRegisteredModules(options?: { includeExperimental?: boolean; includeDisabled?: boolean }) {
+    return listModules({ includeExperimental: options?.includeExperimental, includeDisabled: options?.includeDisabled ?? true })
         .map((entry) => entry.info);
 }
 

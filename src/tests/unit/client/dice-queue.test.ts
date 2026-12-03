@@ -90,4 +90,35 @@ export function run() {
         .map(id => id === 'excess' ? message(id) : manyDice(id, 24)), 10102);
     assert.deepEqual(queue.snapshot().map(roll => roll.id), ['second24', 'third24', 'fourth24'],
         'overflow is chat-only, never replayed after a slot opens');
+
+    queue.reset();
+    const linked = message('linked',{flags:{sheetDelver:{diceSequence:'linked'}},rolls:[
+        {evaluated:true,terms:[{class:'Die',faces:20,results:[{result:17}]}]},
+        {evaluated:true,terms:[{class:'Die',faces:6,results:[{result:4}]}]},
+    ]});
+    queue.created('linked',11000);queue.created('independent',11000);
+    queue.read([linked,message('independent')],11001);
+    const [first,second,independent]=queue.snapshot();
+    assert.equal(first.waiting,false);assert.equal(second.waiting,true);assert.equal(independent.waiting,false);
+    queue.settled(second.sequence);queue.done(second.sequence);
+    assert.equal(queue.snapshot()[1].waiting,true,'out-of-order callbacks cannot release a waiting stage');
+    queue.settled(first.sequence);
+    assert.equal(queue.snapshot()[0].settled,true);
+    assert.equal(queue.snapshot()[1].waiting,false,'next stage starts at settlement before first-stage linger ends');
+    assert.equal(queue.snapshot()[1].held,true,'linked card remains held until the final stage settles');
+    queue.settled(independent.sequence);
+    assert.equal(queue.snapshot()[2].held,false,'unrelated results remain independent');
+    queue.done(first.sequence);queue.settled(second.sequence);
+    assert.ok(queue.snapshot().every(row=>!row.held));
+    queue.reset();queue.created('linked',12000);queue.read([linked],12001);
+    queue.done(queue.snapshot()[0].sequence);
+    assert.equal(queue.snapshot().length,0,'stage timeout/failure releases whole linked message, without starting later stages');
+    queue.reset();queue.created('linked',13000);queue.read([linked],13001);
+    queue.configure(true,{...defaults,showResultsImmediately:true},'player');
+    assert.ok(queue.snapshot().every(row=>!row.held));
+    assert.equal(queue.snapshot()[1].waiting,true,'immediate results do not flatten animation stages');
+    queue.read([{...linked,flags:undefined}],13002);
+    assert.equal(queue.snapshot().length,0,'edited sequence intent cancels old stages without replay');
+    queue.configure(true,defaults,'player');queue.reset();queue.created('linked',14000);queue.read([linked],14001);
+    queue.invalidated('linked');assert.equal(queue.snapshot().length,0);
 }

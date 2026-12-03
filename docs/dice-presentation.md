@@ -12,6 +12,11 @@ in the chat log and preview when its dice settle. **Show results immediately**
 restores immediate display. History and messages without an admitted animation
 remain immediate; renderer failures release pending results.
 
+Systems can explicitly mark ordered top-level Rolls as linked stages. These animate
+one stage after another at settlement; earlier dice may still linger. The card is
+released after the final stage, with **Show results immediately** still available.
+Unmarked messages keep one simultaneous throw, and unrelated messages remain concurrent.
+
 The dice tray stays open after Send, Enter and repeated rolls, and does not
 close on outside clicks. Use Escape, its close button or an explicit menu close
 to dismiss it. Session resets still clear open tools. Formula clearing after a
@@ -296,12 +301,22 @@ Static audio/texture assets remain in `public/dice/`, with client tests under
 projection using `LiveChatInbox`. One admission decision controls animation and
 visible-chat timing. One lazily initialized renderer is reused for all live
 messages, with a combined 96-physical-dice limit until their groups finish
-lingering. Each admitted message owns a dice group and releases its own chat
-card at settlement; another message's animation or linger cannot hold that
+lingering. Linked messages reserve capacity for all their stages at admission, so
+later stages never wait for capacity. Each admitted message normally owns one dice
+group; an explicit `flags.sheetDelver.diceSequence: 'linked'` creates groups at
+top-level Roll boundaries. It releases its own chat card at final settlement;
+another message's animation or linger cannot hold that
 card. Overflow,
 disabled/filtered/unsupported rolls and unavailable animation display
 immediately. A read shown before a late hint stays visible and skips animation;
 it is never hidden retroactively. History alone never animates.
+
+Nested Roll children, advantage/discarded dice and percentile partners stay together.
+Constant-only top-level Rolls have no visual group. Unsupported terms or more than
+24 physical dice still reject the entire message's animation. Waiting stages do
+not mount a renderer group until the preceding stage settles. A failed/timed-out
+stage releases that message and removes its remaining stages without replay; altered
+sequence intent, authorization loss and teardown cancel the associated work.
 
 Settlement releases the matching sequence before linger/fade. Error, timeout,
 resize or disabling releases valid pending chat; update/delete cancels stale

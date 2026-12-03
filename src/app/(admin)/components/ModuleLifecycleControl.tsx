@@ -19,16 +19,20 @@ import {
     rescanModules,
     forgetLocalModule,
     postLifecycleAction,
+    adminFetch,
     type ModuleLifecycleInfo,
 } from '../lib/adminApi';
 import ModuleDetailPanel from './ModuleDetailPanel';
+import NativePrerequisitesPanel from './NativePrerequisitesPanel';
+import CompendiumSelectionPanel from './CompendiumSelectionPanel';
+import type { CompendiumCategorySelection } from '@shared/contracts/compendiumSelections';
 import Button from './ui/Button';
 import EmptyState from './ui/EmptyState';
 import ErrorState from './ui/ErrorState';
 import Drawer from './ui/Drawer';
 import { useAdminRuntimeRestart } from '../context/AdminRuntimeRestartContext';
 import { useAdminMigration } from '../context/AdminMigrationContext';
-import { MigrationSourceStatus } from './MigrationAttentionNotice';
+import { InstalledSourceReadiness } from './MigrationAttentionNotice';
 import type { AdminMigrationStatus } from '@shared/types/adminMigration';
 import { useSearchParams } from 'next/navigation';
 
@@ -152,6 +156,8 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
     const [modules, setModules] = useState<ModuleLifecycleInfo[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [refreshing, setRefreshing] = useState(false);
+    const [refreshNotice, setRefreshNotice] = useState('');
     const [operationInProgress, setOperationInProgress] = useState<string | null>(null);
     // Selected card whose detail/operations are shown in the right drawer (ADR-0030 UX-5).
     // undefined follows the exact URL target; null/string are deliberate manual
@@ -170,8 +176,9 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
             setError(null);
             const result = await fetchModuleLifecycle();
             if (result.sessionExpired) { setError('Session expired. Please log in again.'); logout(); return; }
-            if (!result.ok || !result.data) throw new Error(result.error || 'Failed to fetch modules');
+            if (!result.ok || !result.data) throw new Error(result.error || 'Failed to fetch systems');
             setModules(result.data.modules || []);
+            return true;
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Unknown error');
             logger.error('Failed to fetch module lifecycle:', err);
@@ -180,7 +187,41 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
         }
     }, [isAuthenticated, logout]);
 
+    const refreshList = async () => {
+        setRefreshing(true);
+        setRefreshNotice('');
+        try {
+            const [loaded] = await Promise.all([loadModules(), refreshMigration()]);
+            if (loaded) setRefreshNotice('System list refreshed.');
+        } finally { setRefreshing(false); }
+    };
     useEffect(() => { loadModules(); }, [loadModules]);
+    const recheckContent = async (mod: ModuleLifecycleInfo) => {
+        setOperationInProgress(`recheck:${mod.moduleId}`);
+        const result = await adminFetch(`/lifecycle/${encodeURIComponent(mod.moduleId)}/recheck-content`, {
+            method: 'POST', body: JSON.stringify({ worldId: mod.contentWorldId }),
+        });
+        if (result.sessionExpired) logout();
+        else {
+            await loadModules();
+            if (!result.ok) setError(result.error ?? 'Content recheck failed');
+        }
+        setOperationInProgress(null);
+    };
+    const saveContent = async (mod: ModuleLifecycleInfo, selections: CompendiumCategorySelection[]) => {
+        setOperationInProgress(`save:${mod.moduleId}`);
+        try {
+            const result = await adminFetch(`/lifecycle/${encodeURIComponent(mod.moduleId)}/content-selections`, {
+                method: 'POST', body: JSON.stringify({ worldId: mod.contentWorldId, revision: mod.contentSelections?.revision, selections }),
+            });
+            if (result.sessionExpired) logout();
+            else await loadModules();
+            if (!result.ok) {
+                const message = result.error ?? 'Content choices could not be applied';
+                setError(message); throw new Error(message);
+            }
+        } finally { setOperationInProgress(null); }
+    };
     useEffect(() => {
         if (modules.length > 0 && onModulesLoaded) onModulesLoaded(modules);
     }, [modules, onModulesLoaded]);
@@ -191,7 +232,7 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
     const handleToggle = async (entry: CardEntry) => {
         if (!isAuthenticated || !csrfToken) { setError('Authentication context missing.'); return; }
         try {
-            setOperationInProgress(entry.key);
+            setOperationInProgress(`toggle:${entry.key}`);
             setError(null);
             const action = entry.sourceEnabled ? ManagerAction.Disable : ManagerAction.Enable;
             const body: Record<string, unknown> = { reason: `Module ${action}d by admin via UI` };
@@ -215,7 +256,7 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
 
 
     const recoverSources = async (moduleId?: string) => {
-        setOperationInProgress(moduleId ?? 'rescan');
+        setOperationInProgress(moduleId ? `forget:${moduleId}` : 'rescan');
         setError(null);
         try {
             const result = moduleId ? await forgetLocalModule(moduleId) : await rescanModules();
@@ -249,17 +290,20 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
 
     return (
         <div className="p-4">
-            <div className="mb-4 flex items-center justify-end gap-2">
-                <Button variant="secondary" size="sm" onClick={() => void recoverSources()} disabled={Boolean(operationInProgress)}>Rescan sources</Button>
-                <Button variant="secondary" size="sm" onClick={() => { void loadModules(); void refreshMigration(); }} disabled={loading}>
-                    {loading ? 'Refreshing...' : 'Refresh'}
+            <div className="mb-4">
+                <div className="flex items-center justify-end gap-2">
+                <Button variant="secondary" size="sm" onClick={() => void recoverSources()} disabled={loading || Boolean(operationInProgress)} aria-busy={operationInProgress === 'rescan'}>Rescan sources</Button>
+                <Button variant="secondary" size="sm" onClick={() => void refreshList()} disabled={loading || refreshing || Boolean(operationInProgress)} aria-busy={refreshing}>
+                    Refresh
                 </Button>
+                </div>
+                <p role="status" className="mt-1 min-h-5 text-right text-sm text-[var(--admin-text-muted)]">{refreshNotice}</p>
             </div>
 
             {error && <ErrorState message={error} className="mb-4" />}
-            {invalidNavigationTarget && <p role="alert">The requested module/source review link is invalid. Use a single module and local or managed source, with a nonempty revision if supplied. No alternative source was selected.</p>}
+            {invalidNavigationTarget && <p role="alert">The requested system/source review link is invalid. Use a single system and local or managed source, with a nonempty revision if supplied. No alternative source was selected.</p>}
             {!loading && hasNavigationTarget && !invalidNavigationTarget && !requestedEntry
-                && <p role="alert">The requested module/source is no longer installed. No alternative source was selected.</p>}
+                && <p role="alert">The requested system/source is no longer installed. No alternative source was selected.</p>}
 
             {/* Single-active reality: only the module matching the connected world's system is live. */}
             <p className="mb-3 text-xs text-[var(--admin-text-muted)]">
@@ -269,14 +313,16 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
 
             <div className="space-y-3">
                 {entries.length === 0 ? (
-                    <EmptyState message="No modules found." />
+                    <EmptyState message="No systems found." />
                 ) : (
                     entries.map((entry) => (
                         <ModuleCard
                             key={entry.key}
                             entry={entry}
                             activeSystemId={activeSystemId}
-                            operationInProgress={operationInProgress === entry.key}
+                            operationInProgress={operationInProgress}
+                            onRecheck={() => void recheckContent(entry.mod)}
+                            onSaveContent={selections => saveContent(entry.mod, selections)}
                             onToggle={() => handleToggle(entry)}
                             onForget={() => void recoverSources(entry.mod.moduleId)}
                             onOpenDetail={() => selectManually(entry.key)}
@@ -314,7 +360,9 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
 interface ModuleCardProps {
     entry: CardEntry;
     activeSystemId: string | null;
-    operationInProgress: boolean;
+    operationInProgress: string | null;
+    onRecheck: () => void;
+    onSaveContent: (selections: CompendiumCategorySelection[]) => Promise<void>;
     onToggle: () => void;
     onForget: () => void;
     onOpenDetail: () => void;
@@ -322,19 +370,24 @@ interface ModuleCardProps {
 
 function ModuleCard({
     entry, activeSystemId, operationInProgress,
-    onToggle, onOpenDetail, onForget,
+    onToggle, onOpenDetail, onForget, onRecheck, onSaveContent,
 }: ModuleCardProps) {
     const { mod, cardSource, sourceEnabled, otherSourceEnabled, status, health } = entry;
+    const busy = Boolean(operationInProgress);
+    const toggling = operationInProgress === `toggle:${entry.key}`;
     const isLocal = cardSource === ModuleSourceCategory.Local;
     const isManaged = cardSource === ModuleSourceCategory.Managed;
     const blockedByOther = !sourceEnabled && otherSourceEnabled;
     const isBlocked = status === ModuleLifecycleStatus.Errored || status === ModuleLifecycleStatus.Incompatible;
     const isEffectivelyEnabled = sourceEnabled && !isBlocked;
+    const matchesWorld = !!activeSystemId
+        && (mod.supportedSystems ?? [mod.moduleId]).some(id => id.toLowerCase() === activeSystemId.toLowerCase());
+    const errors = [...new Set(entry.validation?.diagnostics?.filter(row => row.severity === 'error').map(row => row.message) ?? [])];
+    if (!errors.length && entry.reason) errors.push(entry.reason);
 
     // This card is "Active" (operative) when its module matches the connected world's
     // system, this card's source is the active one, and it is enabled (ADR-0030 UX-6).
-    const isActive = !!activeSystemId
-        && mod.moduleId.toLowerCase() === activeSystemId.toLowerCase()
+    const isActive = matchesWorld
         && isEffectivelyEnabled
         && (cardSource === undefined || cardSource === mod.activeSource);
 
@@ -410,8 +463,13 @@ function ModuleCard({
                         </p>
                     )}
 
+                    {(!cardSource || cardSource === mod.activeSource) && mod.nativeRequirements && <NativePrerequisitesPanel
+                        requirements={mod.nativeRequirements} supportedSystems={mod.supportedSystems} enabled={mod.enabled}
+                        content={mod.contentAvailability} onRecheck={onRecheck} busy={busy} rechecking={operationInProgress === `recheck:${mod.moduleId}`} />}
+                    {(!cardSource || cardSource === mod.activeSource) && mod.contentSelections && <CompendiumSelectionPanel
+                        key={mod.contentSelections.revision} review={mod.contentSelections} onSave={onSaveContent} busy={busy} />}
+
                     {/* Health */}
-                    {cardSource && cardSource !== mod.activeSource && <p className="mt-2 text-sm font-semibold">Inactive {cardSource} source — {mod.activeSource ?? 'another source'} is selected</p>}
                     {health && health.errorCount > 0 && (
                         <div className="mt-1 flex items-center gap-1 text-xs text-[var(--admin-danger-text)]">
                             <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -426,7 +484,7 @@ function ModuleCard({
                 <div className="flex flex-col items-start gap-1 sm:ml-4 sm:items-end">
                     <div className="flex items-center gap-2">
                         {(isLocal || (cardSource === undefined && mod.activeSource === ModuleSourceCategory.Local)) && mod.localDirectoryPresent === false && (
-                            <Button variant="secondary" size="sm" disabled={operationInProgress} onClick={onForget}>Forget missing source</Button>
+                            <Button variant="secondary" size="sm" disabled={busy} aria-busy={operationInProgress === `forget:${mod.moduleId}`} onClick={onForget}>Forget missing source</Button>
                         )}
                         <button
                             onClick={onOpenDetail}
@@ -437,11 +495,12 @@ function ModuleCard({
 
                         <button
                             onClick={onToggle}
-                            disabled={operationInProgress || blockedByOther || ((isLocal || (cardSource === undefined && mod.activeSource === ModuleSourceCategory.Local)) && mod.localDirectoryPresent === false)}
+                            aria-busy={toggling}
+                            disabled={busy || blockedByOther || ((isLocal || (cardSource === undefined && mod.activeSource === ModuleSourceCategory.Local)) && mod.localDirectoryPresent === false)}
                             title={blockedByOther
                                 ? `Disable the ${isLocal ? 'Managed' : 'Local Dev'} version first`
                                 : undefined}
-                            className={`whitespace-nowrap rounded-lg px-4 py-2 font-semibold transition ${
+                            className={`min-w-32 whitespace-nowrap rounded-lg px-4 py-2 font-semibold transition ${
                                 sourceEnabled
                                     ? 'bg-[var(--admin-danger-button)] text-white hover:bg-[var(--admin-danger-button-strong)] disabled:bg-[var(--admin-danger-button-soft)]'
                                     : blockedByOther
@@ -449,7 +508,7 @@ function ModuleCard({
                                         : 'bg-[var(--admin-success)] text-white hover:bg-[var(--admin-success-strong)] disabled:bg-[var(--admin-success-soft)]'
                             }`}
                         >
-                            {operationInProgress ? 'Processing…' : sourceEnabled ? 'Disable' : 'Enable'}
+                            {toggling ? (sourceEnabled ? 'Disabling…' : 'Enabling…') : sourceEnabled ? 'Disable' : 'Enable'}
                         </button>
                     </div>
 
@@ -461,8 +520,9 @@ function ModuleCard({
                     )}
                 </div>
             </div>
-            <div className="mt-3">{entry.migration ? <MigrationSourceStatus status={entry.migration} onReview={onOpenDetail} />
-                : <p className="text-sm text-[var(--admin-text-muted)]">Migration readiness unavailable — lifecycle status is not a data check.</p>}</div>
+            <div className="mt-3"><InstalledSourceReadiness blocked={isBlocked} errors={errors} enabled={sourceEnabled}
+                selectedSource={!cardSource || cardSource === mod.activeSource} activeSystemId={activeSystemId}
+                matchesWorld={matchesWorld} status={entry.migration} onReview={onOpenDetail} /></div>
         </div>
     );
 }

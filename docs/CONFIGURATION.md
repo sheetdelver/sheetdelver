@@ -77,7 +77,7 @@ and firewall policy.
 | `foundry.username` | Operationally required | Foundry service-account name used by Core; configure this user as full **Gamemaster** in each world (see role policy below). Accepts inline, `{ env }`, or `{ file }`; `FOUNDRY_USERNAME` directly overrides it. |
 | `foundry.password` | Conditional | Service-account password. Omit only when that Foundry user has no password. Accepts inline, `{ env }`, or `{ file }`; `FOUNDRY_PASSWORD` directly overrides it. |
 | `foundry.userId` | Optional compatibility field | Normally omit. Core resolves the service-account document ID from the configured username. |
-| `foundry.foundryDataDirectory` | Optional | Local Foundry data path used by administrative import tooling when both applications can access the same filesystem. |
+| `foundry.foundryDataDirectory` | Legacy compatibility field | Parsed for existing configurations; live bootstrap does not read it. The retained offline import CLI takes its path explicitly. Do not set it for normal setup. |
 | `foundry.allow-live-compendium-uuid-fallback` | Optional; default `false` | Diagnostic fallback for unresolved compendium UUIDs. Keep disabled so missing declarations are visible. Override with `APP_ALLOW_LIVE_COMPENDIUM_UUID_FALLBACK`. |
 
 `FOUNDRY_HOST`, `FOUNDRY_PORT`, and `FOUNDRY_PROTOCOL` override their
@@ -330,6 +330,11 @@ No existing world cache is required. A fresh data directory starts with an empty
 world list; Core discovers the live world and prepares its runtime through the
 normal connection flow. The optional imported Setup-world list is separate from
 live runtime state. Setup configures the instance, not a required cache.
+`isConfigured` describes the loaded Foundry endpoint; `initialized` separately
+reports successful world preparation. An absent imported-world list cannot send
+players back to configuration after a live world is ready. Imported user IDs are
+not used for player login or session restoration. Runtime document/compendium
+caches and encrypted session storage retain their existing responsibilities.
 
 Core starts monitoring Foundry at service startup, including when Foundry is in
 Setup and no SheetDelver browser is open. Setup status is checked every five
@@ -339,3 +344,40 @@ Network/login failures use bounded retry backoff up to 60 seconds. Readiness sti
 requires a valid full-GM service account and successful world admission/preparation.
 A known account-role failure retains explicit Admin recovery after correction.
 See [monitoring ownership](adr/0080-browser-independent-world-monitoring.md).
+
+## System integrations and native prerequisites
+
+Admin **Systems** manages SheetDelver integrations. New manifests declare supported
+Foundry systems and required/optional native modules; no additional YAML is needed.
+Integration enablement remains manual and can be changed while Foundry is in Setup
+or an unrelated world is running. The active matching world determines readiness.
+
+For missing/disabled packages, install or enable them in Foundry. For a minimum
+version failure, update that native package. Unknown metadata is reported explicitly;
+it is not evidence that the package is missing. After Foundry reloads the world and
+SheetDelver reconnects, refresh the Systems view. Optional content never blocks the
+base integration. Required failures use Core's generic support without bypassing
+approved maintenance. [Manifest details](MODULE_MANIFEST.md#native-system-prerequisites).
+
+### Unavailable system content
+
+In Admin → Systems, expand **Declared content** on the selected source to inspect
+provider and pack status. Install, enable or update the provider in Foundry, then
+reload the Foundry world when required. **Recheck world content** uses normal Core
+recovery for that displayed world; it does not restart unrelated services or approve
+a migration. Missing supplemental packs reduce available choices. Essential failures
+must be resolved using the displayed prerequisites/world preparation diagnostics.
+These policies come from the integration manifest; no additional YAML is required.
+
+When an integration declares supported categories, **World content choices** lets an
+Admin select those packs for the current world. **Use defaults** edits the draft;
+**Save and recheck content** persists it and refreshes preparation. Missing providers
+still need installation/enablement in Foundry. Stale choices remain visible for review
+and exclude only their affected optional categories. Required packs cannot be removed.
+
+Core stores these preferences in `<DATA_DIR>/config/content-selections.json`, separately
+from caches and author manifests, scoped by Foundry instance, world and integration.
+Back it up with configuration. No credentials are stored there. The file is owner-only
+and bounded to 256 scopes/2 MB; malformed or unsafe storage is not overwritten.
+If the file needs repair, optional categories remain excluded while base content can
+prepare. Existing YAML and modules without categories need no changes.

@@ -41,6 +41,12 @@ export interface DocumentOpOptions {
     minOwnership?: ModuleOwnershipLevel;
 }
 
+export interface EffectCreateOptions extends DocumentOpOptions {
+    /** Preserve a validated 16-character alphanumeric _id for this create only.
+     * Existing IDs conflict; this never updates or replaces an effect. */
+    keepId?: boolean;
+}
+
 /** Query shape for `documents.list` (ADR-0027 decision 3). */
 export interface DocumentQuery {
     filter?: Record<string, unknown>;
@@ -103,7 +109,7 @@ export interface DocumentStore extends ReadonlyDocumentStore {
      * caller can write.
      */
     effects: {
-        create(parent: { type: string; id: string }, data: Record<string, unknown>, opts?: DocumentOpOptions): Promise<Record<string, unknown>>;
+        create(parent: { type: string; id: string }, data: Record<string, unknown>, opts?: EffectCreateOptions): Promise<Record<string, unknown>>;
         update(parent: { type: string; id: string }, effectId: string, updates: Record<string, unknown>, opts?: DocumentOpOptions): Promise<Record<string, unknown>>;
         delete(parent: { type: string; id: string }, effectId: string, opts?: DocumentOpOptions): Promise<void>;
     };

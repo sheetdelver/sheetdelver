@@ -26,8 +26,11 @@ host component files directly.
 The player layout also owns the world/session boundary for home, Actor, and
 module-tool routes. A module page mounts only after Core confirms readiness;
 an already mounted page is made inert during a temporary same-world outage and
-is retired on confirmed closure, world replacement, or session loss. Module
-pages should not poll global status, implement their own world-ready screen, or
+is retired on confirmed closure, world replacement, or session loss. When a different
+world is identified, Core replaces the previous world's deep route with `/` before
+mounting its content. Same-world reconnection preserves the route. A tab-local world
+ID retains route ownership across Setup and page reloads; it stores no credentials
+or Actor data. Module pages should not poll global status, implement their own world-ready screen, or
 redirect on world lifecycle. They still own local resource loading, errors,
 and module-specific styling. A temporary Actor read failure is not proof that
 the Actor was deleted; only a confirmed 404 should show that state.
@@ -90,6 +93,13 @@ the authenticated user remains the message author.
 
 ## State Model
 
+Configuration and world readiness are separate. A configured Foundry endpoint
+sets `isConfigured`; Core publishes `initialized` only after accepted preparation.
+Missing legacy imported-world metadata must not show **Configuration Required**.
+A configured instance with Foundry in Setup shows the no-world state; a prepared
+world shows login or the authenticated dashboard. Maintenance and session checks
+retain priority and never derive authority from cached offline users.
+
 Module sheets may opt into SDK 2.3.0 / UI API 2.2.0 bottom-navigation clearance.
 Core measures only registered visible viewport-bottom bars and offsets its
 Tools, Chat, Players and player feedback above them. Hidden/unmounted/retired
@@ -120,7 +130,9 @@ refreshes cannot observe the older source revision.
 
 The browser resolves a module UI manifest with `getUIModule(systemId)`.
 
-1. `GET /api/registry/sources` returns the active source for each module id.
+1. `GET /api/registry/sources?systemId=<id>` resolves the current native system or
+   package ID to `{ moduleId, source }`, or `null` for Core fallback. Explicit
+   native prerequisites and unique enabled ownership are enforced server-side.
 2. Local dev source (`"local"`) loads through the generated
    `.managed/module-ui-registry.ts`, which contains explicit imports for modules
    under `<DATA_DIR>/local/modules`.
@@ -411,7 +423,16 @@ refresh/check action. It suppresses the shared notice to avoid duplication.
 Detailed status shows the native system version/Foundry generation and **How to
 resolve** when recovery guidance is available. Version restrictions identify the
 declared range and module-update/reconnect steps; they do not imply damaged data.
-The Installed panel and source migration cards are disclosures: routine states
+Inactive installed cards show the immediate source reason: disabled, another source
+selected, no connected world, or another native system. Incompatible/error cards
+show source-specific validation messages directly. They do not display a generic
+"world check deferred" block. Detailed source evidence remains in Details; the
+active source retains actionable migration checks.
+Installed actions scope pending labels to the selected source/control. Other
+mutation controls remain disabled while an operation completes, without claiming
+they are processing. Refresh retains its label and reports successful list refresh
+in a persistent status message; automatic list reloads do not animate its label.
+The Installed panel and active source migration cards are disclosures: routine states
 start collapsed with a compact status summary; required, blocked, in-progress and
 recovery states start expanded. Administrators can toggle either with pointer or
 keyboard. Stable polls preserve manual choices; a changed state or world/source
@@ -487,3 +508,47 @@ sources. Unrelated changes update in place. Only a response with
 shown as deferred; explicit source review remains available. Module change events
 invalidate the named module's manifest/styles, preserving unrelated sheet styles.
 See [Module lifecycle](MODULE_LIFECYCLE.md).
+
+Admin Systems shows declared content separately from native prerequisites. The
+content recheck is a bounded, authenticated action for the displayed selected world;
+it reuses lifecycle recovery rather than browser-driven bootstrap. Provider references
+are external links, not server-fetch inputs. Supplemental exclusions remove content
+from caller-visible discovery and UUID resolution; they do not replace permissions.
+
+The selected source can also show **World content choices** when its manifest supports
+categories. Shared Admin controls show candidate state and additional/alternative
+selection behavior. Defaults remain checked for additional categories. Save awaits
+recovery, disables overlapping changes and retains the draft on failure. A new review
+revision resets the form from current server state. These are Core preferences, not
+module settings tabs or native package installation controls.
+
+### RichTextEditor (UI extension 3.7)
+
+The host and SDK injection use the same exported `RichTextEditorProps`/`RichTextTheme`.
+Default behavior is preview-first; `initialEditing` starts an editor already opened
+by a modal's Edit action. Save awaits `onSave` (or legacy save alias `onChange`),
+disables controls while pending and retains the draft with retry guidance if rejected.
+Cancel discards the draft and optionally invokes `onCancel`. Modules must propagate
+the persistence Promise. Core JournalModal adopts direct editing and propagates
+failures. See the [authoring contract](MODULE_AUTHORING.md#shared-rich-text-editing).
+
+### Optional dashboard status
+
+Core actor cards render system-defined status badges or compact indicators when
+`info.json.dashboardStatus` is true and the authorized card projection contains
+entries. Absent support adds no placeholder. Names, portraits and stats retain their
+existing behavior. The server omits status entries for LIMITED viewers; Core supplies
+themed icons, escaped labels and accessible indicator text. Optional validated native
+asset paths use the configured Foundry URL and fall back to a named icon on failure;
+images use a dark neutral backing for native white glyphs in either theme and never
+supply HTML or override the label. Updates use existing card
+refreshes, including removal when a status or its permission disappears. See the
+[bounded authoring contract](MODULE_AUTHORING.md#optional-dashboard-status).
+
+### Linked dice stages
+
+Optional `diceSequence: 'linked'` card intent uses the existing shared renderer and
+queue. Top-level recorded Rolls advance on settlement while independent messages
+remain concurrent; nested dice remain grouped. Linger, immediate results, privacy,
+resource bounds and teardown retain their existing behavior. There is no new timing
+preference or server callback. See [dice presentation](dice-presentation.md).

@@ -121,7 +121,7 @@ export function DicePresentationProvider({ children }: { children: ReactNode }) 
     const canTest = available && !!token && step === 'dashboard' && isSettingsOpen && !queue.length && !testing;
     const testDice = useCallback(() => { if (canTest) { setFailed(false); setTesting(true); } }, [canTest]);
     const cancelTest = useCallback(() => setTesting(false), []);
-    const liveRolls = active ? queue : [];
+    const liveRolls = active ? queue.filter(roll => !roll.waiting) : [];
     const onSettled = (sequence: number) => { coordinator.current.settled(sequence); publish(); };
     const onDone = (sequence: number) => { coordinator.current.done(sequence); publish(); };
     const onError = (error: unknown) => {

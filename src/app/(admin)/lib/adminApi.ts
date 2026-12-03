@@ -1,3 +1,6 @@
+import type { NativeRequirementsResult } from '@shared/contracts/systemRequirements';
+import type { CompendiumAvailabilityDiagnostic } from '@shared/contracts/compendiumRequirements';
+import type { CompendiumSelectionReview } from '@shared/contracts/compendiumSelections';
 /**
  * Admin API Client
  *
@@ -51,6 +54,11 @@ export interface ModuleLifecycleSourceStateInfo {
 
 /** Module lifecycle info returned by GET /admin/lifecycle */
 export interface ModuleLifecycleInfo {
+    contentSelections?: CompendiumSelectionReview;
+    contentAvailability?: CompendiumAvailabilityDiagnostic[];
+    contentWorldId?: string | null;
+    nativeRequirements?: NativeRequirementsResult;
+    supportedSystems?: string[];
     moduleId: string;
     title: string;
     directory: string;

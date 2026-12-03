@@ -16,6 +16,8 @@ SheetDelver is designed as a **Headless Client Proxy** for Foundry VTT. It follo
 - **Context-Driven State**: The UI uses React Contexts as the single source of truth, synchronized via real-time WebSockets (Socket.io) to the Backend API.
 - **Player-page canvas**: The player layout owns one world-artwork loader. Shared CSS provides viewport-fixed backgrounds to dashboard, combat, future routes and SDK-hosted sheets/tools; optional module CSS color and the current player-theme canvas supply fallbacks. See [ADR-0070](adr/0070-module-tool-backgrounds.md).
 - **Client-Owned Presentation**: Module theme functions are loaded through the selected UI manifest, not JSON status or server adapter imports. Core applies the matching module CSS scope to its shared chat and dice controls. See [ADR-0044](adr/0044-client-owned-module-presentation.md).
+- **Optional dashboard status**: Systems opt in through `dashboardStatus` and the existing ActorCardData projection. Core filters entries by current detailed Actor access and renders bounded, accessible presentation choices. Systems own condition interpretation and optional native static-image paths. Core validates paths, resolves them through its existing Foundry URL configuration and retains named-icon fallback and accessible labels. There is no new status store, poller or write service.
+- **Linked roll presentation**: Explicit chat intent lets the existing dice queue stage top-level recorded Rolls at settlement. A single shared renderer retains unrelated-message concurrency; authoritative server execution never waits for animation. Unmarked messages keep simultaneous presentation.
 
 ---
 
@@ -83,6 +85,7 @@ graph TD
 - **Foundry Event Ingress (`src/server/services/world/FoundryEventIngress.ts`)**:
     - Subscribes to neutral Foundry socket events and applies application semantics such as document routing, user presence, and runtime teardown. `SharedContentIngress` receives selected media through each authenticated user session; `AppSocketGateway` forwards the matching Store projection.
 - **Foundry Sockets (`@core/foundry/sockets`)**:
+    - World snapshot reads recognize native `retryAfter` acknowledgements in milliseconds. Only that read retries, at most three attempts within its original ten-second budget and on the same connection generation. Empty/error acknowledgements are unavailable data, not role evidence. The lifecycle owner and full-GM verification remain unchanged.
     - **CoreSocket**: A singleton service-account transport. Emits protocol facts and raw dispatch helpers; controller/ingress services own policy and Store mutation.
     - **ClientSocket**: A per-user transport. Receives neutral Foundry protocol events and performs user-authorized writes after identity is resolved by services.
 - **Compendium Store / Discovery Shards**: Centralized services cache broad pack indices for name lookup and module-declared hydrated shards for compendium UUID document reads. Live Foundry pack-document fallback is diagnostic opt-in only.
@@ -133,7 +136,11 @@ without duplicating validation or changing maintenance admission (CR64-28).
 Process startup does not require a cached world snapshot. `SetupManager` treats
 an absent cache as an empty world list; Core's independent transport controller
 discovers Foundry and initiates the existing bootstrap owner. Cache presence is
-neither a startup prerequisite nor evidence of live readiness.
+neither a startup prerequisite nor evidence of live readiness. `isConfigured` is
+derived from the loaded endpoint configuration, including on the public setup-status
+route. Imported world metadata cannot override live status or gate the login UI.
+The imported cache remains a legacy Admin listing/inspection input; the encrypted
+session store and runtime primary/compendium caches are separate.
 
 `SystemService.bootstrap()` blocks world readiness on the data the platform needs before serving user workflows:
 
@@ -210,7 +217,11 @@ On a same-world reconnect, `WorldBootstrapper.recover()` verifies world/system i
   presentation for home, Actor and module-tool routes. Cold routes do not mount
   their page effects or persistent tools until authenticated readiness. A
   prior-ready same-world page and its tools remain mounted but inert behind one overlay during a transient outage;
-  terminal world/session/user changes retire it. A protected, non-cacheable
+  terminal world/session/user changes retire it. Tab-local route ownership survives
+  Setup and page reloads: a different world replaces the previous deep route with
+  `/`, withholding page effects until navigation completes. Same-world recovery
+  preserves the route. This stores only a world ID, not credentials or Actor data.
+  A protected, non-cacheable
   session read confirms the current cookie and user ID before unblocking, and
   Core remains the authority for every HTTP and socket action. See
   [ADR-0057](adr/0057-core-player-world-state-boundary.md).
@@ -340,13 +351,13 @@ SheetDelver's RPG system support is entirely module-driven. Modules live outside
 
 **Mode B — Artifact Module (managed package):** modules live under `<DATA_DIR>/modules/<id>`. `info.json` points to pre-compiled `dist/logic.js`, `dist/ui.js`, and optional `dist/server.js`. Bundles use public SDK entry points only; no internal aliases. Packages may be installed from a local archive or a credential-free public catalog. The catalog points to module-owned release manifests and history; only releases compatible with the running core and SDK contracts are selectable.
 
-The server registry resolves the active module source from lifecycle state and imports the matching adapter/route artifact. Local source and managed installs are intentionally separate directories with independent enabled state. Newly discovered modules default to disabled; explicit Admin activation is required, and existing persisted choices survive rescans. World impact matches native system IDs against manifest IDs and declared aliases with the same lowercase normalization used by adapter lookup. Disabling the serving module restarts into Core's generic support, without running disabled module migration hooks; unfinished approved jobs still retain their recovery gate. A missing selected source remains unavailable until an Admin restores it or explicitly selects another source; discovery does not activate its sibling. Disabled, incompatible, or failed module adapter code is never executed. The admin inventory reconciles physical directories, lifecycle records and managed artifacts without importing incompatible code. It reports missing installation components and each source's health separately; incomplete installations cannot be installed or upgraded automatically. A compatible replacement of an intact managed package can be reviewed and upgraded. Core actor/combat projection remains available through the internal generic adapter while lifecycle health reports the module problem to admin.
+The server registry resolves the active module source from lifecycle state and imports the matching adapter/route artifact. Local source and managed installs are intentionally separate directories with independent enabled state. Newly discovered modules default to disabled; explicit Admin activation is required, and existing persisted choices survive rescans. World impact and adapter resolution share explicit `foundry.systems` matching, with ID/alias fallback only for legacy manifests. Native prerequisites use the existing Foundry package projection; required failures use generic support, optional failures do not block, and unfinished approved maintenance retains its gate. Package identity still owns routes, storage and styles. Disabling the serving module restarts into Core's generic support, without running disabled module migration hooks; unfinished approved jobs still retain their recovery gate. A missing selected source remains unavailable until an Admin restores it or explicitly selects another source; discovery does not activate its sibling. Disabled, incompatible, or failed module adapter code is never executed. The admin inventory reconciles physical directories, lifecycle records and managed artifacts without importing incompatible code. It reports missing installation components and each source's health separately; incomplete installations cannot be installed or upgraded automatically. A compatible replacement of an intact managed package can be reviewed and upgraded. Core actor/combat projection remains available through the internal generic adapter while lifecycle health reports the module problem to admin.
 
 ### 5.2 Static Registry and Runtime Fallback
 
 The client-side `getUIModule(systemId)` function (`src/modules/registry/core/client.ts`) loads module UI in three stages:
 
-1. **Active-source lookup** (`GET /api/registry/sources`): returns the module id to active source map.
+1. **Active-source lookup** (`GET /api/registry/sources`): with `?systemId=<id>`, returns the current eligible package ID/source or generic fallback; the legacy unfiltered map remains available.
 2. **Local source registry** (`.managed/module-ui-registry.ts`): auto-generated by `ensureManagedConfigs()`. Contains one explicit import per local-dev module so webpack can bundle source modules as chunks.
 3. **Managed artifact route** (`GET /api/modules/:id/ui`): serves installed compiled UI artifacts as raw ESM with bare SDK and React imports rewritten to `window.__SD.*` globals.
 4. **Platform default**: Falls back to `GenericActorPage` / `GenericSheet` if all loaders fail.
@@ -389,7 +400,7 @@ See `docs/MODULE_MANIFEST.md` for the full module authoring reference.
 
 ### 6.2 Authentication & Handshake
 1.  Frontend POST `/api/login`.
-2.  Backend resolves the Foundry user id, creates a `ClientSocket` transport through `FoundryUserConnectionService`, and reads the upstream version from Foundry `/api/status`.
+2.  Backend resolves the player ID from the current `UserStore`, falling back to native user discovery, then creates a `ClientSocket` through `FoundryUserConnectionService`. Core resolves its own service-account ID directly from the live join probe before bootstrap. Neither path reads imported-world user IDs.
 3.  `SocketBase` retains the generation 13 and early-generation-14 `userid` login contract, while generation 14 build 366+ sends `username` plus `userId`.
 4.  After Foundry accepts the login, Core sets an opaque HttpOnly player-session cookie. Restored sessions reconnect with the encrypted upstream cookie and do not repeat `/join`.
 5.  `FoundryContext` transitions to `'authenticating'` until the next status poll confirms the specific socket session is ready.
@@ -528,6 +539,14 @@ dependencies.
 - **Foundry**: Configurable via `<DATA_DIR>/config/settings.yaml`
 
 ## Module world context and maintenance
+
+The server SDK's read-only world clock uses the existing SettingStore's observed
+`core.time`, reconciliation state and per-key revision. It has its own revision
+fence and the world context's retirement lifetime; clock-only changes do not
+rebuild prepared Actors. There is no second time observer or polling service.
+Missing values remain unavailable. Systems own duration and encounter relevance;
+Core exposes no automatic expiry or dependency-graph cleanup. See
+[ADR-0081's context decision](adr/0081-system-contracts-sdk-and-administration.md#c4b-decision-checkpoint--reuse-stored-time-bound-dependency-coverage).
 
 Admin address parsing and proxy trust live under `src/server/security`, not the
 browser-safe shared layer. Next's Node instrumentation overwrites the internal
@@ -852,3 +871,40 @@ projects these responsibilities without deleting source files or migration histo
 
 See [Module lifecycle](MODULE_LIFECYCLE.md) for the decision table, recovery and
 limitations. Existing SDK/API versions and environment boundaries remain unchanged.
+
+### Declared content exclusions (ADR-0081)
+
+The existing CompendiumStore owns current-world exclusion state alongside metadata
+and content revisions; there is no second registry or availability polling loop.
+CompendiumService evaluates declared providers from the accepted native package
+snapshot, then freshly reads eligible packs. Supplemental failures exclude reads
+and discovery until fresh recovery; essential/legacy read failures retain the
+preparation gate. A scope conflict always retires the batch. Full world recovery
+replaces catalog metadata, so deleted packs cannot keep stale entries alive.
+Request authorization remains independent of availability. Admin content recheck
+uses SystemService's existing recovery owner and requires the displayed world to
+match the selected integration. It never installs native content or grants migration
+approval. See [ADR-0081](adr/0081-system-contracts-sdk-and-administration.md).
+
+Optional content categories resolve through a bounded Core preference file scoped to
+instance/world/integration. The same effective declaration feeds bootstrap, recovery,
+pack-change refresh and runtime query scopes. CompendiumStore remains the exclusion
+owner; fresh full documents pass category structural checks before publication.
+Its query surface derives missing pack/UUID identity before matching, so native
+stored documents without a persisted UUID resolve consistently in lists and
+individual reads. This projection does not mutate cached source rows or bypass
+current exclusions, query scope or caller authorization.
+Stale optional intent is quarantined with Admin diagnostics, without changing required
+inputs. ContentSelectionService fences saves and delegates to existing world recovery;
+it is not a second bootstrap, registry or observer. Source/world/preference revisions,
+native caller permissions and maintenance ownership remain separate checks.
+
+The shared rich-text editor's injected type and host implementation now use one
+SDK prop contract (UI extension3.7). Core owns edit/save/pending/error presentation;
+the caller owns authenticated persistence and must return its Promise. Draft state
+is local and is not an alternative document cache or mutation transport.
+
+Canonical effect-ID creation remains in the existing owner-bound DocumentStore.
+Only validated keepId is dispatched; duplicate sibling IDs are not upserts, and
+acknowledgement must confirm the exact ID. No transport, rule mapping or general
+native-options passthrough was introduced.

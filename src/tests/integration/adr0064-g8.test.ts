@@ -10,7 +10,7 @@ import { host } from './adr0064-corrections.test';
 import { fixture, world } from '../unit/world/module-world-migrations.test';
 import { packIsWritableWorld, migrationEnvelope, enumerateMigrationTargets, type MigrationSourceView } from '@server/services/world/migrations/targets';
 import { freshMigrationSnapshot } from '@server/services/world/migrations/ModuleUpgradeService';
-import { discoverMigrations } from '@modules/registry/migrations/catalog';
+import { discoverMigrations, type ResolvedMigrationCatalog } from '@modules/registry/migrations/catalog';
 import { compendiumStore } from '@server/core/compendium/CompendiumStore';
 import { settingStore } from '@server/core/documents/primary/settings/SettingStore';
 import { moduleWorldContext } from '@server/services/world/ModuleWorldContextService';
@@ -226,6 +226,48 @@ cases.errors = async root => {
     }
 };
 
+cases['packaging-determinism'] = async root => {
+    const catalogs: ResolvedMigrationCatalog[] = [];
+    const outputs: string[] = [];
+    for (const [directory, defineFields] of [['checkout-a', true], ['deep/checkout-b', false]] as const) {
+        const parent = path.join(root, directory);
+        fs.mkdirSync(parent, { recursive: true });
+        fs.writeFileSync(path.join(parent, 'tsconfig.json'), JSON.stringify({ compilerOptions: {
+            useDefineForClassFields: defineFields, alwaysStrict: defineFields, target: defineFields ? 'ESNext' : 'ES5',
+        } }));
+        const candidate = fixture(path.join(parent, 'source'));
+        const definitionPath = path.join(candidate.root, 'migrations/1.0.0/definition.json');
+        const definition = JSON.parse(fs.readFileSync(definitionPath, 'utf8'));
+        definition.steps[0].hooks.check = 'check.ts';
+        fs.writeFileSync(definitionPath, JSON.stringify(definition));
+        fs.writeFileSync(path.join(candidate.root, 'migrations/1.0.0/helper.ts'),
+            'class Base { fixed = true }; class Probe extends Base { fixed: boolean }; export const fixed = new Probe().fixed;');
+        fs.writeFileSync(path.join(candidate.root, 'migrations/1.0.0/check.ts'),
+            "import { fixed } from './helper'; module.exports = () => ({ status: fixed ? 'current' : 'migration-needed' });");
+        const output = path.join(parent, 'output'); fs.mkdirSync(output);
+        await packageMigrations(candidate.root, output, candidate.info);
+        catalogs.push(discoverMigrations(output, candidate.info)!); outputs.push(output);
+    }
+    assert.equal(catalogs[0].digest, catalogs[1].digest,
+        'checkout depth and inherited compiler options cannot change identical migration artifacts');
+    for (const hook of ['check', 'plan', 'verify'] as const) {
+        const relative = catalogs[0].steps[0].entries[hook].path;
+        assert.deepEqual(fs.readFileSync(path.join(outputs[0], relative)), fs.readFileSync(path.join(outputs[1], relative)));
+    }
+    // Simulate a retained published artifact, including its old absolute build label.
+    const check = path.join(outputs[0], catalogs[0].steps[0].entries.check.path);
+    fs.writeFileSync(check, '// historic /old/build/location/check.ts\n' + fs.readFileSync(check, 'utf8'));
+    const info = fixture(path.join(root, 'identity-only')).info;
+    const legacy = discoverMigrations(outputs[0], info)!;
+    const repacked = path.join(root, 'repacked'); fs.mkdirSync(repacked);
+    await packageMigrations(outputs[0], repacked, info);
+    const retained = discoverMigrations(repacked, info)!;
+    assert.equal(retained.digest, legacy.digest, 'published hook bytes and step identities survive repackaging exactly');
+    fs.appendFileSync(path.join(repacked, retained.steps[0].entries.check.path), '\nmodule.exports=()=>({status:"current"});');
+    assert.notEqual(discoverMigrations(repacked, info)!.steps[0].digest, legacy.steps[0].digest,
+        'retaining artifact bytes does not waive real historical code changes');
+};
+
 cases['public-errors'] = async root => {
     const author = fixture(path.join(root, 'author'));
     const staged = path.join(root, 'staged'); fs.mkdirSync(staged);
@@ -236,6 +278,7 @@ cases['public-errors'] = async root => {
     fs.writeFileSync(path.join(staged, 'ui.js'), 'export default {}');
     await build({ stdin: { contents: `import { SdkError, isSdkError } from '@sheet-delver/sdk';import { json, error } from '@sheet-delver/sdk/server';
         export const apiRoutes={probe:async req=>{const body=await req.json();if(body.unknown)throw new Error('secret upstream exception');
+        if(body.context)req.runtime.world.assertRevision(req.runtime.world.snapshot().identity.contextRevision-1);
         if(body.uncaught)throw new SdkError(body.code,'Safe typed detail',body.status);
         try{if(body.host)await req.runtime.dataStore.get('../invalid');else throw new SdkError(body.code,'Safe typed detail',body.status);return json({ok:true})}
         catch(e){return isSdkError(e)?error(e.code,e.message,e.status):error('internal','Internal server error')}}};`, resolveDir: process.cwd(), sourcefile: 'generic-module.ts', loader: 'ts' },
@@ -266,6 +309,9 @@ cases['public-errors'] = async root => {
                     assert.equal((await response.json()).code, code);
                 }
                 assert.equal((await request({ host: true })).status, 400, 'packaged handler recognizes actual host DataStore validation');
+                const contextConflict = await request({ context: true });
+                assert.equal(contextConflict.status, 409, 'actual host context conflict crosses the packaged handler boundary');
+                assert.equal((await contextConflict.json()).code, 'conflict');
                 assert.equal((await request({ code: 'validation', status: 422 })).status, 422);
                 const unknown = await request({ unknown: true }); assert.equal(unknown.status, 500);
                 assert.deepEqual(await unknown.json(), { error: 'Internal server error', code: 'internal', status: 500 });

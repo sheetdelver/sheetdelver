@@ -122,7 +122,9 @@ export async function run() {
     assert.match(adapterSource, /export class SdkCheckTestAdapter extends BaseSystemAdapter/);
     assert.match(adapterSource, /systemId = 'sdk-check-test'/);
     assert.match(adapterSource, /prepareActorData/);
-    assert.equal(info.compatibility.apiContracts['module-api'], '>=1.1.0 <2.0.0');
+    assert.equal(info.kind, 'system');
+    assert.deepEqual(info.foundry.systems, [{ id: 'sdk-check-test' }]);
+    assert.equal(info.compatibility.apiContracts['module-api'], '>=1.8.0 <2.0.0');
     assert.equal(info.compatibility.apiContracts['ui-extension-api'], '>=3.0.0 <4.0.0');
     assert.doesNotMatch(adapterSource, /return \{\};/);
     assert.match(uiEntrySource, /import type \{ ModuleInfo, UIModuleManifest \} from '@sheet-delver\/sdk'/);

@@ -32,8 +32,8 @@ const CACHE_MAX_AGE_DAYS = 7;
 /**
  * Setup-mode world cache helper.
  *
- * Owns the disk-backed snapshot of imported worlds used by the admin UI
- * for setup/status flows. Per ADR-0022 Phase 1, the in-app world-scrape /
+ * Owns the legacy disk-backed imported-world snapshot for Admin listing and
+ * inspection. It is not live player identity, configuration or readiness. Per ADR-0022 Phase 1, the in-app world-scrape /
  * authenticated-probe paths were removed; equivalent operator mechanics
  * live in `src/scripts/tools/admin/scrape-world.ts` (`npm run admin:scrape`).
  */

@@ -9,12 +9,12 @@ accessible from a desktop, tablet or phone.
 
 ## Features
 
-- System-specific character sheets, character creation and GM tools supplied by modules.
+- System-specific character sheets, character creation and GM tools supplied by system integrations.
 - A shared dashboard with owned characters and available tools.
 - Realtime chat, dice rolls and optional 3D dice presentation.
 - Journals, images and other content shared by the GM, respecting Foundry permissions.
 - A combat HUD with initiative and turn controls.
-- Module installation, updates and administration through a separate admin interface.
+- System installation, updates and administration through a separate admin interface.
 
 ## Systems
 
@@ -30,8 +30,8 @@ Requires **Node.js 22.12+**, **Foundry VTT generation 13 or 14**, and a dedicate
 Foundry **Gamemaster** service account. Individual modules may support a narrower
 Foundry/system version range. Players use their own Foundry accounts.
 
-Follow the [setup and deployment guide](docs/GETTING_STARTED.md), then install the
-module for your system. Configuration and credentials stay in your local deployment.
+Follow the [setup and deployment guide](docs/GETTING_STARTED.md), then install
+and enable the integration for your system. Core discovers the active world automatically. Configuration and credentials stay in your local deployment.
 
 - [Configuration reference](docs/CONFIGURATION.md)
 - [Security and recovery](docs/SECURITY_OPERATIONS.md)

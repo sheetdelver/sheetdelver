@@ -14,6 +14,7 @@ import type {
 } from '@shared/sdk/runtime';
 import { requireModuleId } from '@shared/security/moduleId';
 import { moduleWorldContext } from '@server/services/world/ModuleWorldContextService';
+import { worldStateStore } from '@server/core/world/WorldStateStore';
 
 /**
  * Sub-namespace under the module's cache dir for DataStore-owned data, kept separate
@@ -94,11 +95,16 @@ async function createScopedDataStore(moduleId: string): Promise<DataStore> {
 async function resolveCompendiumPackScope(moduleId: string): Promise<CompendiumPackScope | null> {
     const canonicalId = requireModuleId(moduleId);
     const { getModuleCompendiumPackConfig } = await import('@modules/registry/server');
+    const { resolveCurrentSystemPresentation } = await import('@modules/registry/core/systemResolution');
+    const selected = resolveCurrentSystemPresentation(canonicalId);
+    const nativeId = worldStateStore.getSystem()?.id;
+    if (!selected || !nativeId) return null;
     const config = getModuleCompendiumPackConfig(canonicalId) as CompendiumPackConfig | undefined;
-    if (!config?.packs?.length) return null;
     return {
-        systemId: canonicalId,
-        packs: config.packs,
+        // Pack shards are owned by the native system; module-owned dataStore
+        // remains scoped to the integration's package ID.
+        systemId: nativeId.toLowerCase(),
+        packs: config?.packs ?? [],
     };
 }
 
@@ -131,34 +137,31 @@ export async function createScopedCompendiumPacks(
 ): Promise<CompendiumPackReader> {
     const canonicalId = requireModuleId(moduleId);
     const packStore = deps.packStore || compendiumStore;
-    const scope = deps.getCompendiumPackScope
-        ? await deps.getCompendiumPackScope(canonicalId)
-        : await resolveCompendiumPackScope(canonicalId);
-
-    const systemId = scope?.systemId ?? canonicalId;
-
+    const world = deps.getCompendiumPackScope ? undefined : moduleWorldContext.handle();
+    const getScope = deps.getCompendiumPackScope ?? resolveCompendiumPackScope;
+    const read = async <T>(operation: (scope: CompendiumPackScope | null, systemId: string) => Promise<T>): Promise<T> => {
+        const revision = world?.snapshot().identity.contextRevision;
+        const scope = await getScope(canonicalId);
+        if (revision !== undefined) world!.assertRevision(revision);
+        const result = await operation(scope, scope?.systemId ?? canonicalId);
+        if (revision !== undefined) world!.assertRevision(revision);
+        return result;
+    };
     return {
-        findOne: async (type: string, query: Record<string, unknown>) => {
+        findOne: (type, query) => read(async (scope, systemId) => {
             const packIds = getScopedPackIds(scope, type);
-            if (packIds.length === 0) return null;
-            return packStore.findOne(systemId, type, query, { packIds });
-        },
-        findAll: async (type: string, query?: Record<string, unknown>) => {
+            return packIds.length ? packStore.findOne(systemId, type, query, { packIds }) : null;
+        }),
+        findAll: (type, query) => read(async (scope, systemId) => {
             const packIds = getScopedPackIds(scope, type);
-            if (packIds.length === 0) return [];
-            return packStore.findAll(systemId, type, query || {}, { packIds });
-        },
-        getById: async (type: string, id: string) => {
-            // Fully-qualified UUID names its own pack — declaration is not an access gate
-            // (decision 11): resolve any present pack in the system, offline.
-            if (id.startsWith('Compendium.')) {
-                return packStore.getById(systemId, type, id);
-            }
-            // Bare id: type-scope to declared packs (the reader's authoritative type map).
+            return packIds.length ? packStore.findAll(systemId, type, query || {}, { packIds }) : [];
+        }),
+        getById: (type, id) => read(async (scope, systemId) => {
+            // Qualified UUIDs retain their identity; Store exclusion/visibility still applies.
+            if (scope && id.startsWith('Compendium.')) return packStore.getById(systemId, type, id);
             const packIds = getScopedPackIds(scope, type);
-            if (packIds.length === 0) return null;
-            return packStore.getById(systemId, type, id, { packIds });
-        },
+            return packIds.length ? packStore.getById(systemId, type, id, { packIds }) : null;
+        }),
     };
 }
 

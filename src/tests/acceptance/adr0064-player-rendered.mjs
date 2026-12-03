@@ -10,6 +10,7 @@ if (!process.env.SD_PLAYWRIGHT_MODULE) throw new Error('Existing isolated SD_PLA
 const { chromium } = await import(process.env.SD_PLAYWRIGHT_MODULE);
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-cr64-player-rendered-'));
 const stubs = new Map([
+    ['next/navigation', `export const usePathname=()=>'/';const router={replace(){}};export const useRouter=()=>router;`],
     ['@client/ui/context/SessionContext', `export const COOKIE_SESSION_MARKER='marker'; const state={token:'marker',currentUserId:'player',sessionEpoch:1,setCurrentUserId(){},setToken(){},invalidateLocalSession(){},isExplicitLogoutPending(){return false}}; export const useSession=()=>state;`],
     ['@client/ui/context/FoundryContext', `export const useFoundry=()=>({step:'dashboard',worldId:'w1',system:{status:'active'},users:[],handleLogin(){}});`],
     ['@client/ui/context/UIContext', `export const useUI=()=>({resetUI(){}});`],

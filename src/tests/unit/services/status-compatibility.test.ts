@@ -3,6 +3,7 @@ import { systemService, worldBootstrapper } from '@server/services/world';
 import { SetupManager } from '@core/world/SetupManager';
 import { worldLifecycleStore } from '@server/core/world/WorldLifecycleStore';
 import { worldStateStore } from '@server/core/world/WorldStateStore';
+import { determineConnectionStep } from '@client/ui/context/foundryConnectionStep';
 import { createAdminService } from '@server/services/admin/AdminService';
 import { createStatusService, projectPublicStatus } from '@server/services/status/StatusService';
 import type {
@@ -164,6 +165,7 @@ async function runAdminStatusProjectionTest() {
 }
 
 export async function run() {
+    await runConfiguredWithoutImportTests();
     await runStatusProjectionTests();
     await runAdminStatusProjectionTest();
     await runBackgroundFallbackTests();
@@ -202,4 +204,35 @@ if (import.meta.url === `file://${process.argv[1]}`) {
             console.error(error);
             process.exit(1);
         });
+}
+
+
+async function runConfiguredWithoutImportTests() {
+    const restore = patchStatusSingletons();
+    try {
+        worldStateStore.clear('fresh-install');
+        SetupManager.loadCache = async () => { throw new Error('Status must not require the optional import cache'); };
+        let ready = false;
+        const service = createStatusService({ config: createConfig(),
+            foundryUserConnections: { isCacheReady: () => ready }, getFoundryCompatibility: () => null });
+        worldLifecycleStore.setState('offline', 'configured-but-offline');
+        const offline = await service.getSystemStatusPayload();
+        assert.equal(offline.isConfigured, true);
+        assert.equal(offline.initialized, false, 'configured does not imply prepared');
+        assert.equal(determineConnectionStep(offline, 'setup', { isConfigured: offline.isConfigured, isAuthenticated: false }), 'initializing');
+        worldLifecycleStore.setState('setup', 'no-world');
+        const setup = await service.getSystemStatusPayload();
+        assert.equal(determineConnectionStep(setup, 'setup', { isConfigured: setup.isConfigured, isAuthenticated: false }), 'world-closed');
+        worldStateStore.seed({ world: { id: 'fresh-world', title: 'Live world' }, system: { id: '' } } as Parameters<typeof worldStateStore.seed>[0]);
+        worldLifecycleStore.setState('active', 'live-world'); ready = true;
+        const active = await service.getSystemStatusPayload();
+        assert.equal(active.initialized, true);
+        assert.equal(active.isConfigured, true);
+        assert.equal(determineConnectionStep(active, 'setup', { isConfigured: active.isConfigured, isAuthenticated: false }), 'login');
+        assert.equal(projectPublicStatus(active).isConfigured, true);
+        const config = createConfig(); config.foundry.url = '';
+        const unconfigured = await createStatusService({ config,
+            foundryUserConnections: { isCacheReady: () => false }, getFoundryCompatibility: () => null }).getSystemStatusPayload();
+        assert.equal(unconfigured.isConfigured, false, 'a stale snapshot cannot replace endpoint configuration');
+    } finally { restore(); }
 }
