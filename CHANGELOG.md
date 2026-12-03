@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Support native status artwork
+
 - Reset cross-world player routes
 - Remove import-dependent login gate
 - Clarify live setup ownership

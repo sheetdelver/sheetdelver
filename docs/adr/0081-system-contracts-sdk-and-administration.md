@@ -969,7 +969,7 @@ filesystem scan or package deletion is part of this change.
 The operator verified Shadowdark dashboard tools, Assistant treasure access and
 monster artwork; D&D condition badges and direct editor save/cancel; Mörk Borg
 linked dice; and world switching with only active-system changes requiring reload.
-D&D badges currently choose a circle for most conditions and a skull for Dead;
+At that checkpoint, D&D badges chose a circle for most conditions and a skull for Dead;
 Core renders the integration's bounded icon choice, not native condition artwork.
 Optional DMG equipment selection saved and reloaded, but presence in its consumer
 picker remains an operator check. These findings do not claim complete gameplay
@@ -992,3 +992,30 @@ lint pass. Native operator repetition of the reported sequence remains pending.
 UI and architecture guides document ownership; API, MODULE_AUTHORING,
 MODULE_MANIFEST, CONFIGURATION and RELEASING need no contract or configuration
 change. No version bump or release is included.
+
+
+## Final operator follow-up — inventory and status artwork
+
+The operator verified the cross-world route correction. D&D's subsequent inventory
+picker failure was traced to synchronous repeated pack enumeration in its catalog;
+the owning module ADR-0006 records the bounded correction, isolated reproduction
+and recovery behavior. Core lifecycle owners and permission policy were unchanged.
+The resulting proxy timeouts explain the non-JSON response and client reconnect
+symptoms; no process crash was established in the reviewed log.
+
+The operator also requested native condition artwork. Foundry D&D defines these
+paths in conditionTypes/statusEffects; Core does not infer them or load native
+client scripts. ActorCardStatus now accepts optional `img`, a bounded static path
+under icons/systems/modules. Both server and client normalization reject absolute,
+remote/data, traversal, encoded and query/fragment paths. Rendering uses an image
+element through existing configured Foundry URL resolution, with the named icon
+as load-failure fallback and preserved accessible label. Existing detailed Actor
+access and manifest opt-in gates are unchanged. No backend fetch or new service.
+
+This completes the selected optional presentation contract within the existing
+unpublished SDK3.9/UI3.7 target; release-baseline SDK3.8→3.9/API1.7→1.8/UI3.6→3.7
+and actual Core0.23.0 metadata remain unchanged. D&D adopts explicit known native
+paths with its existing0.24.0/UI3.7 requirement; no floor increase. Core publication
+still precedes module publication. Authoring, manifest, API, UI and architecture
+now document images and rejection/fallback behavior. Configuration, CONTRIBUTING,
+README and RELEASING are unchanged; no screenshot embeds are affected.

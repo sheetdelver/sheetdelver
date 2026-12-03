@@ -91,7 +91,7 @@ export const ActorCard = ({
 
                     <p className="opacity-60 text-sm mb-2 capitalize truncate">{displaySubtext}</p>
 
-                    <ActorCardStatuses statuses={customData.statuses} />
+                    <ActorCardStatuses statuses={customData.statuses} resolveImageUrl={resolveImageUrl} />
 
                     <div className="grid grid-cols-2 gap-2 text-sm">
                         {customData.blocks ? (

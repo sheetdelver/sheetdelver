@@ -538,7 +538,10 @@ Core actor cards render system-defined status badges or compact indicators when
 `info.json.dashboardStatus` is true and the authorized card projection contains
 entries. Absent support adds no placeholder. Names, portraits and stats retain their
 existing behavior. The server omits status entries for LIMITED viewers; Core supplies
-themed icons, escaped labels and accessible indicator text. Updates use existing card
+themed icons, escaped labels and accessible indicator text. Optional validated native
+asset paths use the configured Foundry URL and fall back to a named icon on failure;
+images use a dark neutral backing for native white glyphs in either theme and never
+supply HTML or override the label. Updates use existing card
 refreshes, including removal when a status or its permission disappears. See the
 [bounded authoring contract](MODULE_AUTHORING.md#optional-dashboard-status).
 

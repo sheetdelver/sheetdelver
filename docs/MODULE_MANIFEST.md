@@ -478,7 +478,7 @@ for posting recorded rolls without changing the display-summary contract.
 | `compendiumPacks.categories` | No | Supported optional pack choices with defaults and structural checks; module-api 1.8.0. |
 | `settings` | No | Client setting declarations consumed by `useModuleSettings()`. |
 | `combatTracking.attributes` | No | Suggested read-only GM Combat Manager stats from prepared Actor paths. GM world/module selection overrides these defaults. |
-| `dashboardStatus` | No | `true` enables optional status entries from `getActorCardData`. Absent/false produces no status UI. |
+| `dashboardStatus` | No | `true` enables optional status entries (including validated native artwork paths) from `getActorCardData`. Absent/false produces no status UI. |
 | `trust.tier` | No | `first-party`, `verified-third-party`, or `unverified`. |
 | `permissions` | No | Operator-facing declarations for requested capabilities. These do not grant privileges. |
 | `aliases` | No | Legacy native matching aliases, ignored when `foundry.systems` is explicit. |

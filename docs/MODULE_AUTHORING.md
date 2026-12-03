@@ -431,12 +431,21 @@ nonempty plain-text `label` (up to 80 characters). Optional choices:
 | Field | Supported values |
 | --- | --- |
 | `icon` | `circle`, `heart`, `skull`, `shield`, `sparkles`, `warning`, `clock` |
+| `img` | Optional Foundry-relative static image path; named `icon` is the fallback |
 | `tone` | `neutral`, `success`, `attention`, `danger` |
 | `display` | `badge` (visible label, default), `indicator` (compact icon with accessible label) |
 
 Return entries in display order; Core keeps at most eight unique valid IDs. It
 ignores unknown presentation fields and uses safe defaults for unsupported choices.
-Core owns theme, markup and accessibility. No custom HTML, CSS or image URL is accepted.
+Core owns theme, markup and accessibility. Optional `img` (SDK 3.9 / UI 3.7)
+accepts paths under `icons/`, `systems/` or `modules/`, up to 512 characters, with
+ASCII letters, digits, `_`, `-`, `.`, `/` and a static image extension
+(`svg`, `png`, `webp`, `jpg`, `jpeg`, `gif`, `avif`). Empty/dot/traversal segments,
+absolute/remote/data URLs, encoding, query strings and fragments are rejected.
+Core resolves the path against configured Foundry, uses an image element rather
+than inline SVG, and falls back to `icon` if loading fails. The label remains
+accessible. No custom HTML or CSS is accepted. Older hosts may omit artwork; this
+optional addition does not raise existing integration floors.
 
 Derive statuses from substantiated system rules. Do not equate zero HP with death,
 or treat disabled/suppressed effects as active merely because they exist in source.

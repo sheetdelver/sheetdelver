@@ -64,6 +64,8 @@ export interface ActorCardStatus {
     id: string;
     label: string;
     icon?: 'circle' | 'heart' | 'skull' | 'shield' | 'sparkles' | 'warning' | 'clock';
+    /** Optional Foundry-relative static image path; named icon remains the fallback. */
+    img?: string;
     tone?: 'neutral' | 'success' | 'attention' | 'danger';
     /** Badge shows its label; indicator is compact with an accessible label. */
     display?: 'badge' | 'indicator';

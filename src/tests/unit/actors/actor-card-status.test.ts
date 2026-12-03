@@ -20,6 +20,13 @@ export async function run() {
     assert.equal(buildActorCardProjection(actor, null, true).statuses, undefined);
     assert.equal(buildActorCardProjection(actor, {getActorCardData:()=>({statuses:[]})}, true).statuses, undefined);
     assert.equal(normalizeActorCardStatuses(Array.from({length:100},(_,i)=>({id:`s${i}`,label:'Status'}))).length,8);
+    const image = 'systems/dnd5e/icons/svg/statuses/grappled.svg';
+    assert.equal(normalizeActorCardStatuses([{id:'grappled',label:'Grappled',img:image}])[0].img,image);
+    for (const img of ['https://external.invalid/a.svg','//external.invalid/a.svg','data:image/svg+xml,x',
+        'javascript:alert(1)','systems/../secret.svg','systems/%2e%2e/secret.svg','systems/a.svg?x=1',
+        'systems/a.svg#x','systems/a\\b.svg','systems/a\n.svg','systems/a.html','/systems/a.svg']) {
+        assert.equal(normalizeActorCardStatuses([{id:'s',label:'Status',img}])[0].img,undefined, img);
+    }
     await userStore.seed(async () => ['owner','observer','limited','hidden'].map(_id=>({_id,name:_id,role:1})));
     await actorStore.seed(async () => [{...actor,ownership:{owner:3,observer:2,limited:1,hidden:0}}]);
     try {
