@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reset cross-world player routes
 - Remove import-dependent login gate
 - Clarify live setup ownership
 - Scope system action feedback

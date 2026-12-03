@@ -26,8 +26,11 @@ host component files directly.
 The player layout also owns the world/session boundary for home, Actor, and
 module-tool routes. A module page mounts only after Core confirms readiness;
 an already mounted page is made inert during a temporary same-world outage and
-is retired on confirmed closure, world replacement, or session loss. Module
-pages should not poll global status, implement their own world-ready screen, or
+is retired on confirmed closure, world replacement, or session loss. When a different
+world is identified, Core replaces the previous world's deep route with `/` before
+mounting its content. Same-world reconnection preserves the route. A tab-local world
+ID retains route ownership across Setup and page reloads; it stores no credentials
+or Actor data. Module pages should not poll global status, implement their own world-ready screen, or
 redirect on world lifecycle. They still own local resource loading, errors,
 and module-specific styling. A temporary Actor read failure is not proof that
 the Actor was deleted; only a confirmed 404 should show that state.

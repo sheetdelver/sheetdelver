@@ -217,7 +217,11 @@ On a same-world reconnect, `WorldBootstrapper.recover()` verifies world/system i
   presentation for home, Actor and module-tool routes. Cold routes do not mount
   their page effects or persistent tools until authenticated readiness. A
   prior-ready same-world page and its tools remain mounted but inert behind one overlay during a transient outage;
-  terminal world/session/user changes retire it. A protected, non-cacheable
+  terminal world/session/user changes retire it. Tab-local route ownership survives
+  Setup and page reloads: a different world replaces the previous deep route with
+  `/`, withholding page effects until navigation completes. Same-world recovery
+  preserves the route. This stores only a world ID, not credentials or Actor data.
+  A protected, non-cacheable
   session read confirms the current cookie and user ID before unblocking, and
   Core remains the authority for every HTTP and socket action. See
   [ADR-0057](adr/0057-core-player-world-state-boundary.md).

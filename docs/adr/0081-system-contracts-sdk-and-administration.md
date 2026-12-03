@@ -963,3 +963,32 @@ or separately authorized Setup-session design; it cannot be inferred from a worl
 GM connection. Retain the tools and cached records until those Admin consumers and
 remote-deployment constraints are addressed. No new Setup credentials, transport,
 filesystem scan or package deletion is part of this change.
+
+## Operator acceptance and cross-world navigation correction — December 3
+
+The operator verified Shadowdark dashboard tools, Assistant treasure access and
+monster artwork; D&D condition badges and direct editor save/cancel; Mörk Borg
+linked dice; and world switching with only active-system changes requiring reload.
+D&D badges currently choose a circle for most conditions and a skull for Dead;
+Core renders the integration's bounded icon choice, not native condition artwork.
+Optional DMG equipment selection saved and reloaded, but presence in its consumer
+picker remains an operator check. These findings do not claim complete gameplay
+coverage or publication acceptance.
+
+Review exposed a retained Actor URL across world replacement. The existing boundary
+unmounted the old sheet and correctly required a new login, but then remounted the
+same `/actors/...` route in the new world. Core now retains a non-credential,
+tab-local world ID through Setup/reload, replaces old deep routes with `/` when a
+different world is known, and withholds page effects until navigation completes.
+Same-world reconnects retain their route; first visits without a previous route
+owner can still open shared deep links. Session authorization and server caches
+are unchanged; this is not evidence of cross-world credential reuse.
+
+Maintained policy tests and a browser test of the actual boundary verify Setup,
+login-before-navigation completion, same-ID Actors in different worlds, same-world
+reconnection/reload, cross-world reload and fresh deep links. The existing rendered
+boundary suite also passes all eight viewport/theme cases. TypeScript and focused
+lint pass. Native operator repetition of the reported sequence remains pending.
+UI and architecture guides document ownership; API, MODULE_AUTHORING,
+MODULE_MANIFEST, CONFIGURATION and RELEASING need no contract or configuration
+change. No version bump or release is included.

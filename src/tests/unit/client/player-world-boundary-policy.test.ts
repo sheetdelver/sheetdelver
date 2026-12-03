@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { decidePlayerBoundary, type PlayerBoundaryInput } from '@client/ui/components/playerWorldBoundaryPolicy';
+import { decidePlayerBoundary, shouldResetPlayerRouteWorld, type PlayerBoundaryInput } from '@client/ui/components/playerWorldBoundaryPolicy';
 
 const scope = '["world-1","user-1",0]';
 
@@ -29,6 +29,13 @@ export function run() {
     assert.equal(decide({ currentScope: '["world-1","user-2",0]' }).retainPage, false, 'different user never sees prior page');
     assert.equal(decide({ currentScope: '["world-2","user-1",0]' }).retainPage, false, 'different world never sees prior page');
     assert.equal(decide({ currentScope: '["world-1","user-1",1]' }).retainPage, false, 'observed same-user login retires prior page');
+    assert.equal(decide({ routeWorldChanged: true }).retainPage, false, 'new-world login cannot mount an old actor route before navigation completes');
+    assert.equal(shouldResetPlayerRouteWorld('a', null, '/actors/shared-id'), false, 'Setup retains route ownership');
+    assert.equal(shouldResetPlayerRouteWorld('a', 'a', '/actors/shared-id'), false, 'same-world recovery preserves the route');
+    assert.equal(shouldResetPlayerRouteWorld('a', 'b', '/actors/shared-id'), true, 'world identity, not actor ID or user ID, retires route');
+    assert.equal(shouldResetPlayerRouteWorld('a', 'b', '/tools/shadowdark/bestiary'), true, 'world-bound tool routes also retire');
+    assert.equal(shouldResetPlayerRouteWorld('a', 'b', '/'), false, 'dashboard completes navigation');
+    assert.equal(shouldResetPlayerRouteWorld(null, 'b', '/actors/shared-id'), false, 'initial shared deep link remains supported');
     console.log('  - Player world boundary policy: all checks passed');
 }
 
