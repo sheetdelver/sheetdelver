@@ -4,9 +4,9 @@ import type { CompendiumAvailabilityDiagnostic } from '@shared/contracts/compend
 import Button from './ui/Button';
 
 /** Read-only evidence from the selected source and accepted native inventory. */
-export default function NativePrerequisitesPanel({ requirements, supportedSystems, enabled, content = [], onRecheck, busy }: {
+export default function NativePrerequisitesPanel({ requirements, supportedSystems, enabled, content = [], onRecheck, busy, rechecking = busy }: {
     requirements: NativeRequirementsResult; supportedSystems?: string[]; enabled: boolean;
-    content?: CompendiumAvailabilityDiagnostic[]; onRecheck?: () => void; busy?: boolean;
+    content?: CompendiumAvailabilityDiagnostic[]; onRecheck?: () => void; busy?: boolean; rechecking?: boolean;
 }) {
     return (
         <div className="mt-3 rounded-lg border border-[var(--admin-border)] p-3 text-sm [overflow-wrap:anywhere]">
@@ -33,7 +33,7 @@ export default function NativePrerequisitesPanel({ requirements, supportedSystem
                         {row.purpose && <p>{row.purpose}</p>}
                     </li>)}</ul>
                     <p className="mt-2 text-[var(--admin-text-secondary)]">Present means Foundry lists the pack; player access still follows Foundry permissions. Missing or failed supplemental content is excluded until a successful recheck. Essential content must be restored before preparation can finish.</p>
-                    {onRecheck && content.some(row => row.state !== 'not-active') && <Button className="mt-2" onClick={onRecheck} disabled={busy}>{busy ? 'Rechecking…' : 'Recheck world content'}</Button>}
+                    {onRecheck && content.some(row => row.state !== 'not-active') && <Button className="mt-2" onClick={onRecheck} disabled={busy} aria-busy={rechecking}>{rechecking ? 'Rechecking…' : 'Recheck world content'}</Button>}
                 </details>}
             </>}
         </div>

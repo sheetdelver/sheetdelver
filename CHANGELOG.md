@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Scope system action feedback
 - Clarify inactive system readiness
 - Respect native snapshot cooldowns
 - Select supported world content

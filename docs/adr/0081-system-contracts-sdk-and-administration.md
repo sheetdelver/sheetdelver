@@ -894,3 +894,15 @@ presentation only, with no gate, source-selection or compatibility relaxation.
 Actual local Admin desktop/phone checks pass without page errors or horizontal
 overflow; existing renderer regressions verify retained active migration warnings
 and escaped compatibility errors. Typing and focused component lint pass.
+
+
+### Installed action feedback correction
+
+User review exposed a shared busy flag changing every toggle to Processing and
+unrelated content controls to Rechecking. Mutation locking remains shared, while
+progress presentation now follows the exact toggle/source or content operation.
+Toggle widths remain stable. Refresh keeps its label and exposes a persistent
+success message after an explicit list refresh. No server or security contract
+changed. Local browser checks used held requests to inspect both toggle directions
+and refresh, restored the inactive integration's original state, and verified no
+Core restart, page errors or phone overflow. TypeScript and component lint pass.

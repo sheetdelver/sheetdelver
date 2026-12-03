@@ -156,6 +156,8 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
     const [modules, setModules] = useState<ModuleLifecycleInfo[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [refreshing, setRefreshing] = useState(false);
+    const [refreshNotice, setRefreshNotice] = useState('');
     const [operationInProgress, setOperationInProgress] = useState<string | null>(null);
     // Selected card whose detail/operations are shown in the right drawer (ADR-0030 UX-5).
     // undefined follows the exact URL target; null/string are deliberate manual
@@ -176,6 +178,7 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
             if (result.sessionExpired) { setError('Session expired. Please log in again.'); logout(); return; }
             if (!result.ok || !result.data) throw new Error(result.error || 'Failed to fetch systems');
             setModules(result.data.modules || []);
+            return true;
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Unknown error');
             logger.error('Failed to fetch module lifecycle:', err);
@@ -184,9 +187,17 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
         }
     }, [isAuthenticated, logout]);
 
+    const refreshList = async () => {
+        setRefreshing(true);
+        setRefreshNotice('');
+        try {
+            const [loaded] = await Promise.all([loadModules(), refreshMigration()]);
+            if (loaded) setRefreshNotice('System list refreshed.');
+        } finally { setRefreshing(false); }
+    };
     useEffect(() => { loadModules(); }, [loadModules]);
     const recheckContent = async (mod: ModuleLifecycleInfo) => {
-        setOperationInProgress(`content:${mod.moduleId}`);
+        setOperationInProgress(`recheck:${mod.moduleId}`);
         const result = await adminFetch(`/lifecycle/${encodeURIComponent(mod.moduleId)}/recheck-content`, {
             method: 'POST', body: JSON.stringify({ worldId: mod.contentWorldId }),
         });
@@ -198,7 +209,7 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
         setOperationInProgress(null);
     };
     const saveContent = async (mod: ModuleLifecycleInfo, selections: CompendiumCategorySelection[]) => {
-        setOperationInProgress(`content:${mod.moduleId}`);
+        setOperationInProgress(`save:${mod.moduleId}`);
         try {
             const result = await adminFetch(`/lifecycle/${encodeURIComponent(mod.moduleId)}/content-selections`, {
                 method: 'POST', body: JSON.stringify({ worldId: mod.contentWorldId, revision: mod.contentSelections?.revision, selections }),
@@ -221,7 +232,7 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
     const handleToggle = async (entry: CardEntry) => {
         if (!isAuthenticated || !csrfToken) { setError('Authentication context missing.'); return; }
         try {
-            setOperationInProgress(entry.key);
+            setOperationInProgress(`toggle:${entry.key}`);
             setError(null);
             const action = entry.sourceEnabled ? ManagerAction.Disable : ManagerAction.Enable;
             const body: Record<string, unknown> = { reason: `Module ${action}d by admin via UI` };
@@ -245,7 +256,7 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
 
 
     const recoverSources = async (moduleId?: string) => {
-        setOperationInProgress(moduleId ?? 'rescan');
+        setOperationInProgress(moduleId ? `forget:${moduleId}` : 'rescan');
         setError(null);
         try {
             const result = moduleId ? await forgetLocalModule(moduleId) : await rescanModules();
@@ -279,11 +290,14 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
 
     return (
         <div className="p-4">
-            <div className="mb-4 flex items-center justify-end gap-2">
-                <Button variant="secondary" size="sm" onClick={() => void recoverSources()} disabled={Boolean(operationInProgress)}>Rescan sources</Button>
-                <Button variant="secondary" size="sm" onClick={() => { void loadModules(); void refreshMigration(); }} disabled={loading}>
-                    {loading ? 'Refreshing...' : 'Refresh'}
+            <div className="mb-4">
+                <div className="flex items-center justify-end gap-2">
+                <Button variant="secondary" size="sm" onClick={() => void recoverSources()} disabled={loading || Boolean(operationInProgress)} aria-busy={operationInProgress === 'rescan'}>Rescan sources</Button>
+                <Button variant="secondary" size="sm" onClick={() => void refreshList()} disabled={loading || refreshing || Boolean(operationInProgress)} aria-busy={refreshing}>
+                    Refresh
                 </Button>
+                </div>
+                <p role="status" className="mt-1 min-h-5 text-right text-sm text-[var(--admin-text-muted)]">{refreshNotice}</p>
             </div>
 
             {error && <ErrorState message={error} className="mb-4" />}
@@ -306,7 +320,7 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
                             key={entry.key}
                             entry={entry}
                             activeSystemId={activeSystemId}
-                            operationInProgress={Boolean(operationInProgress)}
+                            operationInProgress={operationInProgress}
                             onRecheck={() => void recheckContent(entry.mod)}
                             onSaveContent={selections => saveContent(entry.mod, selections)}
                             onToggle={() => handleToggle(entry)}
@@ -346,7 +360,7 @@ export default function ModuleLifecycleControl({ onModulesLoaded }: {
 interface ModuleCardProps {
     entry: CardEntry;
     activeSystemId: string | null;
-    operationInProgress: boolean;
+    operationInProgress: string | null;
     onRecheck: () => void;
     onSaveContent: (selections: CompendiumCategorySelection[]) => Promise<void>;
     onToggle: () => void;
@@ -359,6 +373,8 @@ function ModuleCard({
     onToggle, onOpenDetail, onForget, onRecheck, onSaveContent,
 }: ModuleCardProps) {
     const { mod, cardSource, sourceEnabled, otherSourceEnabled, status, health } = entry;
+    const busy = Boolean(operationInProgress);
+    const toggling = operationInProgress === `toggle:${entry.key}`;
     const isLocal = cardSource === ModuleSourceCategory.Local;
     const isManaged = cardSource === ModuleSourceCategory.Managed;
     const blockedByOther = !sourceEnabled && otherSourceEnabled;
@@ -449,9 +465,9 @@ function ModuleCard({
 
                     {(!cardSource || cardSource === mod.activeSource) && mod.nativeRequirements && <NativePrerequisitesPanel
                         requirements={mod.nativeRequirements} supportedSystems={mod.supportedSystems} enabled={mod.enabled}
-                        content={mod.contentAvailability} onRecheck={onRecheck} busy={Boolean(operationInProgress)} />}
+                        content={mod.contentAvailability} onRecheck={onRecheck} busy={busy} rechecking={operationInProgress === `recheck:${mod.moduleId}`} />}
                     {(!cardSource || cardSource === mod.activeSource) && mod.contentSelections && <CompendiumSelectionPanel
-                        key={mod.contentSelections.revision} review={mod.contentSelections} onSave={onSaveContent} busy={operationInProgress} />}
+                        key={mod.contentSelections.revision} review={mod.contentSelections} onSave={onSaveContent} busy={busy} />}
 
                     {/* Health */}
                     {health && health.errorCount > 0 && (
@@ -468,7 +484,7 @@ function ModuleCard({
                 <div className="flex flex-col items-start gap-1 sm:ml-4 sm:items-end">
                     <div className="flex items-center gap-2">
                         {(isLocal || (cardSource === undefined && mod.activeSource === ModuleSourceCategory.Local)) && mod.localDirectoryPresent === false && (
-                            <Button variant="secondary" size="sm" disabled={operationInProgress} onClick={onForget}>Forget missing source</Button>
+                            <Button variant="secondary" size="sm" disabled={busy} aria-busy={operationInProgress === `forget:${mod.moduleId}`} onClick={onForget}>Forget missing source</Button>
                         )}
                         <button
                             onClick={onOpenDetail}
@@ -479,11 +495,12 @@ function ModuleCard({
 
                         <button
                             onClick={onToggle}
-                            disabled={operationInProgress || blockedByOther || ((isLocal || (cardSource === undefined && mod.activeSource === ModuleSourceCategory.Local)) && mod.localDirectoryPresent === false)}
+                            aria-busy={toggling}
+                            disabled={busy || blockedByOther || ((isLocal || (cardSource === undefined && mod.activeSource === ModuleSourceCategory.Local)) && mod.localDirectoryPresent === false)}
                             title={blockedByOther
                                 ? `Disable the ${isLocal ? 'Managed' : 'Local Dev'} version first`
                                 : undefined}
-                            className={`whitespace-nowrap rounded-lg px-4 py-2 font-semibold transition ${
+                            className={`min-w-32 whitespace-nowrap rounded-lg px-4 py-2 font-semibold transition ${
                                 sourceEnabled
                                     ? 'bg-[var(--admin-danger-button)] text-white hover:bg-[var(--admin-danger-button-strong)] disabled:bg-[var(--admin-danger-button-soft)]'
                                     : blockedByOther
@@ -491,7 +508,7 @@ function ModuleCard({
                                         : 'bg-[var(--admin-success)] text-white hover:bg-[var(--admin-success-strong)] disabled:bg-[var(--admin-success-soft)]'
                             }`}
                         >
-                            {operationInProgress ? 'Processing…' : sourceEnabled ? 'Disable' : 'Enable'}
+                            {toggling ? (sourceEnabled ? 'Disabling…' : 'Enabling…') : sourceEnabled ? 'Disable' : 'Enable'}
                         </button>
                     </div>
 

@@ -418,6 +418,10 @@ selected, no connected world, or another native system. Incompatible/error cards
 show source-specific validation messages directly. They do not display a generic
 "world check deferred" block. Detailed source evidence remains in Details; the
 active source retains actionable migration checks.
+Installed actions scope pending labels to the selected source/control. Other
+mutation controls remain disabled while an operation completes, without claiming
+they are processing. Refresh retains its label and reports successful list refresh
+in a persistent status message; automatic list reloads do not animate its label.
 The Installed panel and active source migration cards are disclosures: routine states
 start collapsed with a compact status summary; required, blocked, in-progress and
 recovery states start expanded. Administrators can toggle either with pointer or
