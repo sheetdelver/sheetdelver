@@ -14,14 +14,16 @@ storage directories retain their existing names. Legacy manifests remain support
 
 ## Contract baseline and compatibility
 
-The current released host is Core **0.22.3**. Its provided contracts are:
+The release baseline is Core **0.23.0**. ADR-0081's implemented branch changes
+are targeted for **0.24.0**; they are not supplied by the published 0.23.0 release.
+Repository application metadata remains at the baseline until release preparation.
 
-| Contract | Provided version |
-| --- | --- |
-| SDK | 3.9.0 |
-| `module-api` | 1.8.0 |
-| `ui-extension-api` | 3.7.0 |
-| `roll-engine-api` | 1.0.0 |
+| Contract | Core 0.23.0 baseline | ADR-0081 supporting host |
+| --- | --- | --- |
+| SDK | 3.8.0 | 3.9.0 |
+| `module-api` | 1.7.0 | 1.8.0 |
+| `ui-extension-api` | 3.6.0 | 3.7.0 |
+| `roll-engine-api` | 1.0.0 | 1.0.0 |
 
 Verify against [package.json](../package.json) and the canonical
 [contract constants](../src/shared/sdk/contractVersions.ts) when updating this guide.
@@ -115,6 +117,27 @@ branch.
 
 During local development, the module can use TypeScript and TSX source files directly. The platform discovers local modules from `<DATA_DIR>/local/modules/<moduleId>` and loads their manifest entries from `info.json`.
 
+## First-run data and content readiness
+
+Creating or installing an integration does not enable it. Enable it explicitly in
+Admin → Systems, then launch a supported world in Foundry. Core discovers users,
+loads source documents and hydrates declared packs through its existing connection
+and bootstrap owners. Do not instruct users to run a world import or add a second
+socket, browser client or bootstrap service to your integration.
+
+Declare native package dependencies separately from consumed packs. A provider
+being available does not ingest every pack it ships. Declare essential inputs and
+supplemental content deliberately; use supported categories when administrators
+may choose among compatible sources. Missing optional content must have a usable
+empty/fallback presentation, while unavailable required inputs retain normal gates.
+After recovery, invalidate module-owned prepared context through the documented
+lifecycle hook and read the current authorized SDK scope. Do not retain excluded
+rows or manually copy host selection preferences.
+
+Verify both a fresh instance without the imported-world cache and ordinary live
+recovery. Native user identity, authorization and session restoration are Core
+responsibilities, not system-specific import maps. See [content availability](MODULE_MANIFEST.md#declared-content-availability).
+
 ## Module Shape
 
 The scaffold creates the expected layout:
@@ -181,10 +204,8 @@ layout. Its SDK `SharedContentModal` export remains callable and renders
 nothing when that host is present, so existing module mounts do not duplicate
 the overlay. A module removing its mount must require the Core release that
 provides the host; older Core releases still depend on the module mount on
-sheet pages. Shadowdark and Mörk Borg retain their SDK mounts for those older
-Core versions. Core 0.16.0 first provided module-api 1.3; Shadowdark targets the
-user-approved Core 0.17.0 minimum and CI/release toolchain for this branch.
-Mörk Borg's Core 0.14.2 minimum is unchanged. Validate companion modules with
+sheet pages. A system's current minimum and retained compatibility mounts belong
+in its own manifest and authoring documentation. Validate companion modules with
 the pinned release and an isolated data directory, not only Core's root check:
 the root `data/` exclusion can omit module-only logic/tests from typechecking.
 
@@ -197,6 +218,8 @@ Do not import from SheetDelver internals such as `@shared/*`, `@client/*`, `@ser
 ```json
 {
   "id": "my-system",
+  "kind": "system",
+  "foundry": { "systems": [{ "id": "native-system" }] },
   "version": "0.1.0",
   "title": "My System",
   "manifest": {
@@ -205,8 +228,9 @@ Do not import from SheetDelver internals such as `@shared/*`, `@client/*`, `@ser
     "server": "module/server.ts"
   },
   "compatibility": {
+    "coreVersion": ">=0.24.0",
     "apiContracts": {
-      "module-api": ">=1.1.0 <2.0.0",
+      "module-api": ">=1.8.0 <2.0.0",
       "ui-extension-api": ">=3.0.0 <4.0.0",
       "roll-engine-api": ">=1.0.0 <2.0.0"
     }
@@ -217,7 +241,9 @@ Do not import from SheetDelver internals such as `@shared/*`, `@client/*`, `@ser
 }
 ```
 
-Keep `id` aligned with the Foundry system id. The manifest paths are relative to the module root.
+`id` identifies the SheetDelver integration; `foundry.systems` identifies the native
+system(s) it supports. They need not be identical. Manifest paths are relative to
+the integration root; directory names do not override manifest identity.
 
 The module `version` and API contract ranges describe different things.
 `version` is the module's own release. Each

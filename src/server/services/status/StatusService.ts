@@ -1,6 +1,5 @@
 import { getAdapter } from '@modules/registry/server';
 import { systemService } from '@server/services/world';
-import { SetupManager } from '@core/world/SetupManager';
 import { worldStateStore } from '@server/core/world/WorldStateStore';
 import { worldLifecycleStore } from '@server/core/world/WorldLifecycleStore';
 import { UserRole } from '@shared/constants';
@@ -186,9 +185,9 @@ export function createStatusService(deps: StatusServiceDeps) {
             initialized: !preparationFailed && worldWorkGate.isOpen() && deps.foundryUserConnections.isCacheReady(),
             maintenance: worldWorkGate.status(),
             runtimeToken: worldWorkGate.getServingToken(),
-            // During setup/offline states, SetupManager's disk cache may be the
-            // only known configured-world source, so keep the Store/disk fallback.
-            isConfigured: !!(worldStateStore.getCachedWorldData() || (await SetupManager.loadCache()).currentWorldId),
+            // Configuration describes the loaded Foundry endpoint, not the optional
+            // imported Setup-world list. Live readiness remains separately gated.
+            isConfigured: Boolean(deps.config.foundry.url),
             foundryCompatibility: foundryCompatibility ? { ...foundryCompatibility } : null,
             users: sanitizedUsers,
             system,

@@ -90,6 +90,13 @@ the authenticated user remains the message author.
 
 ## State Model
 
+Configuration and world readiness are separate. A configured Foundry endpoint
+sets `isConfigured`; Core publishes `initialized` only after accepted preparation.
+Missing legacy imported-world metadata must not show **Configuration Required**.
+A configured instance with Foundry in Setup shows the no-world state; a prepared
+world shows login or the authenticated dashboard. Maintenance and session checks
+retain priority and never derive authority from cached offline users.
+
 Module sheets may opt into SDK 2.3.0 / UI API 2.2.0 bottom-navigation clearance.
 Core measures only registered visible viewport-bottom bars and offsets its
 Tools, Chat, Players and player feedback above them. Hidden/unmounted/retired

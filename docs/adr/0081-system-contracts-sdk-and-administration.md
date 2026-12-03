@@ -906,3 +906,60 @@ success message after an explicit list refresh. No server or security contract
 changed. Local browser checks used held requests to inspect both toggle directions
 and refresh, restored the inactive integration's original state, and verified no
 Core restart, page errors or phone overflow. TypeScript and component lint pass.
+
+
+## Fresh-instance configuration and imported identity audit
+
+Operator review found a prepared live world reporting `connected: true` and
+`initialized: true` but `isConfigured: false`. The player page consequently showed
+Configuration Required. Status still consulted the imported-world cache even though
+normal bootstrap had fetched the world, eight users and all sixteen declared packs.
+The operator also confirmed installing/enabling community content in Foundry was
+automatically observed as present; manual recheck was not needed for that transition.
+Bestiary consumption remains an operator check, distinct from provider discovery.
+
+The importer did historically collect user IDs, names and roles along with world
+metadata. The current consumer audit distinguishes these owners:
+
+| Data / operation | Current owner and disposition |
+| --- | --- |
+| Core service-account ID | Live join probe in `CoreSocket`; full-GM verification remains. |
+| Player-name to ID | `FoundryUserIdentityResolver` reads current `UserStore`, then native discovery if needed. Imported IDs are not read. |
+| Live user/actor data | Accepted world snapshot and primary-document coordinator seed Stores; native events maintain them. |
+| Restored player session | Separate encrypted session store; current world and upstream user identity must match. |
+| Imported offline worlds/users | `SetupManager` still feeds Admin world listing/cache inspection and a legacy Store snapshot. Preserve these consumers and existing data. |
+| Configuration / readiness | Loaded Foundry endpoint sets `isConfigured`; readiness, compatibility, maintenance and authentication remain independently enforced. |
+
+Both status routes now use the same configuration indicator. The imported cache is
+not deleted or substituted for live authority. CLI utilities remain available for
+legacy offline inventory; neither is a normal setup/login step. The setup wizard
+no longer asks for a local Foundry directory: the parsed compatibility setting has
+no live consumer, and the offline import tool takes its path explicitly. No existing
+settings or cached records are rewritten by this change.
+
+Verification extends maintained status and login tests: empty import cache,
+configured-but-unprepared state, Setup/no-world, live login routing, missing endpoint,
+stale imported user IDs, live Store/native identity resolution, wrong identity and
+world-transition protection. The maintained session-restoration suite passes its
+world-mismatch/identity/revocation cases. A local anonymous browser reaches live
+user selection without an import or player login. Native credential restoration and
+world switching were not newly exercised by that browser check.
+
+Updated GETTING_STARTED, CONTRIBUTING, CONFIGURATION, MODULE_AUTHORING,
+MODULE_MANIFEST, API, UI, architecture and the concise README entry. Authoring now
+separates the verified 0.23.0 release baseline (SDK3.8/API1.7/UI3.6) from implemented
+0.24.0-targeted contracts (SDK3.9/API1.8/UI3.7; roll1.0 unchanged), corrects native vs
+integration identity examples, and removes obsolete module-specific floor claims.
+RELEASING remains version-neutral and unchanged. Historical ADR import decisions
+remain historical; deleting/replacing the legacy inventory tools is not selected.
+
+
+The follow-up offline-inventory audit found that the installed Foundry14.371
+`SetupView` socket handler (`getSetupData`) refuses inventory while a world is
+running and checks Setup administrator authority when protected by an admin
+password. Its active-world join/status handlers do not enumerate installed worlds.
+Replacing offline import therefore needs an explicit local-filesystem inventory
+or separately authorized Setup-session design; it cannot be inferred from a world
+GM connection. Retain the tools and cached records until those Admin consumers and
+remote-deployment constraints are addressed. No new Setup credentials, transport,
+filesystem scan or package deletion is part of this change.

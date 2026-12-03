@@ -37,7 +37,37 @@ not raised to match Core's service account.
     ```bash
     npm run dev
     ```
-    Open [http://localhost:3000](http://localhost:3000) in your browser.
+    Open the application URL printed by the manager, then use the configured Admin origin to enable your integration. Do not assume the port from another checkout.
+
+### Live setup and system integration review
+
+Use a separate data directory and local Foundry endpoint for development; the
+root configuration may point to production. Core starts discovery without a
+browser, imports no offline world database during setup, and seeds live Stores
+before serving player requests. The configured full-GM service account and
+ordinary player sessions remain separate. Test a fresh data directory as well as
+warm-cache recovery; a seeded legacy world list can hide startup regressions.
+
+Integrations are explicitly enabled in Admin → Systems. Their manifest declares
+native systems, required/optional Foundry modules and the finite content packs
+Core may read. Only a matching enabled integration serves the active world;
+unrelated lifecycle changes update inventory without restarting world services.
+Package installation and activation in Foundry can reload the world, after which
+normal recovery observes new content. Missing optional providers degrade only the
+relevant supplemental content. Admin selections are world/integration-scoped;
+modules consume the current SDK readers, not their own copies of host preferences.
+
+Review contracts and examples in [Module Authoring](MODULE_AUTHORING.md),
+[Module Manifest](MODULE_MANIFEST.md) and [UI](UI.md). This branch's SDK changes
+include optional dashboard status, direct/awaited rich-text editing, explicit
+effect IDs, stored world-clock snapshots and linked dice stages. Their individual
+contracts and compatibility floors are documented in those guides and [API](API.md).
+Do not infer timer automation or complete Foundry dependency graphs from these APIs.
+
+Before publication, verify the release baseline against the contract constants,
+run the owning module's checks against the supporting Core version, and update
+public guides in the same change. A temporary candidate version used for local
+review is not a published release or permission to lower requirements.
 
 ### Clean-checkout configuration generation
 
@@ -106,13 +136,13 @@ for coverage limits.
 
 SheetDelver follows a **Decoupled Core/Shell** architecture to ensure stability and separation of concerns.
 
-- `src/core`: The **Engine**. Contains headless Foundry logic, socket maintenance, and system registries.
+- `src/server/core`: Server-only Foundry transports, world/document Stores and cache primitives.
 - `src/shared`: Common TypeScript **Interfaces and Types** shared between backend and frontend.
 - `src/server`: The **Core Service**. Express API that wraps the Core logic and provides REST endpoints (App API and Admin API).
 - `src/app`: The **Frontend Shell**. Next.js application containing the UI. API requests are forwarded to the Core Service via Next.js rewrite rules.
-  - `ui/`: React components and hooks.
+- `src/client`: Browser UI, contexts and hooks; no server transports or Node imports.
 - `src/modules`: Module registry, lifecycle, distribution, and loading infrastructure.
-- `src/scripts/tools`: **Admin Tools**. Scripts for world management and direct imports.
+- `src/scripts/tools`: Local development, packaging and administrative maintenance tools; not the runtime bootstrap path.
 - `src/scripts`: Tooling, build scripts, and the unified startup manager.
 - `src/tests`: Automated unit and integration tests.
 
@@ -243,7 +273,9 @@ For details on implementing module APIs, see [docs/API.md](API.md).
 
 SheetDelver uses a persistent cache to store metadata and improve resolution reliability.
 
-*   **Setup Scraper Cache**: Discovery data for worlds and users is stored in `.sheet-delver/cache.json`.
+*   **Live World and Users**: The native world snapshot seeds `WorldStateStore` and `UserStore`. Core resolves its service account from the live join probe before seeding; player identities resolve through `UserStore` or a fresh discovery probe. No imported user map is required.
+*   **Legacy Imported World List**: `SetupManager` retains offline world/user metadata under the configured persistent cache (`core/worlds`). Admin world listing and cache inspection still read it. It is not current user authority, world readiness, or application configuration. Preserve these consumers before deleting the importer or cache.
+*   **Session Credentials**: Player session restoration uses the separate encrypted Foundry session store, validates the current world, and verifies the upstream user ID. Never replace these records with imported user metadata.
 *   **Compendium Pack Rows**: Module-declared packs are indexed or hydrated locally before module initialization. Hydrated pack rows are the normal source for compendium `fetchByUuid` reads.
 *   **Primary Documents**: Long-lived Foundry primary document caches live under `src/server/core/documents/primary/`. Actor caching is implemented by `ActorStore` and seeded by `seedDocumentCache()` during bootstrap. New primary document types should follow that structure instead of adding one-off socket-local caches.
 *   **Prepared Actors**: `PreparedActorStore` is a derived, revisioned read model. Source authorization and writes remain in `ActorStore`; routes consume prepared data only after source visibility checks.

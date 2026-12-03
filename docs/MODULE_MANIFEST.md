@@ -30,7 +30,10 @@ SDK **3.9.0 / module-api 1.8.0** adds explicit system declarations:
       "optional": [{ "id": "art-provider", "purpose": "Additional portraits", "referenceURL": "https://example.org/art" }]
     }
   },
-  "compatibility": { "apiContracts": { "module-api": ">=1.8.0 <2.0.0" } }
+  "compatibility": {
+    "coreVersion": ">=0.24.0",
+    "apiContracts": { "module-api": ">=1.8.0 <2.0.0" }
+  }
 }
 ```
 
@@ -61,6 +64,10 @@ packs are ingested merely because a provider is declared.
 One enabled integration may own a native system. Enable preflight reports overlap;
 ambiguous persisted state uses Core fallback rather than choosing the first entry.
 Native prerequisites do not auto-enable integrations or install native packages.
+Activation uses live Foundry data; imported offline world/user metadata is not a
+prerequisite. Core seeds user identity and document Stores, hydrates declared
+content and invokes the adapter through the existing bootstrap owner. Authoring
+must not add a parallel importer or native transport to perform that work.
 New declarations require an explicit module-api lower bound of **1.8.0** or later
 so older hosts reject the package instead of ignoring its prerequisites. Other
 optional SDK features do not require this floor on unchanged legacy manifests.

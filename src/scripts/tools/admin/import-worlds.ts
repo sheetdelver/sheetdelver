@@ -61,7 +61,7 @@ async function main() {
         if (cacheUpdates.length > 0) {
             if (cacheUpdates.length === 1) {
                 // A one-world import is unambiguous and must establish the
-                // configured world used by status and the login surface.
+                // selected entry for the legacy Admin imported-world listing.
                 await SetupManager.saveCache(cacheUpdates[0], true);
             } else {
                 await SetupManager.saveBatchCache(cacheUpdates);
@@ -76,7 +76,7 @@ async function main() {
             }
 
             logger.info(`\n\x1b[32mSuccessfully imported ${cacheUpdates.length}/${worlds.length} worlds.\x1b[0m`);
-            logger.info(`\x1b[33mCache updated. Application will hot-reload if running.\x1b[0m\n`);
+            logger.info(`\x1b[33mLegacy Admin world snapshot updated. Live login and world preparation do not use this import.\x1b[0m\n`);
         } else {
             logger.info('\n\x1b[31mNo worlds were successfully imported.\x1b[0m\n');
             process.exit(1);

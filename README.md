@@ -30,8 +30,8 @@ Requires **Node.js 22.12+**, **Foundry VTT generation 13 or 14**, and a dedicate
 Foundry **Gamemaster** service account. Individual modules may support a narrower
 Foundry/system version range. Players use their own Foundry accounts.
 
-Follow the [setup and deployment guide](docs/GETTING_STARTED.md), then install the
-module for your system. Configuration and credentials stay in your local deployment.
+Follow the [setup and deployment guide](docs/GETTING_STARTED.md), then install
+and enable the integration for your system. Core discovers the active world automatically. Configuration and credentials stay in your local deployment.
 
 - [Configuration reference](docs/CONFIGURATION.md)
 - [Security and recovery](docs/SECURITY_OPERATIONS.md)

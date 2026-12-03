@@ -79,6 +79,12 @@ not converted to internal errors.
 
 ## Session And Status
 
+### `GET /api/config/setup-status`
+
+Public. Returns `{ "isConfigured": boolean }` from the same configuration indicator
+as `/api/status`. An empty legacy import cache does not make a configured instance
+unconfigured. This flag alone does not authorize world requests or establish readiness.
+
 ### `GET /api/status`
 
 Auth: try-auth.
@@ -89,7 +95,9 @@ eligibility only. It omits user/world identifiers, roles, actor links, avatars,
 Foundry URL, private world content, and debug configuration.
 
 Authenticated callers receive connection, world, current-user, and readiness
-status. `initialized: true` means world bootstrap has completed, including
+status. `isConfigured` reports whether the loaded configuration provides a Foundry
+endpoint; it does not inspect imported world metadata or establish authentication.
+`initialized: true` means world bootstrap has completed, including
 module discovery, compendium indexing/hydration, and primary document cache
 seeding.
 During startup, `isAuthenticated: false` on this status response is not proof
@@ -903,11 +911,13 @@ gates. Returns Core Service and world status with `Cache-Control: no-store`.
 
 ### `GET /admin/worlds`
 
-Requires an authenticated Admin session. Returns available worlds; `no-store`.
+Requires an authenticated Admin session. Returns the selected entry from the legacy imported-world snapshot when present; `no-store`. It is not live discovery of all installed Foundry worlds. An empty list does not mean the current world is unconfigured.
 
 ### `GET /admin/cache`
 
-Requires an authenticated Admin session. Returns cache diagnostics; `no-store`.
+Requires an authenticated Admin session. Returns the retained legacy imported-world snapshot; `no-store`. It is not an
+inventory of live primary-document or compendium Stores and is not used to decide
+whether players can log in. An empty result is normal on a fresh instance.
 
 Availability for login/setup remains on `/admin/auth/status`, not these
 operational endpoints.

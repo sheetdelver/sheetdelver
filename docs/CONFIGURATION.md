@@ -77,7 +77,7 @@ and firewall policy.
 | `foundry.username` | Operationally required | Foundry service-account name used by Core; configure this user as full **Gamemaster** in each world (see role policy below). Accepts inline, `{ env }`, or `{ file }`; `FOUNDRY_USERNAME` directly overrides it. |
 | `foundry.password` | Conditional | Service-account password. Omit only when that Foundry user has no password. Accepts inline, `{ env }`, or `{ file }`; `FOUNDRY_PASSWORD` directly overrides it. |
 | `foundry.userId` | Optional compatibility field | Normally omit. Core resolves the service-account document ID from the configured username. |
-| `foundry.foundryDataDirectory` | Optional | Local Foundry data path used by administrative import tooling when both applications can access the same filesystem. |
+| `foundry.foundryDataDirectory` | Legacy compatibility field | Parsed for existing configurations; live bootstrap does not read it. The retained offline import CLI takes its path explicitly. Do not set it for normal setup. |
 | `foundry.allow-live-compendium-uuid-fallback` | Optional; default `false` | Diagnostic fallback for unresolved compendium UUIDs. Keep disabled so missing declarations are visible. Override with `APP_ALLOW_LIVE_COMPENDIUM_UUID_FALLBACK`. |
 
 `FOUNDRY_HOST`, `FOUNDRY_PORT`, and `FOUNDRY_PROTOCOL` override their
@@ -330,6 +330,11 @@ No existing world cache is required. A fresh data directory starts with an empty
 world list; Core discovers the live world and prepares its runtime through the
 normal connection flow. The optional imported Setup-world list is separate from
 live runtime state. Setup configures the instance, not a required cache.
+`isConfigured` describes the loaded Foundry endpoint; `initialized` separately
+reports successful world preparation. An absent imported-world list cannot send
+players back to configuration after a live world is ready. Imported user IDs are
+not used for player login or session restoration. Runtime document/compendium
+caches and encrypted session storage retain their existing responsibilities.
 
 Core starts monitoring Foundry at service startup, including when Foundry is in
 Setup and no SheetDelver browser is open. Setup status is checked every five

@@ -136,7 +136,11 @@ without duplicating validation or changing maintenance admission (CR64-28).
 Process startup does not require a cached world snapshot. `SetupManager` treats
 an absent cache as an empty world list; Core's independent transport controller
 discovers Foundry and initiates the existing bootstrap owner. Cache presence is
-neither a startup prerequisite nor evidence of live readiness.
+neither a startup prerequisite nor evidence of live readiness. `isConfigured` is
+derived from the loaded endpoint configuration, including on the public setup-status
+route. Imported world metadata cannot override live status or gate the login UI.
+The imported cache remains a legacy Admin listing/inspection input; the encrypted
+session store and runtime primary/compendium caches are separate.
 
 `SystemService.bootstrap()` blocks world readiness on the data the platform needs before serving user workflows:
 
@@ -392,7 +396,7 @@ See `docs/MODULE_MANIFEST.md` for the full module authoring reference.
 
 ### 6.2 Authentication & Handshake
 1.  Frontend POST `/api/login`.
-2.  Backend resolves the Foundry user id, creates a `ClientSocket` transport through `FoundryUserConnectionService`, and reads the upstream version from Foundry `/api/status`.
+2.  Backend resolves the player ID from the current `UserStore`, falling back to native user discovery, then creates a `ClientSocket` through `FoundryUserConnectionService`. Core resolves its own service-account ID directly from the live join probe before bootstrap. Neither path reads imported-world user IDs.
 3.  `SocketBase` retains the generation 13 and early-generation-14 `userid` login contract, while generation 14 build 366+ sends `username` plus `userId`.
 4.  After Foundry accepts the login, Core sets an opaque HttpOnly player-session cookie. Restored sessions reconnect with the encrypted upstream cookie and do not repeat `/join`.
 5.  `FoundryContext` transitions to `'authenticating'` until the next status poll confirms the specific socket session is ready.
