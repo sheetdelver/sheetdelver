@@ -1,10 +1,8 @@
 # Releases
 
-## Unreleased
-
+## 0.24.0
 - Resolve derived compendium identities
 - Support native status artwork
-
 - Reset cross-world player routes
 - Remove import-dependent login gate
 - Clarify live setup ownership
