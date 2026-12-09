@@ -445,3 +445,36 @@ acceptance, remote CI and release. None were performed or inferred from these
 fixtures. Existing legacy sheet/initiative consumers need not migrate. Counted
 CoC7 pools and other system mechanics remain module work; D&D refinements and
 unselected Admin/importer/scene/clock work retain their prior disposition.
+
+### Existing-system visual review — December 9, 2026
+
+After accepting the live CoC7 pilot's appearance, the operator requested existing
+system visual regression before PR preparation. The following additional checks
+use actual module UI and current Core, with isolated data and controlled requests:
+
+- D&D's maintained responsive workflow passed all nine cases at 390/820/1440px.
+  Its sheet, themed manual roller, rest and appearance captures were inspected.
+  This harness uses SDK testing providers; it does not establish complete host
+  navigation or native roll acceptance.
+- Mörk Borg's current 1.1.0 source was packaged in isolation and exercised with
+  actual Core confirmation, editor, HUD and shared-content components. All 26
+  cases passed after the temporary test copy accounted for intentional initial
+  Cancel focus instead of Close. Keyboard containment, Escape, return focus and
+  no-write cancellation were retained. Sheet and custom roll captures preserve
+  its yellow/black/pink presentation across light/dark and 360–1920px widths.
+  The owning repository's older focus assertion has not been modified.
+- Shadowdark's actual paper/tabbed sheet and shared Core roller were rendered
+  with its existing prepared-actor fixture. Manual input, saved visibility,
+  keyboard containment and focus return passed at 390/1440px in light/dark.
+  Paper sheet, desktop roller and phone manual-entry captures were pixel-identical
+  against the same fixture using released Core `86a4151b` dialog implementations.
+  The module still owns its callback mapping and transport.
+
+No module source, runtime floor, live actor or user configuration was changed.
+These are rendered integration checks, not live world or installed-host acceptance.
+The operator freed the local player account and authorized sandbox world switches,
+but returning to Setup requires an unavailable administrator password. Live D&D,
+Shadowdark and Mörk Borg world checks remain pending operator switching; PR
+preparation stays paused for that gate. Public authoring/UI guidance now states
+the confirmation's initial Cancel focus explicitly. Application and contract
+versions remain as recorded above.

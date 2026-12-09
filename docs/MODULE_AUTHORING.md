@@ -252,7 +252,9 @@ return <>
 
 Shared confirmation and both legacy rollers await returned promises, disable
 controls/dismissal while pending, reject duplicate submissions and show a safe
-inline error on rejection. Return the actual persistence/roll promise; starting
+inline error on rejection. Confirmations initially focus Cancel; keyboard tests
+should verify containment and return focus rather than expect initial Close focus.
+Return the actual persistence/roll promise; starting
 background work and returning `void` cannot convey completion or failure. The
 caller still owns closing, including after success. Existing synchronous callbacks
 and roll payloads remain supported. Rejections preserve inputs; there is no retry
