@@ -1,6 +1,6 @@
 # Releases
 
-## Unreleased
+## 0.25.0
 - Reconcile shared component contracts
 - Preserve shared dialog themes
 - Support system-configured roll inputs
