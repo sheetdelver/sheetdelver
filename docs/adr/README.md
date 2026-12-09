@@ -1,14 +1,15 @@
 # Core decision and completion index
 
-## Current planning — December 9, 2026
+## Current closeout — December 9, 2026
 
 Core 0.24.0 is the verified local release baseline (`v0.24.0`, `86a4151b`).
 [ADR-0082: Shared system UI contracts](0082-shared-system-ui-contracts.md) is
-Accepted: C1 types, C2 scoped dialogs and C3 configured roll inputs/submission
-handling are implemented on the unreleased supporting branch (SDK 3.10 / UI 3.8).
-C4 isolated CoC7 pilot and existing-system compatibility checks pass. C5 closeout
-remains, with operator acceptance and publication recorded separately.
-Core application metadata and existing module requirements are unchanged.
+Completed for selected implementation and isolated validation (C0–C5), unreleased.
+SDK3.9→3.10 and UI3.7→3.8 add scoped dialogs and configurable roll inputs while
+preserving legacy contracts. Core application metadata and existing module
+requirements are unchanged. Operator review, remote CI and publication remain
+separate. The isolated CoC7 pilot needs a published supporting build toolchain
+before integration/publication; its optional runtime fallback retains older floors.
 
 ## Historical disposition — December 2, 2026
 

@@ -18,6 +18,12 @@ The published release baseline is Core **0.24.0**. ADR-0082's supporting branch
 reconciles shared UI types; its contract versions below are **unreleased**.
 Application metadata remains at 0.24.0 until separately authorized release preparation.
 
+An optional runtime fallback does not make new exported types available to an old
+compiler toolchain. Build an adopting module against an SDK containing its imports,
+then test the packaged fallback against the intended older host. Pin CI/release to
+a published supporting Core tag before publishing the module; its runtime floor
+can remain lower when the fallback is verified. Keep these two decisions separate.
+
 | Contract | Core 0.24.0 baseline | ADR-0082 supporting host (unreleased) |
 | --- | --- | --- |
 | SDK | 3.9.0 | 3.10.0 |

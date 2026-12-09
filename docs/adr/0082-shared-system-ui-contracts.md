@@ -1,6 +1,6 @@
 # ADR-0082: Shared system UI contracts
 
-**Status:** Accepted — C1–C4 implemented on the supporting branch; unreleased
+**Status:** Completed — selected implementation and isolated validation; operator review and publication remain separate
 **Date:** 2026-12-08
 **Scope:** Core SDK shared dialogs, roll input presentation, styling and authoring guidance
 **Baseline:** Core 0.24.0; SDK 3.9.0, module-api 1.8.0, ui-extension-api 3.7.0, roll-engine-api 1.0.0
@@ -390,3 +390,58 @@ pins deliberately remain published Core0.24 until a supporting Core release can
 be selected; integration/publication of the pilot therefore remains separate.
 Do not raise unrelated runtime floors or advertise this source branch as releasable
 with its old build toolchain. Core application metadata remains0.24.0.
+
+
+### C5 — implementation closeout, December 9, 2026
+
+C0–C5's selected implementation is complete on `feat/shared-system-ui-contracts`.
+Core checkpoints: `03880011` (C0–C2), `e59dc7b5` (C3), `bf95f111` (C4).
+The isolated CoC7 pilot is `7c9d3eb` on `feat/shared-roll-input-pilot` in its owning
+repository. No existing module checkout was switched or edited. No remote writes,
+application version bump, release tag or publication is part of this closeout.
+
+Validation passed:
+
+- Full Core unit suite, full offline integration suite, full ESLint and TypeScript.
+  The final native-control token addition also passes focused client/SDK tests,
+  typing/lint and the final isolated production build. Dependencies were copied
+  into the build workspace because Turbopack disallows an external dependency
+  symlink; this changed no dependency versions or application configuration.
+- C2/C3 shared-dialog/configured-form viewport/appearance matrices, existing G8
+  roller tests and settings lifecycle/scroll regression fixtures; C4 actual CoC7
+  dossier fixture with the final opening guard. Captures are development evidence,
+  not public documentation screenshots or native gameplay acceptance.
+- Current-source existing-system compatibility checks, CoC7's four source suites,
+  49 release-tool tests, module compliance including typing/bundling, and candidate
+  packaging. The archive contains scoped CSS and guarded optional SDK usage.
+- ADR metadata, whitespace and relative Markdown file-target checks. Public
+  CONTRIBUTING, MODULE_AUTHORING, MODULE_MANIFEST, API, UI, architecture and SDK
+  theme reference were checked against actual exports and contract constants.
+  Authoring/manifest guides distinguish build SDK imports from runtime floors.
+  No new endpoints or manifest schema needed documentation changes. README and
+  RELEASING retain their existing entry links and version-neutral procedure;
+  no public screenshot embeds were changed or left pending.
+
+A separate source-review pass checked the new trust/lifecycle boundaries: labels
+render as text; fields, manual totals and preference modes are bounded; token
+mapping accepts only known properties with URL/declaration rejection and strict
+native-control scheme values. There is no executable form schema, system-name
+switch, new network path, authorization bypass or auto-retry. Submitted callbacks
+retain caller/server authority; the UI gate is not an authorization mechanism.
+Retirement and rejected/duplicate submissions have targeted regression evidence.
+This is a source/isolated-test review, not an external security audit.
+
+Release baseline → final contracts: **SDK3.9.0 →3.10.0**, **UI3.7.0 →3.8.0**;
+module-api stays1.8.0 and roll-engine-api stays1.0.0. Core application metadata
+stays0.24.0. The intended application release number is still an owner decision;
+a minor release fits these additive public capabilities. Publish supporting Core
+before selecting its released toolchain for the pilot. Do not pre-bump module
+versions or unrelated runtime floors. The pilot's existing CI pin cannot compile
+its new types; integration and publication wait for that explicit toolchain update.
+
+Remaining review/publication activities are separate from implemented scope:
+operator visual review, optional live Foundry roll acceptance, installed-archive
+acceptance, remote CI and release. None were performed or inferred from these
+fixtures. Existing legacy sheet/initiative consumers need not migrate. Counted
+CoC7 pools and other system mechanics remain module work; D&D refinements and
+unselected Admin/importer/scene/clock work retain their prior disposition.

@@ -183,7 +183,7 @@ The registry (`src/modules/registry/core/server.ts`) scans these directories at 
 *   **Adapter contract**: Extend `BaseSystemAdapter` from `@sheet-delver/sdk`. Override only the methods you need — defaults are provided for everything.
 *   **Prepared Actors**: Put deterministic, user-invariant Actor rules in `prepareActorData(actor, context)`. Preload stable dependencies in `initialize(runtime)`; never perform request/session work during shared preparation.
 *   **Context injection**: The platform wraps every module component in `SDKProvider`, which injects contexts and shared components via `useSDK()` and `useSDKComponents()` from `@sheet-delver/sdk/react`.
-*   **Shared components**: Access platform UI components (`PageHeader`, `LoadingModal`, `RollDialog`, `ConfirmationModal`, `RichTextEditor`) via `useSDKComponents()` — do not import them from `@client/ui/components/` directly. `SharedContentModal` is a compatibility shim; Core's persistent layout owns the overlay.
+*   **Shared components**: Access platform UI components (`PageHeader`, `LoadingModal`, `RollDialog`, `ConfirmationModal`, `RichTextEditor`, plus optional `Dialog`/`ConfiguredRollDialog`) via `useSDKComponents()` — do not import them from `@client/ui/components/` directly. `SharedContentModal` is a compatibility shim; Core's persistent layout owns the overlay.
 
 All injected shared components use their exported SDK prop contracts; changes to
 the implementation must keep the public interfaces and mock host aligned. The
@@ -202,7 +202,7 @@ guard; do not add automatic retries or another roll transport. Reuse `useModalFo
 and the body-scroll lock rather than adding another focus manager. The native
 dialog stays in its owning DOM scope; no body portal or global theme mutation is
 needed. Preserve the player boundary's interaction gate and server authorization.
-Keep rules in the system. Run the isolated `shared-dialogs.browser.mjs` fixture
+Keep rules in the system. Run the isolated `shared-dialogs.browser.mjs`,
 `configured-roll.browser.mjs`, and existing roller/settings regressions for shared dialog changes; they use
 controlled providers, not a live Core or Foundry connection.
 
