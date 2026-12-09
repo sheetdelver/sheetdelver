@@ -2,13 +2,14 @@
 
 import React, { useMemo, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { SDKContext, SDKComponentsContext, type SDKContextValue } from '@shared/sdk/react';
+import { SDKContext, SDKComponentsContext, type SDKComponentsValue, type SDKContextValue } from '@shared/sdk/react';
 import { useFoundry } from '@client/ui/context/FoundryContext';
 import { useRealtime } from '@client/ui/context/RealtimeContext';
 import { useUI } from '@client/ui/context/UIContext';
 import { useConfig } from '@client/ui/context/ConfigContext';
 import { useNotifications } from '@client/ui/components/NotificationSystem';
 import PageHeader from '@client/ui/components/PageHeader';
+import Dialog from '@client/ui/components/Dialog';
 import LoadingModal from '@client/ui/components/LoadingModal';
 import RollDialog from '@client/ui/components/RollDialog';
 import { ConfirmationModal } from '@client/ui/components/ConfirmationModal';
@@ -203,7 +204,8 @@ export function SDKProvider({ children, moduleId }: { children: React.ReactNode;
 
     // Components are stable references — useMemo avoids recreating the object
     // on every render while keeping the actual components as singletons.
-    const components = useMemo(() => ({
+    const components = useMemo<SDKComponentsValue>(() => ({
+        Dialog,
         LoadingModal,
         RollDialog,
         ConfirmationModal,

@@ -10,7 +10,7 @@
 import { createElement } from 'react';
 import { SdkError } from './errors';
 import { requestedEffectId } from './effectCreation';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type {
     ModuleRequestRuntime,
     DocumentStore,
@@ -304,14 +304,13 @@ export function createMockSdkContext(opts: MockSdkContextOptions = {}): SDKConte
     };
 }
 
-const passthrough: ComponentType<{ children?: ReactNode }> = ({ children }) => createElement('div', null, children ?? null);
-
-/** Stub platform components so module UI that reads `useSDKComponents()` can render. */
+/** Presentation stubs, not interaction simulators. Override components to test actions. */
 export function createMockSdkComponents(): SDKComponentsValue {
     return {
-        LoadingModal: () => createElement('div', { 'data-mock': 'LoadingModal' }),
-        RollDialog: passthrough,
-        ConfirmationModal: passthrough,
+        Dialog: ({ isOpen, title, children, footer }) => isOpen ? createElement('div', { 'data-mock': 'Dialog', 'aria-label': title }, children, footer) : null,
+        LoadingModal: ({ visible = true }) => visible ? createElement('div', { 'data-mock': 'LoadingModal' }) : null,
+        RollDialog: ({ isOpen }) => isOpen ? createElement('div', { 'data-mock': 'RollDialog' }) : null,
+        ConfirmationModal: ({ isOpen }) => isOpen ? createElement('div', { 'data-mock': 'ConfirmationModal' }) : null,
         RichTextEditor: () => null,
         SharedContentModal: () => null,
         PageHeader: ({ heading, context, onBack }) => createElement('div', { 'data-mock': 'PageHeader' },

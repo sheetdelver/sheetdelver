@@ -52,7 +52,8 @@ export type {
     DocumentChangeAction,
 } from './events';
 
-// Platform-provided component + hook prop interfaces (documentation surface).
+// Platform-provided component + hook prop interfaces (checked injection contracts).
+export type { DialogProps, DialogTokens } from './dialog';
 export type {
     LoadingModalProps,
     RollDialogProps,
@@ -61,6 +62,7 @@ export type {
     SheetRollDialogProps,
     ConfirmationModalProps,
     SharedContentModalProps,
+    SharedContentModalMountProps,
     RichTextEditorProps,
     RichTextTheme,
     UseFoundry,

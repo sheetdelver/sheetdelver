@@ -9,7 +9,7 @@ import { useModalFocus } from '../hooks/useModalFocus';
 /** Shared Core initiative presentation; no formula edits or transport access. */
 export default function InitiativeRollDialog({ isOpen, title, combatantName, formula, source,
     rollAvailable, advantageAvailable, manualAvailable, audience, onConfirm, onClose,
-    theme, explicitNormal = false }: InitiativeRollModalProps & { explicitNormal?: boolean }) {
+    theme, tokens, explicitNormal = false }: InitiativeRollModalProps & { explicitNormal?: boolean }) {
     const [manual, setManual] = useState(false);
     const [total, setTotal] = useState('');
     const dialogRef = useRef<HTMLDivElement>(null);
@@ -25,7 +25,7 @@ export default function InitiativeRollDialog({ isOpen, title, combatantName, for
     const numeric = total.trim() ? Number(total) : Number.NaN;
     const canSubmitManual = manualAvailable && Number.isFinite(numeric);
     const t = resolveRollDialogTheme(theme);
-    return <RollDialogFrame title={title} subtitle={combatantName} theme={theme}
+    return <RollDialogFrame title={title} subtitle={combatantName} theme={theme} tokens={tokens}
         onClose={onClose} dialogRef={dialogRef} layer={210} closeLabel="Close initiative dialog"
         footer={<div className="flex flex-col gap-3">
             {manualAvailable && <button type="button" aria-expanded={manual}

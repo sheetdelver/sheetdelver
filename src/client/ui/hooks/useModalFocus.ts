@@ -1,23 +1,34 @@
 'use client';
 
-import { useEffect, useRef, type RefObject } from 'react';
+import { useContext, useEffect, useRef, type RefObject } from 'react';
 import { acquireBodyScrollLock } from './bodyScrollLock';
+import { DialogInteractionContext } from '../components/dialogEnvironment';
 
 const activeDialogs: HTMLElement[] = [];
 
 /** Core dialog keyboard/focus convention, shared by image and journal overlays. */
-export function useModalFocus(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void) {
+export function useModalFocus(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void,
+    options?: { nativeDialogRef?: RefObject<HTMLDialogElement | null>; initialFocusRef?: RefObject<HTMLElement | null> }) {
+    const interactive = useContext(DialogInteractionContext);
+    const nativeDialogRef = options?.nativeDialogRef;
+    const initialFocusRef = options?.initialFocusRef;
     const closeRef = useRef(onClose);
     useEffect(() => { closeRef.current = onClose; }, [onClose]);
     useEffect(() => {
-        if (!open || !ref.current) return;
+        if (!open || !interactive || !ref.current) return;
         const dialog = ref.current;
         const previous = document.activeElement;
+        const nativeDialog = nativeDialogRef?.current;
+        nativeDialog?.showModal();
         const releaseScrollLock = acquireBodyScrollLock();
         // Child effects may enter first when an entire nested tree mounts.
         const descendant = activeDialogs.findIndex(other => dialog.contains(other));
         activeDialogs.splice(descendant < 0 ? activeDialogs.length : descendant, 0, dialog);
-        if (activeDialogs.at(-1) === dialog) dialog.focus();
+        if (activeDialogs.at(-1) === dialog) {
+            const initial = initialFocusRef?.current;
+            if (initial && dialog.contains(initial)) initial.focus();
+            else dialog.focus();
+        }
         const keydown = (event: KeyboardEvent) => {
             if (activeDialogs.at(-1) !== dialog) return;
             if (event.key === 'Escape') {
@@ -27,7 +38,7 @@ export function useModalFocus(ref: RefObject<HTMLElement | null>, open: boolean,
             } else if (event.key === 'Tab') {
                 const controls = Array.from(dialog.querySelectorAll<HTMLElement>(
                     'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
-                )).filter(element => element.getClientRects().length > 0);
+                )).filter(element => element.getClientRects().length > 0 && !element.closest('[inert]'));
                 const first = controls[0], last = controls[controls.length - 1];
                 if (!first) { event.preventDefault(); dialog.focus(); }
                 else if (!dialog.contains(document.activeElement) || document.activeElement === dialog) {
@@ -48,7 +59,8 @@ export function useModalFocus(ref: RefObject<HTMLElement | null>, open: boolean,
             const index = activeDialogs.indexOf(dialog);
             if (index >= 0) activeDialogs.splice(index, 1);
             releaseScrollLock();
-            if (wasTop && previous instanceof HTMLElement && previous.isConnected) previous.focus();
+            nativeDialog?.close();
+            if (wasTop && previous instanceof HTMLElement && previous.isConnected && !previous.closest('[inert]')) previous.focus();
         };
-    }, [ref, open]);
+    }, [ref, open, interactive, nativeDialogRef, initialFocusRef]);
 }

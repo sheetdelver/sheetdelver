@@ -183,7 +183,25 @@ The registry (`src/modules/registry/core/server.ts`) scans these directories at 
 *   **Adapter contract**: Extend `BaseSystemAdapter` from `@sheet-delver/sdk`. Override only the methods you need — defaults are provided for everything.
 *   **Prepared Actors**: Put deterministic, user-invariant Actor rules in `prepareActorData(actor, context)`. Preload stable dependencies in `initialize(runtime)`; never perform request/session work during shared preparation.
 *   **Context injection**: The platform wraps every module component in `SDKProvider`, which injects contexts and shared components via `useSDK()` and `useSDKComponents()` from `@sheet-delver/sdk/react`.
-*   **Shared components**: Access platform UI components (`LoadingModal`, `RollDialog`, `ConfirmationModal`, `RichTextEditor`, `SharedContentModal`) via `useSDKComponents()` — do not import them from `@client/ui/components/` directly.
+*   **Shared components**: Access platform UI components (`PageHeader`, `LoadingModal`, `RollDialog`, `ConfirmationModal`, `RichTextEditor`) via `useSDKComponents()` — do not import them from `@client/ui/components/` directly. `SharedContentModal` is a compatibility shim; Core's persistent layout owns the overlay.
+
+All injected shared components use their exported SDK prop contracts; changes to
+the implementation must keep the public interfaces and mock host aligned. The
+`shared-ui-consumer.fixture.tsx` type fixture covers legacy calls and rejects
+unsupported props. Run `tsc --noEmit` as well as the shared UI runtime tests;
+transpilation alone cannot enforce that fixture.
+
+The current sheet roller has fixed bonus/advantage controls. The
+[shared system UI plan](adr/0082-shared-system-ui-contracts.md) covers typed
+components, scoped dialog themes and system-configured inputs. Contract
+reconciliation and the optional native `Dialog`/instance tokens are implemented
+on its unreleased branch; configurable inputs remain C3. Reuse `useModalFocus`
+and the body-scroll lock rather than adding another focus manager. The native
+dialog stays in its owning DOM scope; no body portal or global theme mutation is
+needed. Preserve the player boundary's interaction gate and server authorization.
+Keep rules in the system. Run the isolated `shared-dialogs.browser.mjs` fixture
+and existing roller/settings regressions for shared dialog changes; they use
+controlled providers, not a live Core or Foundry connection.
 
 See `docs/MODULE_MANIFEST.md` for the full authoring reference including SDK surface, module runtime services, compendium pack configuration, and build setup.
 For the shorter end-to-end workflow, see [Module Authoring Guide](MODULE_AUTHORING.md).
@@ -380,6 +398,11 @@ closeout. Use [AGENTS.md](../AGENTS.md) for the repository workflow.
   also needs the configuration, security or setup guide as applicable.
 - Record required contract floors separately from current provided versions.
   Keep working examples, permissions and lifecycle behavior accurate.
+- For shared UI changes, update contributing, module-authoring and SDK guidance at
+  each implementation checkpoint. Compile consumer examples against actual
+  injected props; document theme scope, async submission and manual-input policy.
+  Review d20, percentile and dice-pool use cases rather than assuming one mechanic.
+  Label proposed capabilities separately from shipped exports.
 - Keep README concise. Verify affected screenshots against the current UI or
   remove stale embeds while retaining assets needed by existing links.
 - Reconcile current ADR status and release summaries after publication, without

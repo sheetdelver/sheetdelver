@@ -14,15 +14,15 @@ storage directories retain their existing names. Legacy manifests remain support
 
 ## Contract baseline and compatibility
 
-The release baseline is Core **0.23.0**. ADR-0081's implemented branch changes
-are targeted for **0.24.0**; they are not supplied by the published 0.23.0 release.
-Repository application metadata remains at the baseline until release preparation.
+The published release baseline is Core **0.24.0**. ADR-0082's supporting branch
+reconciles shared UI types; its contract versions below are **unreleased**.
+Application metadata remains at 0.24.0 until separately authorized release preparation.
 
-| Contract | Core 0.23.0 baseline | ADR-0081 supporting host |
+| Contract | Core 0.24.0 baseline | ADR-0082 supporting host (unreleased) |
 | --- | --- | --- |
-| SDK | 3.8.0 | 3.9.0 |
-| `module-api` | 1.7.0 | 1.8.0 |
-| `ui-extension-api` | 3.6.0 | 3.7.0 |
+| SDK | 3.9.0 | 3.10.0 |
+| `module-api` | 1.8.0 | 1.8.0 |
+| `ui-extension-api` | 3.7.0 | 3.8.0 |
 | `roll-engine-api` | 1.0.0 | 1.0.0 |
 
 Verify against [package.json](../package.json) and the canonical
@@ -210,6 +210,119 @@ the pinned release and an isolated data directory, not only Core's root check:
 the root `data/` exclusion can omit module-only logic/tests from typechecking.
 
 Do not import from SheetDelver internals such as `@shared/*`, `@client/*`, `@server/*`, `@core/*`, or `@modules/*`. If a module needs something that is not in the SDK, treat that as either a missing SDK surface or module-specific code that should live inside the module.
+
+### Shared component contracts
+
+On the ADR-0082 supporting branch (SDK 3.10 / UI 3.8, unreleased),
+`useSDKComponents()` checks all injected components against their exported prop
+interfaces. Implementations and testing helpers use those same interfaces.
+Existing supported calls and class themes retain their behavior; stricter types
+now reject unsupported props rather than accepting them through `any`.
+
+| Component | Compatibility behavior |
+| --- | --- |
+| `LoadingModal` | Optional `message`, `submessage`, `visible` (default true) and `theme.subtext` match existing rendering. `visible={false}` renders nothing. |
+| `ConfirmationModal` | Pass `isOpen` to display it. Omitted/false `isOpen` stays hidden. It now always uses the native top layer, retaining local CSS ancestry; `topLayer` remains an accepted compatibility flag. Class hooks remain supported. |
+| `RollDialog` | Existing sheet and initiative prop variants are checked separately; their controls and callback payloads are unchanged. |
+| `Dialog` | Optional injected capability for module content; Core owns its native top layer, focus, scroll lock and blocked-world visibility. |
+| `SharedContentModal` | Both prop-free and legacy image/journal-prop mounts remain valid and inert. Core owns the actual shared-content host. |
+
+`SharedContentModalProps` retains its required legacy data fields, so code that
+reads them remains valid. The new `SharedContentModalMountProps` type describes
+the optional props accepted by the inert mount; it does not replace that data type.
+
+For example, existing callers can continue using:
+
+```tsx
+const { LoadingModal, ConfirmationModal } = useSDKComponents();
+return <>
+  <LoadingModal message="Loading rules" submessage="Please wait" visible={loading}
+    theme={{ text: 'module-title', subtext: 'module-muted' }} />
+  <ConfirmationModal isOpen={confirmOpen} title="Remove item?" message="Remove this item?"
+    onConfirm={removeItem} onCancel={() => setConfirmOpen(false)} />
+</>;
+```
+
+The legacy confirmation accepts an async callback but does **not** await it or
+manage its errors, pending state or dismissal. The caller still owns those until
+the later interaction checkpoint; do not mistake corrected typings for new async
+behavior. SDK default component mocks are visibility-aware presentation stubs,
+not focus or event simulators. Override components for interaction tests and run
+TypeScript as well as runtime tests: `tsx` alone does not check prop compatibility.
+
+The corrected C1 fields describe behavior already present in Core 0.24.0; existing
+modules need no manifest floor change just for continuing to use it. The optional
+`Dialog` and `DialogTokens` are introduced in SDK 3.10 / UI 3.8 on this unreleased
+branch. Configurable roll controls remain the next checkpoint. Core application
+release metadata is still 0.24.0; publish the new Core before dependent modules.
+
+### Shared dialog styling and lifetime
+
+The `SystemComponentStyles` class hooks accept ordinary CSS class names, not only
+utility classes. A sepia or other custom palette can use module-packaged CSS and
+CSS variables; hexadecimal utility classes are not required. Ensure the variables
+are defined on an ancestor of the actual dialog, not only on a sibling sheet.
+Account for the packaged module CSS scope as well as the local development build.
+
+The new shared `Dialog` and confirmation render a native `<dialog>` in their
+owning DOM tree. Native top-layer placement preserves the module's CSS ancestry;
+there is no body portal or copying of arbitrary ancestor styles. This replaces
+Core 0.24.0's confirmation portal. Mount the dialog under the same module/instance
+wrapper that defines its variables. Omitted tokens follow Core's light/dark
+appearance. Settings panels remain Core-themed; do not wrap them in sheet themes.
+
+`DialogProps` and `DialogTokens` are exported from `@sheet-delver/sdk/react`.
+The optional `tokens` prop also works on the existing sheet/initiative roller,
+confirmation and loading components. Tokens are bounded values, not arbitrary
+style declarations: surface, foreground, muted, border, accent,
+accentForeground, control, focus and fontFamily. Plain CSS values and `var(...)`
+references work; URL values, declaration delimiters and oversized strings are
+ignored. Existing class slots still control layout and may override colors.
+
+```tsx
+import { useSDKComponents } from '@sheet-delver/sdk/react';
+import type { DialogTokens } from '@sheet-delver/sdk/react';
+
+const paper: DialogTokens = {
+  surface: 'var(--investigator-paper)', foreground: '#30251c',
+  muted: '#67523e', border: '#94734d', accent: '#764b24',
+  accentForeground: '#fff8e8', control: '#fff8e8', focus: '#764b24',
+  fontFamily: 'Georgia, serif',
+};
+
+function Options({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { Dialog } = useSDKComponents();
+  // An older host or injected test double may omit this optional capability.
+  if (!Dialog) return <p>This view requires shared dialog support.</p>;
+  return <Dialog isOpen={open} title="Check options" onClose={onClose} tokens={paper}>
+    <p>Place system-owned, labeled controls here.</p>
+  </Dialog>;
+}
+```
+
+A module requiring this capability declares UI API 3.8; a module supporting older
+hosts guards the optional component and supplies a usable fallback. Do not raise
+unrelated module floors. Core's SDK mock includes a visibility-aware Dialog stub;
+it renders children/footer but does not simulate focus or submissions.
+
+The caller owns open state, rules and mutations. `onClose` handles Escape, Close
+and (by default) backdrop dismissal; `closeOnBackdrop={false}` disables only the
+backdrop. `initialFocusRef` optionally selects an element inside the panel. The
+frame labels itself from `title` and optional `description`, traps focus, restores
+the connected invoker and releases scroll locks on unmount. Dialog content is
+unmounted when closed or the player page becomes noninteractive. If the caller
+keeps `isOpen` true, it can reopen after a temporary reconnect; caller-owned draft
+state is not automatically erased. World/session replacement retires the page.
+These UI guards do not cancel submitted work or replace server authorization.
+Loading overlays announce progress without trapping focus; prefer inline progress
+for an ordinary action. Neither component retries mutations.
+
+The current sheet `RollDialog` provides fixed ability/item/talent bonuses and
+normal/advantage/disadvantage controls. It does not expose configurable difficulty
+or bonus/penalty dice counts. Those rule meanings belong to the system; renaming
+an advantage label alone does not implement percentile mechanics. Configurable
+inputs and async interaction behavior remain C3 in the
+[shared UI contract plan](adr/0082-shared-system-ui-contracts.md).
 
 ## Metadata
 

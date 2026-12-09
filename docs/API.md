@@ -15,6 +15,21 @@ Examples use abstract ids such as `<moduleId>`, `<actorId>`, and
 
 ---
 
+## Shared component contracts (client SDK)
+
+Shared component props are checked through `useSDKComponents()` on the ADR-0082
+supporting branch (SDK 3.10 / UI 3.8, unreleased). See the
+[component compatibility reference](MODULE_AUTHORING.md#shared-component-contracts)
+for loading/confirmation visibility, legacy content mounts and testing behavior.
+The optional client `Dialog`, `DialogProps` and `DialogTokens` provide scoped
+presentation and focus handling. Existing roller/loading/confirmation props also
+accept instance tokens. Player-world interaction blocking hides shared native
+dialogs; world/session replacement retires the owning page. This is not an API
+permission check, cancellation or automatic replay of a submitted request.
+These additions add no endpoint and change no roll execution,
+authorization, visibility or mutation semantics. Configurable roll inputs remain
+planned; modules continue using the existing authorized APIs.
+
 ## Shared page header (client SDK)
 
 SDK3.8/UI API3.6 supplies typed `PageHeader` through `useSDKComponents()`.

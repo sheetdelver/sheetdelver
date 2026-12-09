@@ -5,7 +5,7 @@ import RollDialogFrame, { defaultRollDialogTheme as defaultTheme, resolveRollDia
 import type { RollDialogProps, SheetRollDialogProps } from '@shared/sdk/ui';
 import { useModalFocus } from '../hooks/useModalFocus';
 
-function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onClose, theme }: SheetRollDialogProps) {
+function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onClose, theme, tokens }: SheetRollDialogProps) {
     const [abilityBonus, setAbilityBonus] = useState(0);
     const [itemBonus, setItemBonus] = useState(0);
     const [talentBonus, setTalentBonus] = useState(0);
@@ -149,7 +149,7 @@ function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onCl
         </div>
     );
     return (
-        <RollDialogFrame title={title} theme={theme} onClose={onClose} dialogRef={popupRef} footer={footer}>
+        <RollDialogFrame title={title} theme={theme} tokens={tokens} onClose={onClose} dialogRef={popupRef} footer={footer}>
             {/* Dynamic Inputs based on Type */}
             {(type === 'attack' || type === 'spell') && (defaults?.showItemBonus !== false) && (
                 <div className={t.inputGroup}>

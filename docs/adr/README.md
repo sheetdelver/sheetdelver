@@ -1,6 +1,15 @@
 # Core decision and completion index
 
-## Current disposition — December 2, 2026
+## Current planning — December 8, 2026
+
+Core 0.24.0 is the verified local release baseline (`v0.24.0`, `86a4151b`).
+[ADR-0082: Shared system UI contracts](0082-shared-system-ui-contracts.md) is
+Accepted: C1 types and C2 scoped dialog/theme/lifetime support are implemented on
+the unreleased supporting branch (SDK 3.10 / UI 3.8). Configured roll inputs,
+consumer pilots and closeout remain C3–C5, with documentation and compatibility gates.
+Core application metadata and existing module requirements are unchanged.
+
+## Historical disposition — December 2, 2026
 
 Core 0.23.0 is published. SDK/API version authority remains
 [contractVersions.ts](../../src/shared/sdk/contractVersions.ts); current authoring
@@ -40,4 +49,4 @@ parked D&D experiment are not implementation tasks created by this cleanup.
 - [ADR-0079: Module installation and world activation](0079-module-installation-and-world-activation.md) — released in Core 0.23.0; operator feedback, isolated service/security verification and final PR checks passed.
 - [ADR-0080: Browser-independent world monitoring](0080-browser-independent-world-monitoring.md) — released in Core 0.23.0; cacheless full-service discovery without clients; native verification remains separately qualified.
 
-- [ADR-0081: System contracts, SDK capabilities and administration](0081-system-contracts-sdk-and-administration.md) — implemented coordinated post-0.23.0 work; C0–C7 and selected operator acceptance complete, including four-system adoption, provider recovery, editing, dice, dashboard status and DMG item addition. Remote CI and coordinated publication remain pending. These changes are unreleased; module-specific rules and recovery-dialog refinements remain separate.
+- [ADR-0081: System contracts, SDK capabilities and administration](0081-system-contracts-sdk-and-administration.md) — Core scope published in 0.24.0; local release tag verified and user reported publication. Earlier pending-publication wording is dated closeout history. C0–C7 and selected operator acceptance include provider recovery, editing, dice, dashboard status and DMG item addition. Module publication and system-specific rules remain separately owned; this does not claim new native verification.

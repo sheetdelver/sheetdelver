@@ -2,6 +2,8 @@
 
 import { useId, type ReactNode, type Ref } from 'react';
 import type { SystemComponentStyles } from '@shared/sdk/interfaces';
+import type { DialogTokens } from '@shared/sdk/dialog';
+import { dialogTokenStyle } from './dialogTokens';
 
 export const defaultRollDialogTheme = {
     overlay: 'sd-ui-overlay absolute inset-0 backdrop-blur-sm transition-opacity',
@@ -25,11 +27,12 @@ export const defaultRollDialogTheme = {
 export const resolveRollDialogTheme = (theme?: SystemComponentStyles['rollDialog']) => ({ ...defaultRollDialogTheme, ...theme });
 
 /** The existing SDK sheet roller's frame, also used by bounded initiative. */
-export default function RollDialogFrame({ title, subtitle, theme, onClose, dialogRef,
+export default function RollDialogFrame({ title, subtitle, theme, tokens, onClose, dialogRef,
     children, footer, layer = 100, closeLabel = 'Close' }: {
     title: string;
     subtitle?: string;
     theme?: SystemComponentStyles['rollDialog'];
+    tokens?: DialogTokens;
     onClose: () => void;
     dialogRef?: Ref<HTMLDivElement>;
     children: ReactNode;
@@ -39,7 +42,7 @@ export default function RollDialogFrame({ title, subtitle, theme, onClose, dialo
 }) {
     const titleId = useId();
     const t = resolveRollDialogTheme(theme);
-    return <div className="fixed inset-0 flex items-center justify-center p-4" style={{ zIndex: layer }}>
+    return <div className="fixed inset-0 flex items-center justify-center p-4" style={{ zIndex: layer, ...dialogTokenStyle(tokens) }}>
         <div className={t.overlay} onClick={onClose} />
         <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId}
             className={t.container} style={{ maxHeight: '90dvh', overflowY: 'auto' }}>

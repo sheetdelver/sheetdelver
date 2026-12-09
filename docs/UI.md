@@ -7,6 +7,28 @@ system-specific surfaces through the module SDK.
 
 ---
 
+## Shared system dialogs
+
+[ADR-0082](adr/0082-shared-system-ui-contracts.md) reconciles exported props and
+injected shared components and adds the dialog foundation (SDK 3.10 / UI 3.8, unreleased).
+Loading visibility/subtext, optional confirmation visibility, legacy content mounts
+and sheet/initiative variants share checked types with their implementations.
+See [component compatibility](MODULE_AUTHORING.md#shared-component-contracts).
+The optional SDK `Dialog` and confirmations use native top-layer placement while
+retaining their DOM ancestry and module CSS scope. Core supplies focus containment,
+Escape, initial/return focus and scroll cleanup through its existing shared hook.
+Optional instance tokens theme the frame, confirmation, loading and legacy rollers;
+omission follows Core appearance. Settings panels remain Core-themed.
+
+The player world's interaction gate hides shared dialogs during blocked states
+and releases their locks. A temporary reconnect can reopen a caller's still-open
+dialog with freshly mounted content; world/session replacement unmounts the old
+page. No UI change cancels or repeats an already submitted mutation. Loading is
+an announced status overlay, not a focus trap. See
+[styling and lifetime](MODULE_AUTHORING.md#shared-dialog-styling-and-lifetime).
+Existing confirmation callbacks are still caller-managed; pending/await behavior
+and configured roll controls remain C3. Rules and roll execution are unchanged.
+
 ## Application Shell
 
 The first screen is the usable player/admin experience, not a marketing page.

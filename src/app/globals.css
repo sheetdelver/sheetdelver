@@ -244,6 +244,7 @@ html[data-sd-appearance='light'] body:not([data-sd-appearance]) { background: #e
 .sd-ui-danger { color: var(--sd-ui-danger); }
 .sd-ui-divider { border-color: var(--sd-ui-border); }
 .sd-ui-overlay { background: var(--sd-ui-backdrop); }
+.sd-sdk-dialog-root::backdrop { background: transparent; }
 .sd-ui-control,
 .sd-settings-content :where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=button], [type=submit], [type=reset], [type=hidden]), select, textarea) {
   background: var(--sd-ui-inset);

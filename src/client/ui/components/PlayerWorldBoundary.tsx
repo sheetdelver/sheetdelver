@@ -12,6 +12,7 @@ import { SetupView } from '@client/ui/main/views/SetupView';
 import { WorldClosedView } from '@client/ui/main/views/WorldClosedView';
 import LoadingModal from '@client/ui/components/LoadingModal';
 import { decidePlayerBoundary, shouldResetPlayerRouteWorld } from './playerWorldBoundaryPolicy';
+import { DialogInteractionContext } from './dialogEnvironment';
 
 const ROUTE_WORLD_KEY = 'sd-player-route-world';
 
@@ -105,7 +106,9 @@ export function PlayerWorldBoundary({ children }: { children: ReactNode }) {
         <>
             {retainPage ? (
                 <div key={mountedScope} inert={blocked} aria-hidden={blocked} className={blocked ? 'pointer-events-none' : undefined}>
-                    {children}
+                    <DialogInteractionContext.Provider value={!blocked}>
+                        {children}
+                    </DialogInteractionContext.Provider>
                 </div>
             ) : (
                 <main className="sd-ui-page p-4 sm:p-8 font-sans flex flex-col" data-step={step}>

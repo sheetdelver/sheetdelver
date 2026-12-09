@@ -42,6 +42,8 @@ window.defaultManifest={info:{id:'fixture',title:'Fixture System',manifest:{ui:'
  {id:'sheet',label:'Sheet',load:()=>{window.loads.push('sheet');return window.slowLoad?new Promise(resolve=>window.resolveSlow=()=>resolve({default:Preferences})):Promise.resolve({default:Preferences})}},
  {id:'gm',label:'GM Options',audience:'gm',load:async()=>{window.loads.push('gm');if(window.failLoad)throw Error('fixture import failed');return {default:GMPanel}}}]};
 window.manifest=window.defaultManifest;
+// Settings follow the active SheetDelver integration, not the native system ID.
+window.state.activeUIModule=window.defaultManifest;
 function App(){return <><button onClick={()=>window.setSettingsOpen(true)}>Open settings</button>
  <button onClick={()=>{window.state.ordinaryConfirmation=true;window.render()}}>Open ordinary confirmation</button>
  <PlayerSettingsDialog/><ConfirmationModal isOpen={!!window.state.ordinaryConfirmation} topLayer={!!window.state.ordinaryTopLayer}
@@ -156,7 +158,7 @@ async function verifyScrollCleanup(browser, fixture) {
                     const confirmation = page.getByRole('alertdialog', { name: 'Ordinary confirmation', exact: true });
                     await confirmation.waitFor();
                     assert.equal(await overflow(page), 'hidden');
-                    assert.equal(await page.locator('dialog[open]').count(), topLayer ? 1 : 0, 'legacy confirmation keeps its overlay');
+                    assert.equal(await page.locator('dialog[open]').count(), 1, 'confirmation uses native top layer with either compatibility flag');
                     await confirmation.getByRole('button', { name: action, exact: true }).click();
                     await confirmation.waitFor({ state: 'detached' }); await settled(page);
                     assert.equal(await overflow(page), original, `ordinary confirmation (${topLayer}): restore original`);
@@ -237,7 +239,7 @@ async function run() {
         await page.getByRole('button', { name: 'Save draft' }).click(); await page.evaluate(() => window.finishSave(false));
         await page.getByText('Save failed', { exact: true }).waitFor();
         await tab('Themes').click(); await confirmation.waitFor();
-        assert.equal(await confirmation.evaluate(el => el.matches(':modal')), true, 'shared confirmation is in native top layer');
+        assert.equal(await confirmation.evaluate(el => el.closest('dialog')?.matches(':modal')), true, 'shared confirmation is in native top layer');
         assert.equal(await page.getByRole('button', { name: 'Continue editing' }).evaluate(el => document.elementFromPoint(el.getBoundingClientRect().x + 5, el.getBoundingClientRect().y + 5) === el), true);
         await page.screenshot({ path: `${output}/dirty-confirmation.png` });
         await page.getByRole('button', { name: 'Continue editing' }).click();
