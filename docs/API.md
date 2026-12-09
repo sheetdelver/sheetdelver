@@ -17,8 +17,8 @@ Examples use abstract ids such as `<moduleId>`, `<actorId>`, and
 
 ## Shared component contracts (client SDK)
 
-Shared component props are checked through `useSDKComponents()` on the ADR-0082
-supporting branch (SDK 3.10 / UI 3.8, unreleased). See the
+Shared component props are checked through `useSDKComponents()` starting with
+Core 0.25.0 (SDK 3.10 / UI 3.8, ADR-0082). See the
 [component compatibility reference](MODULE_AUTHORING.md#shared-component-contracts)
 for loading/confirmation visibility, legacy content mounts and testing behavior.
 The optional client `Dialog`, `DialogProps` and `DialogTokens` provide scoped
@@ -33,7 +33,7 @@ explicitly permitted manual total to the module callback. This is not a serializ
 API request or a formula language: the module validates rules and uses its existing
 authorized APIs. The shared pending/error guard awaits returned callbacks without
 retrying, cancelling requests or interpreting rejection as proof of no mutation.
-See [configured input authoring](MODULE_AUTHORING.md#configured-roll-inputs-sdk-310--ui-api-38-unreleased).
+See [configured input authoring](MODULE_AUTHORING.md#configured-roll-inputs-sdk-310--ui-api-38).
 
 ## Shared page header (client SDK)
 
@@ -1639,5 +1639,7 @@ Malformed IDs report validation; existing sibling IDs report conflict. Core forw
 only keepId, not arbitrary native operation options. The native acknowledgement must
 contain the requested ID. A mismatched/missing acknowledgement reports conflict with
 refresh guidance; the result may be uncertain, so do not automatically retry.
-No update/upsert or delete-all-dependent behavior is implied. Native acceptance for
-this unreleased checkpoint is pending a disposable local-world fixture.
+No update/upsert or delete-all-dependent behavior is implied. This capability
+shipped in Core 0.24.0. Its disposable local-world acceptance is recorded in
+[ADR-0081](adr/0081-system-contracts-sdk-and-administration.md); it does not establish
+production or all-system acceptance.

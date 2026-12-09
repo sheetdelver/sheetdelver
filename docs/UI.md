@@ -10,7 +10,8 @@ system-specific surfaces through the module SDK.
 ## Shared system dialogs
 
 [ADR-0082](adr/0082-shared-system-ui-contracts.md) reconciles exported props and
-injected shared components and adds the dialog foundation (SDK 3.10 / UI 3.8, unreleased).
+injected shared components and adds the dialog foundation shipped in Core 0.25.0
+(SDK 3.10 / UI 3.8).
 Loading visibility/subtext, optional confirmation visibility, legacy content mounts
 and sheet/initiative variants share checked types with their implementations.
 See [component compatibility](MODULE_AUTHORING.md#shared-component-contracts).

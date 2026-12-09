@@ -14,9 +14,9 @@ storage directories retain their existing names. Legacy manifests remain support
 
 ## Contract baseline and compatibility
 
-The published release baseline is Core **0.24.0**. ADR-0082's supporting branch
-reconciles shared UI types; its contract versions below are **unreleased**.
-Application metadata remains at 0.24.0 until separately authorized release preparation.
+The current published release is Core **0.25.0**. It includes ADR-0082's shared UI
+contracts, scoped dialogs and configurable roll inputs. The table compares the
+previous release with the contracts provided by Core 0.25.0.
 
 An optional runtime fallback does not make new exported types available to an old
 compiler toolchain. Build an adopting module against an SDK containing its imports,
@@ -24,7 +24,7 @@ then test the packaged fallback against the intended older host. Pin CI/release 
 a published supporting Core tag before publishing the module; its runtime floor
 can remain lower when the fallback is verified. Keep these two decisions separate.
 
-| Contract | Core 0.24.0 baseline | ADR-0082 supporting host (unreleased) |
+| Contract | Core 0.24.0 | Core 0.25.0 (published) |
 | --- | --- | --- |
 | SDK | 3.9.0 | 3.10.0 |
 | `module-api` | 1.8.0 | 1.8.0 |
@@ -219,7 +219,7 @@ Do not import from SheetDelver internals such as `@shared/*`, `@client/*`, `@ser
 
 ### Shared component contracts
 
-On the ADR-0082 supporting branch (SDK 3.10 / UI 3.8, unreleased),
+Starting with Core 0.25.0 (SDK 3.10 / UI 3.8),
 `useSDKComponents()` checks all injected components against their exported prop
 interfaces. Implementations and testing helpers use those same interfaces.
 Existing supported calls and class themes retain their behavior; stricter types
@@ -268,9 +268,10 @@ TypeScript as well as runtime tests: `tsx` alone does not check prop compatibili
 
 The corrected C1 fields describe behavior already present in Core 0.24.0; existing
 modules need no manifest floor change just for continuing to use it. The optional
-`Dialog` and `DialogTokens` are introduced in SDK 3.10 / UI 3.8 on this unreleased
-branch. The configured input form below uses the same introduction versions. Core application
-release metadata is still 0.24.0; publish the new Core before dependent modules.
+`Dialog` and `DialogTokens` shipped in Core 0.25.0 with SDK 3.10 / UI 3.8.
+The configured input form below uses the same introduction versions. Pin an
+adopting module's build toolchain to `v0.25.0` or a tested later release; its
+runtime floor can remain lower when the older-host fallback is verified.
 
 ### Shared dialog styling and lifetime
 
@@ -335,7 +336,9 @@ These UI guards do not cancel submitted work or replace server authorization.
 Loading overlays announce progress without trapping focus; prefer inline progress
 for an ordinary action. Neither component retries mutations.
 
-### Configured roll inputs (SDK 3.10 / UI API 3.8, unreleased)
+<a id="configured-roll-inputs-sdk-310--ui-api-38-unreleased"></a>
+
+### Configured roll inputs (SDK 3.10 / UI API 3.8)
 
 Use optional `useSDKComponents().ConfiguredRollDialog` for a system-defined form.
 The existing `RollDialog` still offers ability/item/talent and advantage controls;

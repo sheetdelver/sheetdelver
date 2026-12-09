@@ -1,11 +1,29 @@
 # ADR-0082: Shared system UI contracts
 
-**Status:** Completed — selected implementation and isolated validation; operator review and publication remain separate
+**Status:** Completed — selected implementation published in Core 0.25.0; live and installed-host acceptance remain qualified
 **Date:** 2026-12-08
 **Scope:** Core SDK shared dialogs, roll input presentation, styling and authoring guidance
 **Baseline:** Core 0.24.0; SDK 3.9.0, module-api 1.8.0, ui-extension-api 3.7.0, roll-engine-api 1.0.0
 
 ---
+
+## Publication status
+
+Core [v0.25.0](https://github.com/sheetdelver/sheetdelver/releases/tag/v0.25.0)
+was published on December 9, 2026 after
+[PR70](https://github.com/sheetdelver/sheetdelver/pull/70) passed Node 22 verification,
+CodeQL and dependency review and was squash-merged as `2315cdf7`.
+The release provides SDK **3.10.0**, module-api **1.8.0**, ui-extension-api **3.8.0**
+and roll-engine-api **1.0.0**. Application metadata is **0.25.0**.
+
+The dated implementation checkpoints below preserve their pre-release state;
+their references to unpublished contracts or pending CI/publication are historical.
+The existing-system visual review records isolated rendered checks and the user's
+CoC7 appearance acceptance. Live D&D, Shadowdark and Mörk Borg world checks and
+installed-host acceptance were not established by the release.
+The separately owned CoC7 pilot was pushed at `7c9d3eb`; it can now pin its build
+toolchain to published Core `v0.25.0` and validate before integration/publication.
+Optional adoption does not require raising unrelated runtime floors.
 
 ## Context and evidence
 
@@ -174,21 +192,17 @@ later cleanup. Proposed examples must stay clearly separate from runnable export
 | SDK source/examples/testing | Keep exported types, injected implementations, mock behavior and compiling consumer examples aligned. Review `theme.css` alongside token changes. |
 | Changelog and module guidance | Record actual provided contract changes, optional capability introduction versus required floors, and adoption instructions in each changed repository. |
 
-The supporting branch now provides **SDK 3.9.0 → 3.10.0** and
+Core 0.25.0 provides **SDK 3.9.0 → 3.10.0** and
 **ui-extension-api 3.7.0 → 3.8.0** for the reconciled types and optional mount type.
-These contract changes are unreleased. Module-api 1.8.0 and roll-engine-api 1.0.0
-remain unchanged. C2 includes optional Dialog and tokens in the same unreleased
-SDK/UI increment; C3 adds configured inputs and shared action feedback within
-that same unreleased increment. If later reconciliation exposes unavoidable
-breaking behavior, stop at that decision and select an adapter or explicit major
-version migration instead of labeling it additive. Existing modules need no higher
+Module-api 1.8.0 and roll-engine-api 1.0.0 remain unchanged. C2's optional Dialog
+and tokens and C3's configured inputs and shared action feedback all shipped
+within that SDK/UI increment. Future unavoidable breaking behavior requires an
+adapter or explicit major version migration. Existing modules need no higher
 floor merely because an optional component exists; adopting modules set a floor
 only for capabilities they actually require.
 
-Application release version remains undecided; a minor release is the candidate
-for new SDK capabilities. Do not bump package metadata during planning. Publish
-Core contracts/artifacts before modules that require them. No module release is
-implied by the audit.
+Core publication is complete. Dependent modules must select a tested supporting
+release for their build toolchain; no module release is implied by this audit.
 
 ## Security, scope and alternatives
 

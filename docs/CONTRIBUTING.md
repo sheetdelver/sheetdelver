@@ -192,10 +192,10 @@ unsupported props. Run `tsc --noEmit` as well as the shared UI runtime tests;
 transpilation alone cannot enforce that fixture.
 
 The current sheet roller has fixed bonus/advantage controls. The
-[shared system UI plan](adr/0082-shared-system-ui-contracts.md) covers typed
+[shared system UI decision](adr/0082-shared-system-ui-contracts.md) covers typed
 components, scoped dialog themes and system-configured inputs. Contract
-reconciliation and the optional native `Dialog`/instance tokens are implemented
-on its unreleased branch, together with optional `ConfiguredRollDialog`. Keep
+reconciliation, optional native `Dialog`/instance tokens and optional
+`ConfiguredRollDialog` shipped in Core 0.25.0 (SDK 3.10 / UI 3.8). Keep
 configured fields bounded and text-only; Core validates presentation shape while
 systems validate and execute rules. Returned promises use one shared pending/error
 guard; do not add automatic retries or another roll transport. Reuse `useModalFocus`

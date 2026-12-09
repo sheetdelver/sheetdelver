@@ -2,14 +2,16 @@
 
 ## Current closeout — December 9, 2026
 
-Core 0.24.0 is the verified local release baseline (`v0.24.0`, `86a4151b`).
+Core [0.25.0 is published](https://github.com/sheetdelver/sheetdelver/releases/tag/v0.25.0).
 [ADR-0082: Shared system UI contracts](0082-shared-system-ui-contracts.md) is
-Completed for selected implementation and isolated validation (C0–C5), unreleased.
+Completed and published for its selected implementation (C0–C5).
 SDK3.9→3.10 and UI3.7→3.8 add scoped dialogs and configurable roll inputs while
-preserving legacy contracts. Core application metadata and existing module
-requirements are unchanged. Operator review, remote CI and publication remain
-separate. The isolated CoC7 pilot needs a published supporting build toolchain
-before integration/publication; its optional runtime fallback retains older floors.
+preserving legacy contracts; module-api1.8 and roll-engine-api1.0 are unchanged.
+PR70 passed remote CI before merging. Existing-system rendered regression checks
+and the operator's CoC7 appearance review are recorded separately from unperformed
+live D&D/Shadowdark/Mörk Borg and installed-host acceptance. The CoC7 pilot can now
+select Core `v0.25.0` as its supporting build toolchain; module integration and
+publication remain separate, and its optional runtime fallback retains older floors.
 
 ## Historical disposition — December 2, 2026
 
