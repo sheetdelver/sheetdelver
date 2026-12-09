@@ -195,12 +195,15 @@ The current sheet roller has fixed bonus/advantage controls. The
 [shared system UI plan](adr/0082-shared-system-ui-contracts.md) covers typed
 components, scoped dialog themes and system-configured inputs. Contract
 reconciliation and the optional native `Dialog`/instance tokens are implemented
-on its unreleased branch; configurable inputs remain C3. Reuse `useModalFocus`
+on its unreleased branch, together with optional `ConfiguredRollDialog`. Keep
+configured fields bounded and text-only; Core validates presentation shape while
+systems validate and execute rules. Returned promises use one shared pending/error
+guard; do not add automatic retries or another roll transport. Reuse `useModalFocus`
 and the body-scroll lock rather than adding another focus manager. The native
 dialog stays in its owning DOM scope; no body portal or global theme mutation is
 needed. Preserve the player boundary's interaction gate and server authorization.
 Keep rules in the system. Run the isolated `shared-dialogs.browser.mjs` fixture
-and existing roller/settings regressions for shared dialog changes; they use
+`configured-roll.browser.mjs`, and existing roller/settings regressions for shared dialog changes; they use
 controlled providers, not a live Core or Foundry connection.
 
 See `docs/MODULE_MANIFEST.md` for the full authoring reference including SDK surface, module runtime services, compendium pack configuration, and build setup.

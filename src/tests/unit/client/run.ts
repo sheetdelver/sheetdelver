@@ -1,3 +1,4 @@
+import { run as runConfiguredRoll } from './configured-roll.test';
 import { run as runModuleStyleInvalidation } from './module-style-invalidation.test';
 import { run as runMigrationRecovery } from './migration-recovery.test';
 import { run as runPageHeader } from './page-header.test';
@@ -40,6 +41,7 @@ import { run as runNotifications } from './notification-store.test';
 import { run as runChatPresentation } from './chat-presentation.test';
 
 export async function run() {
+    runConfiguredRoll();
     runSharedUI();
     runPageHeader();
     runMigrationRecovery();

@@ -16,11 +16,11 @@ described below.
 The [shared component contract reconciliation](MODULE_AUTHORING.md#shared-component-contracts)
 on the ADR-0082 branch changes no manifest schema, asset scope or runtime requirement
 for existing supported calls. Do not raise module floors solely to match the host's
-new provided SDK version. Optional `Dialog` and instance tokens are introduced in
+new provided SDK version. Optional `Dialog`, `ConfiguredRollDialog` and instance tokens are introduced in
 SDK 3.10 / UI API 3.8 (unreleased); require that capability only when adopting it
 without an older-host fallback. Packaged CSS retains its module scope because
 the native dialog remains in the owning DOM tree. No new CSS entry or manifest
-field is needed. Configured roll inputs remain planned.
+field is needed. See the [configured input contract](MODULE_AUTHORING.md#configured-roll-inputs-sdk-310--ui-api-38-unreleased); systems retain rule execution and server validation.
 
 ---
 

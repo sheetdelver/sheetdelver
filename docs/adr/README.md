@@ -4,9 +4,9 @@
 
 Core 0.24.0 is the verified local release baseline (`v0.24.0`, `86a4151b`).
 [ADR-0082: Shared system UI contracts](0082-shared-system-ui-contracts.md) is
-Accepted: C1 types and C2 scoped dialog/theme/lifetime support are implemented on
-the unreleased supporting branch (SDK 3.10 / UI 3.8). Configured roll inputs,
-consumer pilots and closeout remain C3–C5, with documentation and compatibility gates.
+Accepted: C1 types, C2 scoped dialogs and C3 configured roll inputs/submission
+handling are implemented on the unreleased supporting branch (SDK 3.10 / UI 3.8).
+Consumer pilots and closeout remain C4–C5, with documentation and compatibility gates.
 Core application metadata and existing module requirements are unchanged.
 
 ## Historical disposition — December 2, 2026

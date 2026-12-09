@@ -79,7 +79,7 @@ export interface ConfirmationModalProps {
     confirmLabel?: string;
     cancelLabel?: string;
     isDanger?: boolean;
-    /** The caller owns async progress, errors and dismissal in the legacy dialog. */
+    /** Return the mutation Promise for pending/error feedback. The caller owns closing. */
     onConfirm: () => void | Promise<void>;
     onCancel: () => void;
     theme?: SystemComponentStyles['modal'];

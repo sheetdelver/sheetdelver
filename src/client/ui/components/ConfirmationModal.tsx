@@ -1,4 +1,6 @@
-import React, { useRef } from 'react';
+import React, { useContext, useRef } from 'react';
+import { useDialogAction } from '../hooks/useDialogAction';
+import { DialogInteractionContext } from './dialogEnvironment';
 import type { ConfirmationModalProps } from '@shared/sdk/ui';
 import Dialog from './Dialog';
 
@@ -14,15 +16,21 @@ const defaultTheme = {
     closeBtn: "sd-ui-muted hover:opacity-80 transition-opacity"
 };
 
-/** Keep legacy callbacks caller-owned; shared Dialog owns focus and layering. */
+/** Callers own mutations and closing; the shared action guard awaits returned work. */
 export function ConfirmationModal({ isOpen, title, message, confirmLabel = 'Confirm',
     cancelLabel = 'Cancel', onConfirm, onCancel, isDanger = false, theme, tokens }: ConfirmationModalProps) {
+    const interactive = useContext(DialogInteractionContext);
+    const action = useDialogAction(!!isOpen && interactive);
+    const close = () => action.dismiss(onCancel);
     const cancelRef = useRef<HTMLButtonElement>(null);
     const t = { ...defaultTheme, ...theme };
-    return <Dialog isOpen={!!isOpen} title={title} description={message} role="alertdialog" onClose={onCancel}
+    return <Dialog isOpen={!!isOpen} title={title} description={message} role="alertdialog" onClose={close} closeDisabled={action.pending}
         initialFocusRef={cancelRef} theme={t} tokens={tokens}
         footer={<>
-            <button type="button" ref={cancelRef} onClick={onCancel} className={t.cancelBtn}>{cancelLabel}</button>
-            <button type="button" onClick={onConfirm} className={t.confirmBtn(isDanger)}>{confirmLabel}</button>
-        </>} />;
+            <button type="button" ref={cancelRef} disabled={action.pending} onClick={close} className={t.cancelBtn}>{cancelLabel}</button>
+            <button type="button" disabled={action.pending} aria-busy={action.pending} onClick={() => { void action.run(onConfirm); }} className={t.confirmBtn(isDanger)}>{action.pending ? 'Working…' : confirmLabel}</button>
+        </>}>
+        {action.pending && <p role="status">Working…</p>}
+        {action.error && <p role="alert">{action.error}</p>}
+    </Dialog>;
 }

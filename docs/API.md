@@ -27,8 +27,13 @@ accept instance tokens. Player-world interaction blocking hides shared native
 dialogs; world/session replacement retires the owning page. This is not an API
 permission check, cancellation or automatic replay of a submitted request.
 These additions add no endpoint and change no roll execution,
-authorization, visibility or mutation semantics. Configurable roll inputs remain
-planned; modules continue using the existing authorized APIs.
+authorization, visibility or mutation semantics. Optional `ConfiguredRollDialog`
+returns typed field values, the selected roll mode and either roll intent or an
+explicitly permitted manual total to the module callback. This is not a serialized
+API request or a formula language: the module validates rules and uses its existing
+authorized APIs. The shared pending/error guard awaits returned callbacks without
+retrying, cancelling requests or interpreting rejection as proof of no mutation.
+See [configured input authoring](MODULE_AUTHORING.md#configured-roll-inputs-sdk-310--ui-api-38-unreleased).
 
 ## Shared page header (client SDK)
 

@@ -75,3 +75,5 @@ export type { NotificationId, NotificationType, NotificationOptions, Notificatio
 export { useFoundryPackages } from './client-hooks';
 
 export type { PageHeaderProps, PageHeaderTheme } from './page-header';
+
+export type { ConfiguredRollDialogProps, ConfiguredRollInput, RollInputField, RollInputValues, RollManualPolicy, RollNumberConstraints } from './configured-roll';

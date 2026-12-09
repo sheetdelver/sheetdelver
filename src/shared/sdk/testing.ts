@@ -307,6 +307,7 @@ export function createMockSdkContext(opts: MockSdkContextOptions = {}): SDKConte
 /** Presentation stubs, not interaction simulators. Override components to test actions. */
 export function createMockSdkComponents(): SDKComponentsValue {
     return {
+        ConfiguredRollDialog: ({ isOpen }) => isOpen ? createElement('div', { 'data-mock': 'ConfiguredRollDialog' }) : null,
         Dialog: ({ isOpen, title, children, footer }) => isOpen ? createElement('div', { 'data-mock': 'Dialog', 'aria-label': title }, children, footer) : null,
         LoadingModal: ({ visible = true }) => visible ? createElement('div', { 'data-mock': 'LoadingModal' }) : null,
         RollDialog: ({ isOpen }) => isOpen ? createElement('div', { 'data-mock': 'RollDialog' }) : null,

@@ -26,8 +26,19 @@ dialog with freshly mounted content; world/session replacement unmounts the old
 page. No UI change cancels or repeats an already submitted mutation. Loading is
 an announced status overlay, not a focus trap. See
 [styling and lifetime](MODULE_AUTHORING.md#shared-dialog-styling-and-lifetime).
-Existing confirmation callbacks are still caller-managed; pending/await behavior
-and configured roll controls remain C3. Rules and roll execution are unchanged.
+Optional `ConfiguredRollDialog` renders bounded number/select/radio/checkbox
+fields and an explicit manual-result policy. Controls use accessible labels,
+help/errors and scoped focus/accent colors. There are no built-in d20 assumptions;
+Core does not interpret difficulty, bonus dice or success criteria.
+
+Confirmation and configured/legacy rollers await returned promises, disable input
+and user dismissal while pending, and show safe inline rejection feedback. A ref
+guard prevents duplicate events before React rerenders; lifetime guards ignore
+late completions. Callers own closing and authoritative results. No retries or
+server cancellation are implied. A fire-and-forget callback cannot convey pending
+work: return its Promise. Visibility preferences are allowlisted and storage
+failures fall back safely. Configured schemas snapshot per opening and transient
+state resets on reopening; legacy roll payloads remain unchanged.
 
 ## Application Shell
 

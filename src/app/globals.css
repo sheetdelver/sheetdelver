@@ -282,6 +282,7 @@ select.sd-ui-control,
 .sd-ui-button-danger { background: var(--sd-ui-danger); color: var(--sd-ui-accent-contrast); border-color: transparent; }
 .sd-ui-button-danger:not(:disabled):hover { background: var(--sd-ui-danger); filter: brightness(1.1); }
 .sd-ui-spinner { border-color: var(--sd-ui-accent); border-top-color: transparent; }
+.sd-sdk-dialog-root :is(button, a, input, select, textarea):focus-visible,
 .sd-ui-player-focus:focus-visible,
 .sd-player-root :is(button, a, input, select, textarea):focus-visible,
 body[data-sd-appearance] .sd-ui-modal :is(button, a, input, select, textarea):focus-visible {
@@ -395,3 +396,5 @@ body[data-sd-appearance] .sd-ui-modal :is(button, a, input, select, textarea):fo
   .sd-page-header-identity { gap: 1rem; }
   .sd-page-header-title h1 { font-size: 1.5rem; }
 }
+
+.sd-sdk-dialog-root :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--sd-ui-accent); }

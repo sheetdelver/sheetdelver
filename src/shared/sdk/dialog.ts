@@ -23,6 +23,8 @@ export interface DialogProps {
     footer?: ReactNode;
     onClose: () => void;
     closeLabel?: string;
+    /** Disable user dismissal while the owner awaits a submitted action. */
+    closeDisabled?: boolean;
     closeOnBackdrop?: boolean;
     role?: 'dialog' | 'alertdialog';
     initialFocusRef?: RefObject<HTMLElement | null>;

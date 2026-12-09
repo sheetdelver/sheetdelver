@@ -4,6 +4,7 @@ import type { RealtimeActorChangedPayload } from './contracts';
 import type { ClientDocumentSource } from './client-documents';
 import type { PageHeaderProps } from './page-header';
 import type { DialogProps } from './dialog';
+import type { ConfiguredRollDialogProps } from './configured-roll';
 import type { ConfirmationModalProps, LoadingModalProps, RichTextEditorProps, RollDialogProps, SharedContentModalMountProps } from './ui';
 import type { SdkEvents } from './events';
 import type { NotificationAPI } from './notifications';
@@ -81,6 +82,8 @@ export interface SDKContextValue extends NotificationAPI {
 export interface SDKComponentsValue {
     /** SDK3.10/UI3.8. Optional so older host/test injection records remain valid. */
     Dialog?: ComponentType<DialogProps>;
+    /** SDK3.10/UI3.8: system-configured inputs, without rule interpretation. */
+    ConfiguredRollDialog?: ComponentType<ConfiguredRollDialogProps>;
     /** SDK3.8/UI3.6: shared navigation and optional tool heading. */
     PageHeader: ComponentType<PageHeaderProps>;
     LoadingModal: ComponentType<LoadingModalProps>;

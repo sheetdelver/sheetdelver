@@ -10,6 +10,7 @@ import { useConfig } from '@client/ui/context/ConfigContext';
 import { useNotifications } from '@client/ui/components/NotificationSystem';
 import PageHeader from '@client/ui/components/PageHeader';
 import Dialog from '@client/ui/components/Dialog';
+import ConfiguredRollDialog from '@client/ui/components/ConfiguredRollDialog';
 import LoadingModal from '@client/ui/components/LoadingModal';
 import RollDialog from '@client/ui/components/RollDialog';
 import { ConfirmationModal } from '@client/ui/components/ConfirmationModal';
@@ -206,6 +207,7 @@ export function SDKProvider({ children, moduleId }: { children: React.ReactNode;
     // on every render while keeping the actual components as singletons.
     const components = useMemo<SDKComponentsValue>(() => ({
         Dialog,
+        ConfiguredRollDialog,
         LoadingModal,
         RollDialog,
         ConfirmationModal,

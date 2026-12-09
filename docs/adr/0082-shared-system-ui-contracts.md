@@ -1,6 +1,6 @@
 # ADR-0082: Shared system UI contracts
 
-**Status:** Accepted — C1–C2 implemented on the supporting branch; unreleased
+**Status:** Accepted — C1–C3 implemented on the supporting branch; unreleased
 **Date:** 2026-12-08
 **Scope:** Core SDK shared dialogs, roll input presentation, styling and authoring guidance
 **Baseline:** Core 0.24.0; SDK 3.9.0, module-api 1.8.0, ui-extension-api 3.7.0, roll-engine-api 1.0.0
@@ -178,7 +178,8 @@ The supporting branch now provides **SDK 3.9.0 → 3.10.0** and
 **ui-extension-api 3.7.0 → 3.8.0** for the reconciled types and optional mount type.
 These contract changes are unreleased. Module-api 1.8.0 and roll-engine-api 1.0.0
 remain unchanged. C2 includes optional Dialog and tokens in the same unreleased
-SDK/UI increment; configured roll inputs remain C3. If later reconciliation exposes unavoidable
+SDK/UI increment; C3 adds configured inputs and shared action feedback within
+that same unreleased increment. If later reconciliation exposes unavoidable
 breaking behavior, stop at that decision and select an adapter or explicit major
 version migration instead of labeling it additive. Existing modules need no higher
 floor merely because an optional component exists; adopting modules set a floor
@@ -273,7 +274,8 @@ Implemented on the supporting branch, not released:
   layer. World/session replacement removes the old page and its dialogs.
 - Temporary reconnect may reopen caller-owned `isOpen` state, with remounted
   dialog content. The host does not reset arbitrary caller state, cancel an
-  already submitted mutation or replay it. Async confirmation handling remains C3.
+  already submitted mutation or replay it. At C2, async confirmation handling
+remained C3.
 
 The tracked `shared-dialogs.browser.mjs` exercises the actual frame, confirmation,
 legacy roller and PlayerWorldBoundary with controlled transport providers. It
@@ -293,6 +295,58 @@ fixtures cover legacy calls, omitted optional injection and rejected token value
 
 Public CONTRIBUTING, MODULE_AUTHORING (including a guarded example), MODULE_MANIFEST,
 API, UI, architecture, SDK theme reference, changelog and ADR index describe the
-implemented contract and remaining C3 work. These are isolated browser checks,
+implemented C2 contract and the then-remaining C3 work. These are isolated browser checks,
 not native system roll acceptance. No module source, user configuration, service,
-production data, dependency or package version was changed. C3–C5 remain open.
+production data, dependency or package version was changed. At C2, C3–C5 remained open.
+
+
+### C3 — configured inputs and shared submission behavior, December 8, 2026
+
+Implemented on the supporting branch, not released:
+
+- Optional `ConfiguredRollDialog` alongside the existing `RollDialog`; exported
+  input, field and manual-policy types. Older injection records can omit it.
+  Existing sheet/initiative signatures and payloads are retained, including void
+  callback typing, which already permits async consumers.
+- Bounded numbers, select lists, radio choices and checkboxes with stable IDs,
+  labels, help and associated errors. Invalid schemas cannot submit; no silent
+  truncation. The form captures schema/defaults per opening to protect drafts
+  from inline-array rerenders. Internal field/mode controls are reused within
+  Core; no separate public primitive library is introduced without consumers.
+- Explicit disabled/total manual policy. Structured dice results remain system
+  content, not a forced scalar. Core returns declared values/visibility/intent;
+  modules own rules, combinations, authorization and transport. No roll-engine
+  contract, API route, dice queue or system-name exception was added.
+- Shared callback guard for configured input, confirmation and legacy sheet/
+  initiative rollers: await returned promises, synchronously reject duplicate
+  submission, disable user dismissal/controls while pending, show safe inline
+  rejection feedback and ignore retired-opening completions. Callers retain
+  closing and authoritative result ownership. There is no retry or server abort.
+- Manual state resets on legacy sheet reopening; labels are explicitly associated,
+  nonfinite totals cannot submit and roll visibility storage is allowlisted and
+  exception-safe. `useActorSheet` uses the same safe preference reader. Initiative
+  continues to use the host-prescribed audience and formula.
+- New dialog controls use scoped accent/focus colors. No global brand/theme change.
+  SDK/UI versions remain the single unreleased 3.9→3.10 / 3.7→3.8 increment;
+  application metadata remains 0.24.0 and module floors are unchanged.
+
+`configured-roll.browser.mjs` uses real injected components with controlled local
+state and intercepted browser requests. Four mechanic families, 320/390/820/1440
+widths in light/dark, exact returned input, defaults/reopening, invalid numbers,
+manual enabled/disabled, denied storage, duplicate same-tick events, rejection,
+forced retirement and late completion are covered. Paper percentile/mobile and
+pool/mobile captures were visually inspected. These are presentation fixtures,
+not claims of implemented CoC7, pool or roll-under mechanics.
+
+The existing G8 sheet/initiative fixture and settings lifecycle/dirty-form/scroll
+matrix pass after the async changes. Type fixtures cover optional capabilities,
+legacy calls and invalid schemas; unit validation checks malformed configuration,
+nonfinite/ranged/integer inputs and unavailable preferences. Core typing, client
+unit suite, SDK integrity, changed production-file lint, ADR metadata and relative
+documentation target checks pass, along with the SDK mock-host contract tests.
+
+Updated MODULE_AUTHORING (compilable contract examples, limits, callback/lifetime
+semantics), CONTRIBUTING, MODULE_MANIFEST, API, UI, architecture, ADR index and
+changelog. SDK theme reference reviewed: C2 token mechanism remains unchanged.
+No module migration, native roll acceptance or package publication is implied.
+C4 consumer pilots/compatibility and C5 full closeout remain open.

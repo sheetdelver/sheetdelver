@@ -1,3 +1,4 @@
+import type ConfiguredRollDialog from '../../../client/ui/components/ConfiguredRollDialog';
 import type { ComponentProps } from 'react';
 import { useSDKComponents, type SDKComponentsValue, type RollDialogProps, type SharedContentModalProps, type SharedContentModalMountProps } from '../../../shared/sdk/entry-react';
 import type LoadingModal from '../../../client/ui/components/LoadingModal';
@@ -8,6 +9,7 @@ import type { SharedContentModal } from '../../../client/ui/components/SharedCon
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 type Expect<T extends true> = T;
+export type ConfiguredRollContract = Expect<Equal<ComponentProps<typeof ConfiguredRollDialog>, ComponentProps<NonNullable<SDKComponentsValue['ConfiguredRollDialog']>>>>;
 export type DialogContract = Expect<Equal<ComponentProps<typeof Dialog>, ComponentProps<NonNullable<SDKComponentsValue['Dialog']>>>>;
 
 // Compiled by tsc, not merely transpiled by tsx. Check the real implementations
@@ -73,4 +75,24 @@ export function InvalidSharedUIConsumer(components: SDKComponentsValue) {
     // @ts-expect-error roll manual totals remain numeric
     const defaults: RollDialogProps = { isOpen: true, title: 'Check', type: 'ability', defaults: { abilityBonus: '2' }, onConfirm: noop, onClose: noop };
     return { loading, confirmation, initiative, configured, content, defaults };
+}
+
+export function ConfiguredConsumer() {
+    const { ConfiguredRollDialog } = useSDKComponents();
+    if (!ConfiguredRollDialog) return null;
+    return <ConfiguredRollDialog isOpen title="Skill check" manual={{ kind: 'disabled' }}
+        fields={[{ kind: 'number', id: 'bonus', label: 'Bonus dice', min: 0, max: 2, integer: true, defaultValue: 0 }]}
+        onClose={noop} onConfirm={async input => {
+            const value: number | string | boolean = input.values.bonus;
+            if (input.kind === 'manual') { const total: number = input.total; void total; }
+            void value;
+        }} />;
+}
+export function InvalidConfiguredConsumer({ ConfiguredRollDialog }: SDKComponentsValue) {
+    if (!ConfiguredRollDialog) return null;
+    // @ts-expect-error manual policy is explicit, even when disabled
+    const missing = <ConfiguredRollDialog isOpen title="Roll" fields={[]} onClose={noop} onConfirm={noop} />;
+    // @ts-expect-error executable schema is not supported
+    const script = <ConfiguredRollDialog isOpen title="Roll" manual={{ kind: 'disabled' }} fields={[{ kind: 'script', id: 'x', label: 'X', execute: noop }]} onClose={noop} onConfirm={noop} />;
+    return <>{missing}{script}</>;
 }
