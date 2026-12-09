@@ -283,7 +283,8 @@ appearance. Settings panels remain Core-themed; do not wrap them in sheet themes
 The optional `tokens` prop also works on the existing sheet/initiative roller,
 confirmation and loading components. Tokens are bounded values, not arbitrary
 style declarations: surface, foreground, muted, border, accent,
-accentForeground, control, focus and fontFamily. Plain CSS values and `var(...)`
+accentForeground, control, focus and fontFamily. Optional `colorScheme: 'light' | 'dark'`
+selects native control appearance when the dialog differs from Core. Plain CSS values and `var(...)`
 references work; URL values, declaration delimiters and oversized strings are
 ignored. Existing class slots still control layout and may override colors.
 
@@ -295,7 +296,7 @@ const paper: DialogTokens = {
   surface: 'var(--investigator-paper)', foreground: '#30251c',
   muted: '#67523e', border: '#94734d', accent: '#764b24',
   accentForeground: '#fff8e8', control: '#fff8e8', focus: '#764b24',
-  fontFamily: 'Georgia, serif',
+  fontFamily: 'Georgia, serif', colorScheme: 'light',
 };
 
 function Options({ open, onClose }: { open: boolean; onClose: () => void }) {

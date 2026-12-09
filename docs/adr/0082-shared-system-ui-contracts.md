@@ -1,6 +1,6 @@
 # ADR-0082: Shared system UI contracts
 
-**Status:** Accepted — C1–C3 implemented on the supporting branch; unreleased
+**Status:** Accepted — C1–C4 implemented on the supporting branch; unreleased
 **Date:** 2026-12-08
 **Scope:** Core SDK shared dialogs, roll input presentation, styling and authoring guidance
 **Baseline:** Core 0.24.0; SDK 3.9.0, module-api 1.8.0, ui-extension-api 3.7.0, roll-engine-api 1.0.0
@@ -350,3 +350,43 @@ semantics), CONTRIBUTING, MODULE_MANIFEST, API, UI, architecture, ADR index and
 changelog. SDK theme reference reviewed: C2 token mechanism remains unchanged.
 No module migration, native roll acceptance or package publication is implied.
 C4 consumer pilots/compatibility and C5 full closeout remain open.
+
+
+### C4 — consumer pilot and compatibility, December 9, 2026
+
+The user approved an isolated CoC7 branch from its rules-work snapshot `20c0cac`.
+Module-owned ADR-0004 records the pilot in `sd-coc7`; the user's working checkout
+and other systems remain unchanged. The pilot uses only public SDK runtime hooks:
+configured percentile inputs, dossier tokens, manual-result policy and existing
+module difficulty/pool interpretation. It keeps the existing authorized roll
+endpoint, context revision, visibility and shared dice/chat owners. Only the
+existing single additional tens die is offered; counted pools need module rules.
+
+The pilot's rendered paper surface exposed native controls still following Core's
+appearance. Optional `DialogTokens.colorScheme` now strictly accepts light/dark,
+allowing native radios and number controls to follow the instance surface. Omission
+preserves Core appearance. This stays within the same SDK3.10/UI3.8 increment.
+Public authoring/UI/theme guidance and token validation tests cover the addition.
+
+The actual dossier and host components pass four isolated browser cases (320/1440,
+light/dark), including exact existing wire payload, context header, pending state,
+manual limits, safe rejection, reopened defaults, actor retirement, late completion
+of a dismissed opening and optional-capability fallback. Paper/mobile and desktop
+captures were inspected. The fallback fixture omits the new capability from the
+current host; it is not a full old-release native acceptance run.
+All four module source suites, 49 release-tool tests, compliance/type checks and
+candidate archive packaging pass. The archive retains scoped CSS and the guarded
+capability. No package was installed, published or rolled against live Foundry.
+
+Read-only current-source typing passes for D&D, Shadowdark and Mörk Borg with the
+host's ambient types. The known standalone Shadowdark style-jsx observation is
+unchanged. C2/C3 legacy sheet/initiative, visibility and lifecycle browser regressions
+remain the shared-component behavioral evidence; these source checks do not claim
+new native gameplay acceptance for the other systems.
+
+The pilot's runtime floors remain Core0.24/moduleAPI1.8/UI3.6/roll1.0. Its optional
+new type imports require SDK3.10 for source compilation. The module's CI/release
+pins deliberately remain published Core0.24 until a supporting Core release can
+be selected; integration/publication of the pilot therefore remains separate.
+Do not raise unrelated runtime floors or advertise this source branch as releasable
+with its old build toolchain. Core application metadata remains0.24.0.

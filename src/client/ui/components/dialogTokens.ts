@@ -16,6 +16,7 @@ const properties = {
 /** Only known color/font variables, never CSS rules, image URLs or HTML. */
 export function dialogTokenStyle(tokens?: DialogTokens): CSSProperties {
     const result: Record<string, string> = {};
+    if (tokens?.colorScheme === 'light' || tokens?.colorScheme === 'dark') result.colorScheme = tokens.colorScheme;
     for (const [key, targets] of Object.entries(properties)) {
         const value = tokens?.[key as keyof DialogTokens];
         if (typeof value !== 'string' || !value.trim() || value.length > 256

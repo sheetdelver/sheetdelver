@@ -18,6 +18,7 @@ The optional SDK `Dialog` and confirmations use native top-layer placement while
 retaining their DOM ancestry and module CSS scope. Core supplies focus containment,
 Escape, initial/return focus and scroll cleanup through its existing shared hook.
 Optional instance tokens theme the frame, confirmation, loading and legacy rollers;
+`colorScheme` can select light/dark native controls for a differently themed dialog;
 omission follows Core appearance. Settings panels remain Core-themed.
 
 The player world's interaction gate hides shared dialogs during blocked states

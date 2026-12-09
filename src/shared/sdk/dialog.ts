@@ -12,6 +12,8 @@ export interface DialogTokens {
     control?: string;
     focus?: string;
     fontFamily?: string;
+    /** Native controls can follow the dialog's surface instead of Core's appearance. */
+    colorScheme?: 'light' | 'dark';
 }
 
 /** Core owns layering/focus; the system supplies semantic content and callbacks. */

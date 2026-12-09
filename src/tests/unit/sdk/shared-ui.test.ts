@@ -9,6 +9,9 @@ import { DialogInteractionContext } from '../../../client/ui/components/dialogEn
 
 export function run() {
     assert.deepEqual(dialogTokenStyle(), {});
+    assert.deepEqual(dialogTokenStyle({ colorScheme: 'light' }), { colorScheme: 'light' });
+    assert.deepEqual(dialogTokenStyle({ colorScheme: 'dark' }), { colorScheme: 'dark' });
+    assert.deepEqual(dialogTokenStyle({ colorScheme: 'normal; color:red' as 'light' }), {});
     const palette = dialogTokenStyle({ surface: 'var(--paper)', foreground: '#30251c', accentForeground: '#fff', fontFamily: 'Georgia, serif' });
     assert.equal(palette['--sd-ui-surface-raised' as keyof typeof palette], 'var(--paper)');
     assert.equal(palette['--sd-ui-accent-contrast' as keyof typeof palette], '#fff');
