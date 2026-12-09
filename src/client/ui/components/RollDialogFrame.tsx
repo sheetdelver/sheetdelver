@@ -2,6 +2,8 @@
 
 import { useId, type ReactNode, type Ref } from 'react';
 import type { SystemComponentStyles } from '@shared/sdk/interfaces';
+import type { DialogTokens } from '@shared/sdk/dialog';
+import { dialogTokenStyle } from './dialogTokens';
 
 export const defaultRollDialogTheme = {
     overlay: 'sd-ui-overlay absolute inset-0 backdrop-blur-sm transition-opacity',
@@ -25,21 +27,24 @@ export const defaultRollDialogTheme = {
 export const resolveRollDialogTheme = (theme?: SystemComponentStyles['rollDialog']) => ({ ...defaultRollDialogTheme, ...theme });
 
 /** The existing SDK sheet roller's frame, also used by bounded initiative. */
-export default function RollDialogFrame({ title, subtitle, theme, onClose, dialogRef,
-    children, footer, layer = 100, closeLabel = 'Close' }: {
+export default function RollDialogFrame({ title, subtitle, theme, tokens, onClose, dialogRef,
+    children, footer, pending = false, error, layer = 100, closeLabel = 'Close' }: {
     title: string;
     subtitle?: string;
     theme?: SystemComponentStyles['rollDialog'];
+    tokens?: DialogTokens;
     onClose: () => void;
     dialogRef?: Ref<HTMLDivElement>;
     children: ReactNode;
     footer: ReactNode;
+    pending?: boolean;
+    error?: string | null;
     layer?: number;
     closeLabel?: string;
 }) {
     const titleId = useId();
     const t = resolveRollDialogTheme(theme);
-    return <div className="fixed inset-0 flex items-center justify-center p-4" style={{ zIndex: layer }}>
+    return <div className="fixed inset-0 flex items-center justify-center p-4" style={{ zIndex: layer, ...dialogTokenStyle(tokens) }}>
         <div className={t.overlay} onClick={onClose} />
         <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId}
             className={t.container} style={{ maxHeight: '90dvh', overflowY: 'auto' }}>
@@ -48,14 +53,16 @@ export default function RollDialogFrame({ title, subtitle, theme, onClose, dialo
                     <h2 id={titleId} className={t.title}>{title}</h2>
                     {subtitle && <p className="text-sm opacity-80">{subtitle}</p>}
                 </div>
-                <button type="button" onClick={onClose} className={t.closeBtn} aria-label={closeLabel}>
+                <button type="button" onClick={onClose} disabled={pending} className={t.closeBtn} aria-label={closeLabel}>
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5" aria-hidden="true">
                         <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
                     </svg>
                 </button>
             </div>
-            <div className={t.body}>{children}</div>
-            <div className={t.footer}>{footer}</div>
+            <fieldset disabled={pending} className={t.body} style={{ minWidth: 0 }}>{children}</fieldset>
+            <fieldset disabled={pending} className={t.footer} style={{ minWidth: 0 }}>{footer}</fieldset>
+            {pending && <p role="status">Submitting…</p>}
+            {error && <p role="alert">{error}</p>}
         </div>
     </div>;
 }

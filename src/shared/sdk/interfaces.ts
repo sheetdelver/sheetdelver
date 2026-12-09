@@ -398,6 +398,7 @@ export interface SystemComponentStyles {
         container?: string;
         spinner?: string;
         text?: string;
+        subtext?: string;
     };
     globalChat?: {
         window?: string;

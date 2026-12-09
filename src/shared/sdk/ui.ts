@@ -1,6 +1,7 @@
 import type { NotificationAPI } from './notifications';
 import type { UserSession } from './contracts';
 import type { SystemComponentStyles } from './interfaces';
+import type { DialogTokens } from './dialog';
 
 // ---------------------------------------------------------------------------
 // Platform component prop interfaces
@@ -9,11 +10,16 @@ import type { SystemComponentStyles } from './interfaces';
 // ---------------------------------------------------------------------------
 
 export interface LoadingModalProps {
+    tokens?: DialogTokens;
     message?: string;
+    submessage?: string;
+    /** Defaults to true; false renders nothing. */
+    visible?: boolean;
     theme?: SystemComponentStyles['loadingModal'];
 }
 
 export interface SheetRollDialogProps {
+    tokens?: DialogTokens;
     isOpen: boolean;
     title: string;
     type: 'attack' | 'ability' | 'spell';
@@ -44,6 +50,7 @@ export type InitiativeRollChoice =
 
 /** Core owns formula resolution and transport; module overrides present only. */
 export interface InitiativeRollModalProps {
+    tokens?: DialogTokens;
     isOpen: boolean;
     type: 'initiative';
     title: string;
@@ -62,18 +69,23 @@ export interface InitiativeRollModalProps {
 export type RollDialogProps = SheetRollDialogProps | InitiativeRollModalProps;
 
 export interface ConfirmationModalProps {
-    /** Opt in when launched from a native dialog, including settings panels. */
+    tokens?: DialogTokens;
+    /** Explicitly open the dialog. Omission remains hidden for legacy callers. */
+    isOpen?: boolean;
+    /** Compatibility flag; confirmations now always use the native top layer. */
     topLayer?: boolean;
     title: string;
     message: string;
     confirmLabel?: string;
     cancelLabel?: string;
     isDanger?: boolean;
+    /** Return the mutation Promise for pending/error feedback. The caller owns closing. */
     onConfirm: () => void | Promise<void>;
     onCancel: () => void;
     theme?: SystemComponentStyles['modal'];
 }
 
+/** Compatibility-only mount; Core's persistent host owns shared content. */
 export interface SharedContentModalProps {
     type: 'image' | 'journal' | null;
     data?: {
@@ -84,6 +96,9 @@ export interface SharedContentModalProps {
     };
     onClose: () => void;
 }
+
+/** The inert mount also accepts no props; retain the legacy data type above. */
+export type SharedContentModalMountProps = Partial<SharedContentModalProps>;
 
 export interface RichTextTheme {
     container: string;

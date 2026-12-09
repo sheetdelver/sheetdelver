@@ -3,7 +3,9 @@ import type { ComponentType, RefObject } from 'react';
 import type { RealtimeActorChangedPayload } from './contracts';
 import type { ClientDocumentSource } from './client-documents';
 import type { PageHeaderProps } from './page-header';
-import type { RichTextEditorProps } from './ui';
+import type { DialogProps } from './dialog';
+import type { ConfiguredRollDialogProps } from './configured-roll';
+import type { ConfirmationModalProps, LoadingModalProps, RichTextEditorProps, RollDialogProps, SharedContentModalMountProps } from './ui';
 import type { SdkEvents } from './events';
 import type { NotificationAPI } from './notifications';
 
@@ -73,18 +75,22 @@ export interface SDKContextValue extends NotificationAPI {
 // ---------------------------------------------------------------------------
 // SDK components value — platform UI components injected at runtime
 //
-// PageHeader and RichTextEditor use their shared, checked prop contracts.
-// Remaining legacy injections retain broad types until their interfaces are reconciled.
+// Implementations and consumers share these contracts; keep injected components
+// and SDK testing fixtures checked against the same types.
 // ---------------------------------------------------------------------------
 
 export interface SDKComponentsValue {
+    /** SDK3.10/UI3.8. Optional so older host/test injection records remain valid. */
+    Dialog?: ComponentType<DialogProps>;
+    /** SDK3.10/UI3.8: system-configured inputs, without rule interpretation. */
+    ConfiguredRollDialog?: ComponentType<ConfiguredRollDialogProps>;
     /** SDK3.8/UI3.6: shared navigation and optional tool heading. */
     PageHeader: ComponentType<PageHeaderProps>;
-    LoadingModal: ComponentType<any>;
-    RollDialog: ComponentType<any>;
-    ConfirmationModal: ComponentType<any>;
+    LoadingModal: ComponentType<LoadingModalProps>;
+    RollDialog: ComponentType<RollDialogProps>;
+    ConfirmationModal: ComponentType<ConfirmationModalProps>;
     RichTextEditor: ComponentType<RichTextEditorProps>;
-    SharedContentModal: ComponentType<any>;
+    SharedContentModal: ComponentType<SharedContentModalMountProps>;
 }
 
 // ---------------------------------------------------------------------------

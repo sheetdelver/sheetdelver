@@ -14,15 +14,21 @@ storage directories retain their existing names. Legacy manifests remain support
 
 ## Contract baseline and compatibility
 
-The release baseline is Core **0.23.0**. ADR-0081's implemented branch changes
-are targeted for **0.24.0**; they are not supplied by the published 0.23.0 release.
-Repository application metadata remains at the baseline until release preparation.
+The published release baseline is Core **0.24.0**. ADR-0082's supporting branch
+reconciles shared UI types; its contract versions below are **unreleased**.
+Application metadata remains at 0.24.0 until separately authorized release preparation.
 
-| Contract | Core 0.23.0 baseline | ADR-0081 supporting host |
+An optional runtime fallback does not make new exported types available to an old
+compiler toolchain. Build an adopting module against an SDK containing its imports,
+then test the packaged fallback against the intended older host. Pin CI/release to
+a published supporting Core tag before publishing the module; its runtime floor
+can remain lower when the fallback is verified. Keep these two decisions separate.
+
+| Contract | Core 0.24.0 baseline | ADR-0082 supporting host (unreleased) |
 | --- | --- | --- |
-| SDK | 3.8.0 | 3.9.0 |
-| `module-api` | 1.7.0 | 1.8.0 |
-| `ui-extension-api` | 3.6.0 | 3.7.0 |
+| SDK | 3.9.0 | 3.10.0 |
+| `module-api` | 1.8.0 | 1.8.0 |
+| `ui-extension-api` | 3.7.0 | 3.8.0 |
 | `roll-engine-api` | 1.0.0 | 1.0.0 |
 
 Verify against [package.json](../package.json) and the canonical
@@ -210,6 +216,216 @@ the pinned release and an isolated data directory, not only Core's root check:
 the root `data/` exclusion can omit module-only logic/tests from typechecking.
 
 Do not import from SheetDelver internals such as `@shared/*`, `@client/*`, `@server/*`, `@core/*`, or `@modules/*`. If a module needs something that is not in the SDK, treat that as either a missing SDK surface or module-specific code that should live inside the module.
+
+### Shared component contracts
+
+On the ADR-0082 supporting branch (SDK 3.10 / UI 3.8, unreleased),
+`useSDKComponents()` checks all injected components against their exported prop
+interfaces. Implementations and testing helpers use those same interfaces.
+Existing supported calls and class themes retain their behavior; stricter types
+now reject unsupported props rather than accepting them through `any`.
+
+| Component | Compatibility behavior |
+| --- | --- |
+| `LoadingModal` | Optional `message`, `submessage`, `visible` (default true) and `theme.subtext` match existing rendering. `visible={false}` renders nothing. |
+| `ConfirmationModal` | Pass `isOpen` to display it. Omitted/false `isOpen` stays hidden. It now always uses the native top layer, retaining local CSS ancestry; `topLayer` remains an accepted compatibility flag. Class hooks remain supported. |
+| `RollDialog` | Existing sheet and initiative prop variants are checked separately; their controls and callback payloads are unchanged. |
+| `ConfiguredRollDialog` | Optional system-defined input form; no fixed bonus/advantage fields or roll transport. |
+| `Dialog` | Optional injected capability for module content; Core owns its native top layer, focus, scroll lock and blocked-world visibility. |
+| `SharedContentModal` | Both prop-free and legacy image/journal-prop mounts remain valid and inert. Core owns the actual shared-content host. |
+
+`SharedContentModalProps` retains its required legacy data fields, so code that
+reads them remains valid. The new `SharedContentModalMountProps` type describes
+the optional props accepted by the inert mount; it does not replace that data type.
+
+For example, existing callers can continue using:
+
+```tsx
+const { LoadingModal, ConfirmationModal } = useSDKComponents();
+return <>
+  <LoadingModal message="Loading rules" submessage="Please wait" visible={loading}
+    theme={{ text: 'module-title', subtext: 'module-muted' }} />
+  <ConfirmationModal isOpen={confirmOpen} title="Remove item?" message="Remove this item?"
+    onConfirm={removeItem} onCancel={() => setConfirmOpen(false)} />
+</>;
+```
+
+Shared confirmation and both legacy rollers await returned promises, disable
+controls/dismissal while pending, reject duplicate submissions and show a safe
+inline error on rejection. Confirmations initially focus Cancel; keyboard tests
+should verify containment and return focus rather than expect initial Close focus.
+Return the actual persistence/roll promise; starting
+background work and returning `void` cannot convey completion or failure. The
+caller still owns closing, including after success. Existing synchronous callbacks
+and roll payloads remain supported. Rejections preserve inputs; there is no retry
+or assumption that a rejected request made no change. A late completion cannot
+update a retired opening's shared UI. Callers must still guard their own asynchronous
+state/mutations with the existing SDK/world lifetime mechanisms.
+
+SDK default component mocks are visibility-aware presentation stubs, not focus,
+submission or rule simulators. Override them for interaction tests and run
+TypeScript as well as runtime tests: `tsx` alone does not check prop compatibility.
+
+The corrected C1 fields describe behavior already present in Core 0.24.0; existing
+modules need no manifest floor change just for continuing to use it. The optional
+`Dialog` and `DialogTokens` are introduced in SDK 3.10 / UI 3.8 on this unreleased
+branch. The configured input form below uses the same introduction versions. Core application
+release metadata is still 0.24.0; publish the new Core before dependent modules.
+
+### Shared dialog styling and lifetime
+
+The `SystemComponentStyles` class hooks accept ordinary CSS class names, not only
+utility classes. A sepia or other custom palette can use module-packaged CSS and
+CSS variables; hexadecimal utility classes are not required. Ensure the variables
+are defined on an ancestor of the actual dialog, not only on a sibling sheet.
+Account for the packaged module CSS scope as well as the local development build.
+
+The new shared `Dialog` and confirmation render a native `<dialog>` in their
+owning DOM tree. Native top-layer placement preserves the module's CSS ancestry;
+there is no body portal or copying of arbitrary ancestor styles. This replaces
+Core 0.24.0's confirmation portal. Mount the dialog under the same module/instance
+wrapper that defines its variables. Omitted tokens follow Core's light/dark
+appearance. Settings panels remain Core-themed; do not wrap them in sheet themes.
+
+`DialogProps` and `DialogTokens` are exported from `@sheet-delver/sdk/react`.
+The optional `tokens` prop also works on the existing sheet/initiative roller,
+confirmation and loading components. Tokens are bounded values, not arbitrary
+style declarations: surface, foreground, muted, border, accent,
+accentForeground, control, focus and fontFamily. Optional `colorScheme: 'light' | 'dark'`
+selects native control appearance when the dialog differs from Core. Plain CSS values and `var(...)`
+references work; URL values, declaration delimiters and oversized strings are
+ignored. Existing class slots still control layout and may override colors.
+
+```tsx
+import { useSDKComponents } from '@sheet-delver/sdk/react';
+import type { DialogTokens } from '@sheet-delver/sdk/react';
+
+const paper: DialogTokens = {
+  surface: 'var(--investigator-paper)', foreground: '#30251c',
+  muted: '#67523e', border: '#94734d', accent: '#764b24',
+  accentForeground: '#fff8e8', control: '#fff8e8', focus: '#764b24',
+  fontFamily: 'Georgia, serif', colorScheme: 'light',
+};
+
+function Options({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { Dialog } = useSDKComponents();
+  // An older host or injected test double may omit this optional capability.
+  if (!Dialog) return <p>This view requires shared dialog support.</p>;
+  return <Dialog isOpen={open} title="Check options" onClose={onClose} tokens={paper}>
+    <p>Place system-owned, labeled controls here.</p>
+  </Dialog>;
+}
+```
+
+A module requiring this capability declares UI API 3.8; a module supporting older
+hosts guards the optional component and supplies a usable fallback. Do not raise
+unrelated module floors. Core's SDK mock includes a visibility-aware Dialog stub;
+it renders children/footer but does not simulate focus or submissions.
+
+The caller owns open state, rules and mutations. `onClose` handles Escape, Close
+and (by default) backdrop dismissal; `closeOnBackdrop={false}` disables only the
+backdrop. `initialFocusRef` optionally selects an element inside the panel. The
+`closeDisabled` suppresses all user dismissal during submitted work. The
+frame labels itself from `title` and optional `description`, traps focus, restores
+the connected invoker and releases scroll locks on unmount. Dialog content is
+unmounted when closed or the player page becomes noninteractive. If the caller
+keeps `isOpen` true, it can reopen after a temporary reconnect; caller-owned draft
+state is not automatically erased. World/session replacement retires the page.
+These UI guards do not cancel submitted work or replace server authorization.
+Loading overlays announce progress without trapping focus; prefer inline progress
+for an ordinary action. Neither component retries mutations.
+
+### Configured roll inputs (SDK 3.10 / UI API 3.8, unreleased)
+
+Use optional `useSDKComponents().ConfiguredRollDialog` for a system-defined form.
+The existing `RollDialog` still offers ability/item/talent and advantage controls;
+its shape and sheet/initiative callback payloads are unchanged. Do not relabel
+advantage as percentile bonus dice and expect Core to interpret those rules.
+
+The new component accepts `fields`, an explicit `manual` policy, `onConfirm` and
+`onClose`, plus the shared dialog's title/description/theme/tokens. Optional
+`submitLabel` defaults to “Roll”. It supplies the existing visibility preference
+(`publicroll`, `gmroll`, `blindroll`, `selfroll`), with safe public fallback for
+missing, invalid or inaccessible storage. An in-memory selection still works when
+storage writes fail. The legacy sheet roller and `useActorSheet` also use this
+validated preference reader; initiative retains Core's prescribed audience.
+
+```tsx
+import { useSDKComponents } from '@sheet-delver/sdk/react';
+import type { ConfiguredRollInput, RollInputField } from '@sheet-delver/sdk/react';
+
+const fields: RollInputField[] = [
+  { kind: 'number', id: 'target', label: 'Skill target', min: 1, max: 100,
+    integer: true, defaultValue: 50 },
+  { kind: 'select', id: 'difficulty', label: 'Difficulty', defaultValue: 'regular',
+    options: [
+      { value: 'regular', label: 'Regular' },
+      { value: 'hard', label: 'Hard' },
+      { value: 'extreme', label: 'Extreme' },
+    ] },
+  { kind: 'number', id: 'bonus', label: 'Bonus dice', min: 0, max: 2,
+    integer: true, defaultValue: 0 },
+  { kind: 'number', id: 'penalty', label: 'Penalty dice', min: 0, max: 2,
+    integer: true, defaultValue: 0 },
+];
+
+// submit belongs to the module: validate combinations and call its authorized API.
+function SkillCheck({ open, close, submit }: {
+  open: boolean; close: () => void;
+  submit: (input: ConfiguredRollInput) => Promise<void>;
+}) {
+  const { ConfiguredRollDialog } = useSDKComponents();
+  if (!ConfiguredRollDialog) return <p>This view requires configured roll support.</p>;
+  return <ConfiguredRollDialog isOpen={open} title="Skill check" fields={fields}
+    manual={{ kind: 'disabled' }} onClose={close}
+    onConfirm={async input => { await submit(input); close(); }} />;
+}
+```
+
+Declare UI API 3.8 when requiring this form, or guard it and provide an older-host
+workflow. This is a presentation example, not implemented CoC7 rules or a transport
+payload. Publish the supporting Core release before a dependent system release.
+
+The exported contracts are `ConfiguredRollDialogProps`, `ConfiguredRollInput`,
+`RollInputField`, `RollInputValues`, `RollManualPolicy` and `RollNumberConstraints`.
+`fields` is a maximum of 16 unique named fields. IDs are lowercase ASCII starting
+with a letter, followed by letters/digits/underscore/hyphen, at most 64 characters;
+`constructor` and `prototype` are rejected. Labels are at most 160 characters and
+optional help at most 500. Core renders text, never HTML or executable schemas.
+
+- `number`: required finite `min`, `max` and numeric `defaultValue`; optional
+  `integer`. Bounds must fit JavaScript's safe integer magnitude. Empty, nonfinite,
+  out-of-range and (when requested) fractional values cannot be submitted.
+- `select` / `choice`: select list / radio group with 1–32 unique options and a
+  matching `defaultValue`. Values are nonempty strings up to 80 characters;
+  option labels follow the label limit.
+- `checkbox`: boolean `defaultValue`.
+
+Invalid configuration displays an unavailable message without a submit button;
+Core does not truncate options or invent defaults. Labels, help and validation
+errors are associated with controls; pending state disables the form. Field/option
+validation is only presentation validation. Systems must validate supplied values,
+combinations, caller permissions, world identity and resources on the server.
+
+A successful form submission passes `{ kind: 'roll', values, rollingMode }`.
+`values` contains only declared IDs with number/string/boolean values. No formula,
+dice interpretation, target resolution or success judgment is added. For manual
+input explicitly use `manual={{ kind: 'total', min: 1, max: 100, integer: true }}`
+(optionally `label`); the submission is `{ kind: 'manual', total, values,
+rollingMode }`. This scalar policy is appropriate only when the module can
+adjudicate a total. Use `manual={{ kind: 'disabled' }}` and module content in
+`Dialog` for structured dice-pool/tens-units results. Core does not discard dice
+structure or add a new roll-engine contract.
+
+Schema/defaults are snapshotted on opening, so inline arrays on rerender do not
+erase drafts. Close/reopen or remount with a new key to change configuration.
+Opening resets values, manual mode, errors and pending presentation; visibility
+uses the current preference. A blocked player page unmounts the configured form;
+reconnecting can reopen it from defaults if its owner retained `isOpen`. No action
+is replayed, and already submitted work is not cancelled. The legacy sheet roller
+also clears manual mode/value on opening, preserving its existing defaults-change
+reset behavior. System UI remains responsible for its own stored drafts and results.
+
 
 ## Metadata
 

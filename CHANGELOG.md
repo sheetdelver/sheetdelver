@@ -1,5 +1,13 @@
 # Releases
 
+## Unreleased
+- Reconcile shared component contracts
+- Preserve shared dialog themes
+- Support system-configured roll inputs
+- Await shared UI submissions
+- Patch minimatch development dependency
+- SDK 3.9.0 → 3.10.0; UI 3.7.0 → 3.8.0
+
 ## 0.24.0
 - Resolve derived compendium identities
 - Support native status artwork

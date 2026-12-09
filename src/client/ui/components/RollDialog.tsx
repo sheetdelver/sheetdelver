@@ -1,11 +1,14 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useId, useContext } from 'react';
 import InitiativeRollDialog from './InitiativeRollDialog';
 import RollDialogFrame, { defaultRollDialogTheme as defaultTheme, resolveRollDialogTheme } from './RollDialogFrame';
 import type { RollDialogProps, SheetRollDialogProps } from '@shared/sdk/ui';
+import { readRollMode, writeRollMode, isRollMode } from '@shared/sdk/roll-mode-preference';
+import { useDialogAction } from '../hooks/useDialogAction';
+import { DialogInteractionContext } from './dialogEnvironment';
 import { useModalFocus } from '../hooks/useModalFocus';
 
-function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onClose, theme }: SheetRollDialogProps) {
+function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onClose, theme, tokens }: SheetRollDialogProps) {
     const [abilityBonus, setAbilityBonus] = useState(0);
     const [itemBonus, setItemBonus] = useState(0);
     const [talentBonus, setTalentBonus] = useState(0);
@@ -13,8 +16,12 @@ function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onCl
     const [advantageMode, setAdvantageMode] = useState<'normal' | 'advantage' | 'disadvantage'>('normal');
     const [isManual, setIsManual] = useState(false);
     const [manualValue, setManualValue] = useState<string>('');
+    const id = useId();
+    const interactive = useContext(DialogInteractionContext);
+    const action = useDialogAction(isOpen && interactive);
+    const close = () => action.dismiss(onClose);
     const popupRef = useRef<HTMLDivElement>(null);
-    useModalFocus(popupRef, isOpen, onClose);
+    useModalFocus(popupRef, isOpen, close);
 
     const t = resolveRollDialogTheme(theme);
 
@@ -27,44 +34,33 @@ function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onCl
             setAdvantageMode(defaults?.advantageMode || 'normal');
 
             // Persistence: Load roll mode
-            const saved = localStorage.getItem('sheetdelver_roll_mode');
-            if (saved) setRollingMode(saved);
+            setRollingMode(readRollMode());
+            setIsManual(false);
+            setManualValue('');
         }
     }, [isOpen, defaults]);
 
     // Persistence: Save roll mode
     const updateRollMode = (mode: string) => {
+        if (!isRollMode(mode)) return;
         setRollingMode(mode);
-        localStorage.setItem('sheetdelver_roll_mode', mode);
+        writeRollMode(mode);
     };
 
-    // Close on click outside
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (popupRef.current && !popupRef.current.contains(event.target as Node)) {
-                onClose();
-            }
-        };
-
-        if (isOpen) {
-            document.addEventListener('mousedown', handleClickOutside);
-        }
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
-    }, [isOpen, onClose]);
-
     if (!isOpen) return null;
+    const validManual = !!manualValue.trim() && Number.isFinite(Number(manualValue));
+    const validBonuses = [abilityBonus, itemBonus, talentBonus].every(Number.isFinite);
 
     const handleRoll = () => {
-        onConfirm({
+        if (!validBonuses || (isManual && !validManual)) return;
+        void action.run(() => onConfirm({
             abilityBonus,
             itemBonus,
             talentBonus,
             rollingMode,
             advantageMode,
             manualValue: isManual ? Number(manualValue) : undefined
-        });
+        }));
     };
 
     const toggleAdvantage = (mode: 'advantage' | 'disadvantage') => {
@@ -92,8 +88,8 @@ function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onCl
             {isManual && (
                 <div className="py-2">
                     <div className={t.inputGroup}>
-                        <label className={t.label}>Result</label>
-                        <input
+                        <label className={t.label} htmlFor={`${id}-result`}>Result</label>
+                        <input id={`${id}-result`}
                             type="number"
                             value={manualValue}
                             onChange={e => setManualValue(e.target.value)}
@@ -108,11 +104,11 @@ function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onCl
 
             <button
                 onClick={handleRoll}
-                disabled={isManual && !manualValue.trim()}
+                disabled={!validBonuses || (isManual && !validManual)}
                 className={t.rollBtn ? t.rollBtn('normal') : defaultTheme.rollBtn('normal')}
                 style={{
-                    opacity: (isManual && !manualValue.trim()) ? 0.5 : 1,
-                    cursor: (isManual && !manualValue.trim()) ? 'not-allowed' : 'pointer'
+                    opacity: (!validBonuses || (isManual && !validManual)) ? 0.5 : 1,
+                    cursor: (!validBonuses || (isManual && !validManual)) ? 'not-allowed' : 'pointer'
                 }}
             >
                 {isManual ? 'Send Result' : rollBtnText}
@@ -149,12 +145,12 @@ function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onCl
         </div>
     );
     return (
-        <RollDialogFrame title={title} theme={theme} onClose={onClose} dialogRef={popupRef} footer={footer}>
+        <RollDialogFrame title={title} theme={theme} tokens={tokens} onClose={close} dialogRef={popupRef} footer={footer} pending={action.pending} error={action.error}>
             {/* Dynamic Inputs based on Type */}
             {(type === 'attack' || type === 'spell') && (defaults?.showItemBonus !== false) && (
                 <div className={t.inputGroup}>
-                    <label className={t.label}>Item Bonus</label>
-                    <input
+                    <label className={t.label} htmlFor={`${id}-item`}>Item Bonus</label>
+                    <input id={`${id}-item`}
                         type="number"
                         value={itemBonus}
                         onChange={e => setItemBonus(Number(e.target.value))}
@@ -165,8 +161,8 @@ function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onCl
             )}
 
             <div className={t.inputGroup}>
-                <label className={t.label}>Ability Bonus</label>
-                <input
+                <label className={t.label} htmlFor={`${id}-ability`}>Ability Bonus</label>
+                <input id={`${id}-ability`}
                     type="number"
                     value={abilityBonus}
                     onChange={e => setAbilityBonus(Number(e.target.value))}
@@ -177,8 +173,8 @@ function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onCl
 
             {(type === 'attack' || type === 'spell') && (
                 <div className={t.inputGroup}>
-                    <label className={t.label}>Talent Bonus</label>
-                    <input
+                    <label className={t.label} htmlFor={`${id}-talent`}>Talent Bonus</label>
+                    <input id={`${id}-talent`}
                         type="number"
                         value={talentBonus}
                         onChange={e => setTalentBonus(Number(e.target.value))}
@@ -189,9 +185,9 @@ function SheetRollDialog({ isOpen, title, type, actor, defaults, onConfirm, onCl
             )}
 
             <div className={`${t.inputGroup} pt-4 border-t sd-ui-divider`}>
-                <label className={t.label}>Mode</label>
+                <label className={t.label} htmlFor={`${id}-mode`}>Mode</label>
                 <div className="col-span-2 relative">
-                    <select
+                    <select id={`${id}-mode`}
                         value={rollingMode}
                         onChange={e => updateRollMode(e.target.value)}
                         className={t.select}

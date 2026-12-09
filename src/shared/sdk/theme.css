@@ -20,6 +20,11 @@
  *
  * Keep in sync with the host `@theme` in `src/app/globals.css`. Standard Tailwind utilities
  * (palette, spacing, etc.) come from the module entry's own `@import "tailwindcss"`, not here.
+ * SDK 3.10 / UI 3.8 DialogTokens are optional instance props, not additional
+ * @theme declarations. Values such as surface: 'var(--investigator-paper)' use
+ * variables on the owning DOM ancestor. Native SDK dialogs retain that scope.
+ * Optional colorScheme selects light/dark native controls for the instance.
+ * Do not mutate global Core theme variables for a sheet or settings panel.
  */
 @theme inline {
   --color-background: var(--background);

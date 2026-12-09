@@ -7,6 +7,41 @@ system-specific surfaces through the module SDK.
 
 ---
 
+## Shared system dialogs
+
+[ADR-0082](adr/0082-shared-system-ui-contracts.md) reconciles exported props and
+injected shared components and adds the dialog foundation (SDK 3.10 / UI 3.8, unreleased).
+Loading visibility/subtext, optional confirmation visibility, legacy content mounts
+and sheet/initiative variants share checked types with their implementations.
+See [component compatibility](MODULE_AUTHORING.md#shared-component-contracts).
+The optional SDK `Dialog` and confirmations use native top-layer placement while
+retaining their DOM ancestry and module CSS scope. Core supplies focus containment,
+Escape, initial/return focus and scroll cleanup through its existing shared hook.
+Confirmations initially focus Cancel, keeping the destructive action unselected.
+Optional instance tokens theme the frame, confirmation, loading and legacy rollers;
+`colorScheme` can select light/dark native controls for a differently themed dialog;
+omission follows Core appearance. Settings panels remain Core-themed.
+
+The player world's interaction gate hides shared dialogs during blocked states
+and releases their locks. A temporary reconnect can reopen a caller's still-open
+dialog with freshly mounted content; world/session replacement unmounts the old
+page. No UI change cancels or repeats an already submitted mutation. Loading is
+an announced status overlay, not a focus trap. See
+[styling and lifetime](MODULE_AUTHORING.md#shared-dialog-styling-and-lifetime).
+Optional `ConfiguredRollDialog` renders bounded number/select/radio/checkbox
+fields and an explicit manual-result policy. Controls use accessible labels,
+help/errors and scoped focus/accent colors. There are no built-in d20 assumptions;
+Core does not interpret difficulty, bonus dice or success criteria.
+
+Confirmation and configured/legacy rollers await returned promises, disable input
+and user dismissal while pending, and show safe inline rejection feedback. A ref
+guard prevents duplicate events before React rerenders; lifetime guards ignore
+late completions. Callers own closing and authoritative results. No retries or
+server cancellation are implied. A fire-and-forget callback cannot convey pending
+work: return its Promise. Visibility preferences are allowlisted and storage
+failures fall back safely. Configured schemas snapshot per opening and transient
+state resets on reopening; legacy roll payloads remain unchanged.
+
 ## Application Shell
 
 The first screen is the usable player/admin experience, not a marketing page.

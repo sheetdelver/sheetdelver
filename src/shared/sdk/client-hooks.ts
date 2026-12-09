@@ -1,3 +1,4 @@
+import { readRollMode } from './roll-mode-preference';
 import { createElement, Fragment, useCallback, useEffect, useMemo, useSyncExternalStore, useState } from 'react';
 import type { ModuleWorldSnapshot, WorldSettingResult } from './world';
 import type { FoundryPackageSnapshot } from './packages';
@@ -148,7 +149,6 @@ export interface UseActorSheetResult<TActor = PreparedActorData> {
     update: (path: string, value: unknown) => Promise<void>;
 }
 
-const ROLL_MODE_STORAGE_KEY = 'sheetdelver_roll_mode';
 
 /**
  * Actor-focused sheet controller (decision 16). Reads the authorized prepared Actor through the host cache,
@@ -167,7 +167,7 @@ export function useActorSheet<TActor = PreparedActorData>(
 
     const roll = useCallback(async (type: string, key: string, options: Record<string, unknown> = {}) => {
         if (!actor) return;
-        const storedMode = typeof window !== 'undefined' ? window.localStorage.getItem(ROLL_MODE_STORAGE_KEY) : null;
+        const storedMode = readRollMode();
         const rollOptions = {
             ...options,
             rollMode: options.rollMode ?? storedMode ?? 'publicroll',
