@@ -20,6 +20,22 @@ export async function run() {
     assert.equal(buildActorCardProjection(actor, null, true).statuses, undefined);
     assert.equal(buildActorCardProjection(actor, {getActorCardData:()=>({statuses:[]})}, true).statuses, undefined);
     assert.equal(normalizeActorCardStatuses(Array.from({length:100},(_,i)=>({id:`s${i}`,label:'Status'}))).length,8);
+    const indicators = normalizeActorCardStatuses([
+        {id:'cold',label:'Cold resistance',icon:'snowflake',color:'blue',display:'indicator'},
+        {id:'poison',label:'Poison immunity',icon:'droplet',color:'purple',display:'indicator'},
+        {id:'fire',label:'Fire vulnerability',icon:'flame',color:'red',display:'indicator'},
+    ]);
+    assert.deepEqual(indicators.map(row=>[row.icon,row.color,row.display]), [
+        ['snowflake','blue','indicator'],['droplet','purple','indicator'],['flame','red','indicator'],
+    ]);
+    assert.equal(normalizeActorCardStatuses([{id:'cold',label:'Cold resistance',section:' Defenses '}])[0].section,'Defenses');
+    for (const section of ['', ' '.repeat(5), 'x'.repeat(41), {}, null]) {
+        assert.equal(normalizeActorCardStatuses([{id:'s',label:'Status',section}])[0].section,undefined);
+    }
+    for (const color of ['#ff0000','url(https://invalid)','var(--secret)','__proto__',{},null]) {
+        assert.equal(normalizeActorCardStatuses([{id:'s',label:'Safe',icon:'__proto__',color}])[0].color,undefined);
+        assert.equal(normalizeActorCardStatuses([{id:'s',label:'Safe',icon:'__proto__',color}])[0].icon,'circle');
+    }
     const image = 'systems/dnd5e/icons/svg/statuses/grappled.svg';
     assert.equal(normalizeActorCardStatuses([{id:'grappled',label:'Grappled',img:image}])[0].img,image);
     for (const img of ['https://external.invalid/a.svg','//external.invalid/a.svg','data:image/svg+xml,x',

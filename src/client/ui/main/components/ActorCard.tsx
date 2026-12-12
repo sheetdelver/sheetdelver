@@ -6,6 +6,7 @@ import { useConfig } from '@client/ui/context/ConfigContext';
 import { ActorCardBlock } from '@shared/sdk';
 import type { ActorDto } from '@shared/contracts/actors';
 import { ActorCardStatuses } from './ActorCardStatuses';
+import { normalizeActorCardStatuses } from '@shared/contracts/actorCardStatus';
 
 interface ActorCardProps {
     actor: ActorDto;
@@ -29,6 +30,8 @@ export const ActorCard = ({
     const actorId = actor.id || actor._id || '';
     const actorRecord = actor as Record<string, any>;
     const customData = actorId ? (actorCards[actorId] || {}) : {};
+    const statuses = normalizeActorCardStatuses(customData.statuses);
+    const sections = [...new Set(statuses.flatMap(status => status.section ? [status.section] : []))];
 
     const handleClick = () => {
         if (!clickable || !actorId) return;
@@ -91,7 +94,7 @@ export const ActorCard = ({
 
                     <p className="opacity-60 text-sm mb-2 capitalize truncate">{displaySubtext}</p>
 
-                    <ActorCardStatuses statuses={customData.statuses} resolveImageUrl={resolveImageUrl} />
+                    <ActorCardStatuses statuses={statuses.filter(status => !status.section)} resolveImageUrl={resolveImageUrl} />
 
                     <div className="grid grid-cols-2 gap-2 text-sm">
                         {customData.blocks ? (
@@ -133,6 +136,12 @@ export const ActorCard = ({
                             </>
                         )}
                     </div>
+                    {sections.map(section => (
+                        <div key={section} className="sd-ui-inset px-3 py-1.5 rounded-lg mt-2 text-sm" role="group" aria-label={section}>
+                            <span className="opacity-50 text-[10px] uppercase tracking-tighter block">{section}</span>
+                            <ActorCardStatuses statuses={statuses.filter(status => status.section === section)} resolveImageUrl={resolveImageUrl} inSection />
+                        </div>
+                    ))}
                     {!!customData.footer && (
                         <div className="mt-2 text-xs opacity-70 border-t sd-ui-divider pt-2">
                             {String(customData.footer)}

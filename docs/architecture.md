@@ -24,6 +24,15 @@ SheetDelver is designed as a **Headless Client Proxy** for Foundry VTT. It follo
 
 ## 2. Hardened Environment Model (4-Folder Root)
 
+ADR-0083 extends dashboard status presentation with optional named-icon colors
+and general-purpose glyphs. A shared allowlist validates both server projections
+and client rendering. Core maps accepted values to Lucide components and fixed
+colors; it accepts no CSS, markup or new asset URL format. Optional bounded
+plain-text section headings group entries below stats; ungrouped statuses retain
+their prior position and the entry budget remains global. Image precedence and
+named-icon fallback are retained. System meaning and indicator ordering remain
+module-owned; no new state store, lifecycle, endpoint or authorization is introduced.
+
 To ensure stability and prevent environment pollution (e.g., Node.js leaks in the browser), SheetDelver enforces a strict **Logic Firewall** via its directory structure:
 
 - **`src/client` (`@client`)**: Pure frontend code. Contains UI components, React hooks, and browser-safe services. Strictly forbidden from importing Node.js globals (`fs`, `path`, `process`).

@@ -581,6 +581,14 @@ supply HTML or override the label. Updates use existing card
 refreshes, including removal when a status or its permission disappears. See the
 [bounded authoring contract](MODULE_AUTHORING.md#optional-dashboard-status).
 
+ADR-0083 adds optional fixed-palette named-icon colors and additional glyphs
+(SDK 3.11 / UI API 3.9, unreleased). `display: 'indicator'` keeps the label only
+for assistive technology and hover; existing badges stay labeled. Core owns the
+palette, icon components and neutral backing for contrast in both appearances.
+Optional bounded `section` headings place grouped indicators in titled blocks below
+the stats; ungrouped statuses retain their existing position. Image artwork is
+not recolored. No arbitrary module CSS or SVG markup is accepted.
+
 ### Linked dice stages
 
 Optional `diceSequence: 'linked'` card intent uses the existing shared renderer and
