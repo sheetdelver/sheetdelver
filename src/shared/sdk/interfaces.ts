@@ -63,12 +63,20 @@ export interface ActorCardData {
 export interface ActorCardStatus {
     id: string;
     label: string;
-    icon?: 'circle' | 'heart' | 'skull' | 'shield' | 'sparkles' | 'warning' | 'clock';
+    icon?: 'circle' | 'heart' | 'skull' | 'shield' | 'sparkles' | 'warning' | 'clock'
+        | 'snowflake' | 'droplet' | 'flame' | 'zap' | 'sun' | 'brain' | 'waves'
+        | 'hammer' | 'swords' | 'arrow-up-right' | 'orbit' | 'flask';
+    /** Optional named-icon color from Core's fixed palette; never CSS or a URL.
+     * Introduced in SDK 3.11 / UI API 3.9. Does not recolor native images. */
+    color?: 'blue' | 'purple' | 'red' | 'green' | 'yellow' | 'cyan' | 'gray' | 'pink' | 'orange';
     /** Optional Foundry-relative static image path; named icon remains the fallback. */
     img?: string;
     tone?: 'neutral' | 'success' | 'attention' | 'danger';
     /** Badge shows its label; indicator is compact with an accessible label. */
     display?: 'badge' | 'indicator';
+    /** Optional plain-text section heading (up to 40 characters). Group these
+     * entries below the card's stats; omitted entries stay near its name. */
+    section?: string;
 }
 
 export interface ActorSheetData {

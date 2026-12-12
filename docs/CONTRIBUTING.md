@@ -4,6 +4,12 @@ Welcome to **SheetDelver**! We appreciate your interest in contributing to this 
 
 ## Getting Started
 
+Dashboard presentation extensions follow [ADR-0083](adr/0083-dashboard-indicator-icons.md):
+systems select meanings and ordering; Core owns bounded glyphs/colors and accessible
+rendering. SDK 3.11 / UI 3.9 additions are currently unreleased. Preserve the existing
+manifest opt-in, authorization and safe fallback; update the
+[authoring reference](MODULE_AUTHORING.md#optional-dashboard-status) with changes.
+
 ### Prerequisites
 - Node.js 22.12+
 - A running instance of Foundry VTT generation 13 or 14
