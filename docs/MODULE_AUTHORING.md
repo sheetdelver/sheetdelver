@@ -653,6 +653,36 @@ nonempty plain-text `label` (up to 80 characters). Optional choices:
 | `img` | Optional Foundry-relative static image path; named `icon` is the fallback |
 | `tone` | `neutral`, `success`, `attention`, `danger` |
 | `display` | `badge` (visible label, default), `indicator` (compact icon with accessible label) |
+| `section` | Optional plain-text heading, up to 40 characters; groups entries in a block below stats (SDK 3.11 / UI 3.9, unreleased) |
+
+The ADR-0083 development branch adds **SDK 3.10.0 → 3.11.0** and
+**UI API 3.8.0 → 3.9.0** (unreleased; Core metadata remains 0.25.0).
+Additional named icons are `snowflake`, `droplet`, `flame`, `zap`, `sun`, `brain`,
+`waves`, `hammer`, `swords`, `arrow-up-right`, `orbit` and `flask`.
+Optional `color` accepts only `blue`, `purple`, `red`, `green`, `yellow`, `cyan`,
+`gray`, `pink` or `orange`. Core colors the named glyph on a neutral dark backing;
+native `img` artwork keeps its own colors. Unsupported colors are dropped and
+unknown icons fall back to `circle`; arbitrary CSS, hex values and URLs are rejected.
+
+```ts
+import type { ActorCardStatus } from '@sheet-delver/sdk';
+const status: ActorCardStatus = {
+  id: 'cold-resistance', label: 'Cold resistance',
+  icon: 'snowflake', color: 'blue', display: 'indicator', section: 'Defenses',
+};
+```
+
+Entries without `section` keep their existing position near the character name.
+Section headings are trimmed, bounded and rendered as escaped text; invalid values
+are omitted. The eight-entry limit applies across all sections, not per section.
+Indicators have no visible label; their plain-text label remains available to
+screen readers and on hover. Keep different meanings in that label even when
+they share a glyph. Do not use color alone to communicate meaning. Return the
+most useful entries first and account for Core's eight-entry limit. System
+integrations decide whether summaries belong on the dashboard or full sheet.
+Build adoption against SDK 3.11 types and publish Core before dependent build pins;
+older supported hosts may show neutral fallback icons, so optional adoption alone
+does not require raising runtime floors. No published supporting tag exists yet.
 
 The integration determines active states and numeric levels, and formats labels
 such as `Poisoned` or `Exhaustion 2`. Core renders the supplied presentation; it does

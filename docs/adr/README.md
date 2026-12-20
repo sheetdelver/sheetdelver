@@ -1,5 +1,14 @@
 # Core decision and completion index
 
+## Current work — December 12, 2026
+
+[ADR-0083: Dashboard indicator icons](0083-dashboard-indicator-icons.md) adds bounded
+named glyphs and colors, preserving optional status authorization and older-host
+fallback. SDK 3.10.0 → 3.11.0 / UI 3.8.0 → 3.9.0 are unreleased; application metadata
+remains 0.25.0. Module-api and roll-engine contracts are unchanged.
+The operator verified the final bottom-row defense block. Core 0.26.0 is the
+release target; PR checks, merge and publication remain separate.
+
 ## Current closeout — December 9, 2026
 
 Core [0.25.0 is published](https://github.com/sheetdelver/sheetdelver/releases/tag/v0.25.0).

@@ -17,6 +17,12 @@ Examples use abstract ids such as `<moduleId>`, `<actorId>`, and
 
 ## Shared component contracts (client SDK)
 
+The optional `ActorCardData.statuses` presentation contract adds named glyphs and
+a fixed `color` palette and bounded `section` headings in SDK 3.11 / UI API 3.9 (ADR-0083, unreleased).
+The [dashboard status reference](MODULE_AUTHORING.md#optional-dashboard-status)
+lists the accepted values, icon-only display and older-host fallback. Existing
+card endpoints, opt-in and current OBSERVER-or-higher authorization are unchanged.
+
 Shared component props are checked through `useSDKComponents()` starting with
 Core 0.25.0 (SDK 3.10 / UI 3.8, ADR-0082). See the
 [component compatibility reference](MODULE_AUTHORING.md#shared-component-contracts)
