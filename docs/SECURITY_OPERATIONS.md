@@ -315,3 +315,24 @@ A scoped `engine.io-client` override permits patched ws8 releases because that
 client's declared `~8.21.0` range excludes the fix. Remove the override once an
 upstream client accepts a patched range, and verify every resolved ws copy.
 Do not use `npm audit fix --force` to apply its suggested Socket.IO4.2.0 downgrade.
+
+The December 27, 2026 correction for the planned 0.26.1 patch updates
+sanitize-html 2.18.1 → 2.19.0, its types 2.16.1 → 2.16.2, domutils
+4.0.2 → 4.1.2 and resolved semver copies to 6.3.2 / 7.8.6. The types update
+also removes its obsolete htmlparser2/domutils dependency subtree. This addresses
+the [SVG/SMIL sanitization advisory](https://github.com/advisories/GHSA-8g6g-w2rq-xcmc),
+[DOM traversal denial of service](https://github.com/advisories/GHSA-42h4-gpjh-8xhf)
+and [version-range parsing denial of service](https://github.com/advisories/GHSA-rfgr-cjwv-66j6).
+The five reported package findings include inherited dependency-chain findings;
+they do not establish five independently exploitable application paths.
+Core already discards SVG/MathML at its rich-HTML boundary, and the regression
+suite verifies that SVG/SMIL is removed while supported Foundry markup remains.
+The correction uses compatible dependency updates without new overrides. Next.js,
+its development patch and SDK/API contracts are unchanged.
+
+On December 27, a clean install and both full/production audits reported zero
+findings. Lint, type checks and unit/client/integration suites passed on Node
+24.24.0; the sanitizer boundary also passed on Node 22.24.0, and an isolated
+production build completed on that CI-compatible Node 22 runtime. Fixtures used
+no deployment credentials or live Foundry sessions. These are local results;
+CI and production deployment acceptance remain separate.
