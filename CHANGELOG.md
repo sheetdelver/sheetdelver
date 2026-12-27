@@ -1,5 +1,9 @@
 # Releases
 
+## 0.26.1
+- Patch HTML parsing dependencies
+- Patch semantic-version parsing dependencies
+
 ## 0.26.0
 - Add colored dashboard indicators
 - SDK 3.10.0 → 3.11.0; UI 3.8.0 → 3.9.0
