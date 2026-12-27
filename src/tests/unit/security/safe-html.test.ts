@@ -63,6 +63,14 @@ function runAdversarialCases(): void {
 
     const safeRaster = sanitizeRichHtml('<img src="data:image/png;base64,iVBORw0KGgo=">');
     assert.match(safeRaster, /data:image\/png;base64,iVBORw0KGgo=/);
+
+    // GHSA-8g6g-w2rq-xcmc: retain our HTML-only boundary across sanitizer updates.
+    // SVG/SMIL must not survive even when attributeName has extra namespace colons.
+    const smil = sanitizeRichHtml(
+        '<p>Before</p><svg><a><animate attributeName="xlink:href:x" '
+        + 'values="javascript:alert(1)" /></a></svg><p>After</p>',
+    );
+    assert.equal(smil, '<p>Before</p><p>After</p>');
 }
 
 function runRawSinkArchitectureGuard(): void {
