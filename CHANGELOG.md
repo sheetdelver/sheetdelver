@@ -1,5 +1,11 @@
 # Releases
 
+## Unreleased
+- Separate computed roll results
+- Animate recorded percentile dice
+- Add configured count markers
+- SDK 3.11.0 → 3.12.0; module-api 1.8.0 → 1.9.0; UI 3.9.0 → 3.10.0
+
 ## 0.26.0
 - Add colored dashboard indicators
 - SDK 3.10.0 → 3.11.0; UI 3.8.0 → 3.9.0

@@ -21,6 +21,7 @@ const presets={
  percentile:{fields:[number('target','Skill target',1,100,50),{kind:'select',id:'difficulty',label:'Difficulty',help:'The system interprets the selected threshold.',defaultValue:'regular',options:[{value:'regular',label:'Regular'},{value:'hard',label:'Hard'},{value:'extreme',label:'Extreme'}]},number('bonus','Bonus dice',0,2,0),number('penalty','Penalty dice',0,2,0)],manual:{kind:'total',min:1,max:100,integer:true}},
  pool:{fields:[number('pool','Pool size',1,20,5),number('target','Success threshold',2,6,5),{kind:'checkbox',id:'explode',label:'Exploding dice',defaultValue:false}],manual:{kind:'disabled'}},
  under:{fields:[number('target','Roll under target',1,20,12),number('modifier','Difficulty modifier',-5,5,0)],manual:{kind:'total',min:3,max:18,integer:true}},
+ markers:{fields:[{kind:'markers',id:'bonus',label:'Bonus dice',max:2,defaultValue:0}],manual:{kind:'disabled'}},
  invalid:{fields:[number('constructor','Invalid',0,1,0)],manual:{kind:'disabled'}}
 };
 window.inputs=[];window.calls=0;window.fail=false;window.pending=false;
@@ -75,6 +76,16 @@ try {
     await page.waitForFunction(f=>window.inputs.at(-1)?.values[f]===(f==='pool'?5:f==='advantage'?'advantage':12),family==='pool'?'pool':family==='d20'?'advantage':'target');
     await d.getByRole('button',{name:'Close',exact:true}).click();
    }
+   // Native radio semantics provide keyboard count selection, including zero/reset.
+   await page.evaluate(()=>window.openFamily('markers'));const markers=page.getByRole('dialog',{name:'markers check',exact:true});await markers.waitFor();
+   const zero=markers.getByRole('radio',{name:'0',exact:true});assert.ok(await zero.isChecked());await zero.focus();
+   await page.keyboard.press('ArrowRight');assert.ok(await markers.getByRole('radio',{name:'1',exact:true}).isChecked());
+   await page.keyboard.press('ArrowRight');assert.ok(await markers.getByRole('radio',{name:'2',exact:true}).isChecked());
+   await markers.getByRole('button',{name:'Roll',exact:true}).click();await page.waitForFunction(()=>window.inputs.at(-1)?.values.bonus===2);
+   await zero.check();await markers.getByRole('button',{name:'Roll',exact:true}).click();await page.waitForFunction(()=>window.inputs.at(-1)?.values.bonus===0);
+   await page.evaluate(()=>window.pending=true);await markers.getByRole('button',{name:'Roll',exact:true}).click();await markers.getByRole('status').waitFor();
+   assert.ok(await zero.isDisabled());await page.evaluate(()=>{window.resolve();window.pending=false});await markers.getByRole('status').waitFor({state:'detached'});
+   await markers.getByRole('button',{name:'Close',exact:true}).click();
    // Duplicate events are rejected synchronously, not only after React rerenders.
    await page.evaluate(()=>{window.pending=true;window.openFamily('percentile')});await dialog.waitFor();
    const before=await page.evaluate(()=>window.calls);

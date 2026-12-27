@@ -23,6 +23,8 @@ export function validRollConfiguration(fields: readonly RollInputField[], manual
             || ['constructor', 'prototype'].includes(field.id) || ids.has(field.id) || !text(field.label)
             || (field.help !== undefined && !text(field.help, 500))) return false;
         ids.add(field.id);
+        if (field.kind === 'markers') return Number.isInteger(field.max) && field.max >= 1 && field.max <= 12
+            && typeof field.defaultValue === 'number' && !numberError(field.defaultValue, { min: 0, max: field.max, integer: true });
         if (field.kind === 'number') return bounds(field) && typeof field.defaultValue === 'number' && !numberError(field.defaultValue, field);
         if (field.kind === 'checkbox') return typeof field.defaultValue === 'boolean';
         if (field.kind !== 'select' && field.kind !== 'choice') return false;
@@ -35,6 +37,7 @@ export function validRollConfiguration(fields: readonly RollInputField[], manual
     });
 }
 export function rollFieldError(field: RollInputField, value: unknown): string | null {
+    if (field.kind === 'markers') return numberError(value, { min: 0, max: field.max, integer: true });
     if (field.kind === 'number') return numberError(value, field);
     if (field.kind === 'checkbox') return typeof value === 'boolean' ? null : 'Choose an option.';
     return field.options.some(option => option.value === value) ? null : 'Choose an available option.';

@@ -1,5 +1,7 @@
 import type { ChatCard } from './interfaces';
 import { SdkError } from './errors';
+import { readChatCardResult, readDiceAppearance } from '../contracts/rollPresentation';
+import { readRecordedDice, validDiceReferences } from '../contracts/recordedDice';
 
 /** Validate recorded data without evaluating formulas or interpreting system-specific terms. */
 export function serializeEvaluatedRolls(value: unknown): string[] {
@@ -23,7 +25,9 @@ export function serializeEvaluatedRolls(value: unknown): string[] {
 
 /** Shared by the real request runtime and the SDK test host; no transport or UI dependencies. */
 export function createChatCardMessage(card: ChatCard): Record<string, unknown> {
-    const { evaluatedRolls, diceSequence, ...displayCard } = card;
+    const { evaluatedRolls, diceSequence, diceAppearance, result, ...displayCard } = card;
+    const checkedResult = result === undefined ? undefined : readChatCardResult(result);
+    if (checkedResult === null) throw new SdkError('validation', 'Invalid structured roll result.');
     if (diceSequence !== undefined && diceSequence !== 'linked') throw new SdkError('validation', 'ChatCard.diceSequence must be linked when provided.');
     if (card.rolls !== undefined && (!Array.isArray(card.rolls) || card.rolls.some(roll =>
         !roll || typeof roll !== 'object' || typeof roll.formula !== 'string'
@@ -35,9 +39,18 @@ export function createChatCardMessage(card: ChatCard): Record<string, unknown> {
         throw new SdkError('validation', 'ChatCard.evaluatedRolls must contain serialized Roll strings.');
     }
     const rolls = evaluatedRolls === undefined ? [] : serializeEvaluatedRolls(evaluatedRolls);
+    const appearance = diceAppearance === undefined ? undefined : readDiceAppearance(diceAppearance);
+    if (appearance === null) throw new SdkError('validation', 'Invalid recorded dice appearance.');
+    if (appearance?.length) {
+        const dice = readRecordedDice(rolls.map(roll => JSON.parse(roll)));
+        if (!dice || !validDiceReferences(appearance, dice)) {
+            throw new SdkError('validation', 'Dice appearance must reference recorded d10 results.');
+        }
+    }
     return {
         content: String(card.content ?? card.flavor ?? card.title ?? ''),
-        flags: { sheetDelver: { chatCard: displayCard, ...(diceSequence ? { diceSequence } : {}) } },
+        flags: { sheetDelver: { chatCard: { ...displayCard, ...(checkedResult ? { result: checkedResult } : {}) },
+            ...(diceSequence ? { diceSequence } : {}), ...(appearance ? { diceAppearance: appearance } : {}) } },
         ...(card.flavor ? { flavor: card.flavor } : {}),
         ...(rolls.length ? { rolls } : {}),
     };

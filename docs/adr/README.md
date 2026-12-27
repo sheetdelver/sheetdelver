@@ -1,13 +1,21 @@
 # Core decision and completion index
 
-## Current work — December 12, 2026
+## Current work — December 20, 2026
 
-[ADR-0083: Dashboard indicator icons](0083-dashboard-indicator-icons.md) adds bounded
-named glyphs and colors, preserving optional status authorization and older-host
-fallback. SDK 3.10.0 → 3.11.0 / UI 3.8.0 → 3.9.0 are unreleased; application metadata
-remains 0.25.0. Module-api and roll-engine contracts are unchanged.
-The operator verified the final bottom-row defense block. Core 0.26.0 is the
-release target; PR checks, merge and publication remain separate.
+[ADR-0084: Structured roll results](0084-structured-roll-results.md) separates
+module-computed chat totals/grades from recorded dice animation, adds bounded
+percentile appearance references and optional count markers. SDK 3.11 → 3.12,
+module-api 1.8 → 1.9 and UI 3.9 → 3.10 are unreleased; roll-engine-api remains 1.0.
+Core metadata stays 0.26.0. CoC7 adoption and native acceptance remain separate.
+
+## Dashboard closeout — December 20, 2026
+
+[ADR-0083](0083-dashboard-indicator-icons.md) shipped in
+[Core 0.26.0](https://github.com/sheetdelver/sheetdelver/releases/tag/v0.26.0),
+following PR #71. Release publication, local tag and squash c2ae224c verified.
+SDK 3.10 → 3.11 and UI 3.8 → 3.9 add dashboard glyphs/colors/sections.
+Operator visual acceptance and isolated evidence are retained; D&D adoption is
+separate module work, not a remaining Core implementation gate.
 
 ## Current closeout — December 9, 2026
 

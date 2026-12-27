@@ -14,9 +14,10 @@ storage directories retain their existing names. Legacy manifests remain support
 
 ## Contract baseline and compatibility
 
-The current published release is Core **0.25.0**. It includes ADR-0082's shared UI
-contracts, scoped dialogs and configurable roll inputs. The table compares the
-previous release with the contracts provided by Core 0.25.0.
+The release baseline is Core **0.26.0**, which includes shared system UI and
+dashboard indicator sections. ADR-0084 adds structured roll results and marker
+inputs on the development branch; these additions are **not yet released**.
+Application metadata remains 0.26.0 until release preparation.
 
 An optional runtime fallback does not make new exported types available to an old
 compiler toolchain. Build an adopting module against an SDK containing its imports,
@@ -24,11 +25,11 @@ then test the packaged fallback against the intended older host. Pin CI/release 
 a published supporting Core tag before publishing the module; its runtime floor
 can remain lower when the fallback is verified. Keep these two decisions separate.
 
-| Contract | Core 0.24.0 | Core 0.25.0 (published) |
+| Contract | Core 0.26.0 | ADR-0084 development (unreleased) |
 | --- | --- | --- |
-| SDK | 3.9.0 | 3.10.0 |
-| `module-api` | 1.8.0 | 1.8.0 |
-| `ui-extension-api` | 3.7.0 | 3.8.0 |
+| SDK | 3.11.0 | 3.12.0 |
+| `module-api` | 1.8.0 | 1.9.0 |
+| `ui-extension-api` | 3.9.0 | 3.10.0 |
 | `roll-engine-api` | 1.0.0 | 1.0.0 |
 
 Verify against [package.json](../package.json) and the canonical
@@ -403,6 +404,13 @@ optional help at most 500. Core renders text, never HTML or executable schemas.
   matching `defaultValue`. Values are nonempty strings up to 80 characters;
   option labels follow the label limit.
 - `checkbox`: boolean `defaultValue`.
+- `markers` (SDK 3.12 / UI 3.10, unreleased): integer `max` from 1–12 and numeric
+  integer `defaultValue` from 0–max. Renders cumulative pips with a zero/reset
+  choice. Native radios support arrow keys and announce the selected count.
+  Submits a number, shares the pending/disabled state and accepts scoped tokens.
+  Example: `{ kind: 'markers', id: 'bonus', label: 'Bonus dice', max: 2, defaultValue: 0 }`.
+  Older hosts do not support this field kind; retain a number/choice fallback or
+  require the supporting UI API after publication.
 
 Invalid configuration displays an unavailable message without a submit button;
 Core does not truncate options or invent defaults. Labels, help and validation
@@ -653,10 +661,10 @@ nonempty plain-text `label` (up to 80 characters). Optional choices:
 | `img` | Optional Foundry-relative static image path; named `icon` is the fallback |
 | `tone` | `neutral`, `success`, `attention`, `danger` |
 | `display` | `badge` (visible label, default), `indicator` (compact icon with accessible label) |
-| `section` | Optional plain-text heading, up to 40 characters; groups entries in a block below stats (SDK 3.11 / UI 3.9, unreleased) |
+| `section` | Optional plain-text heading, up to 40 characters; groups entries in a block below stats (SDK 3.11 / UI 3.9, Core 0.26.0) |
 
-The ADR-0083 development branch adds **SDK 3.10.0 → 3.11.0** and
-**UI API 3.8.0 → 3.9.0** (unreleased; Core metadata remains 0.25.0).
+Core 0.26.0 shipped ADR-0083 with **SDK 3.10.0 → 3.11.0** and
+**UI API 3.8.0 → 3.9.0**.
 Additional named icons are `snowflake`, `droplet`, `flame`, `zap`, `sun`, `brain`,
 `waves`, `hammer`, `swords`, `arrow-up-right`, `orbit` and `flask`.
 Optional `color` accepts only `blue`, `purple`, `red`, `green`, `yellow`, `cyan`,
@@ -680,9 +688,9 @@ screen readers and on hover. Keep different meanings in that label even when
 they share a glyph. Do not use color alone to communicate meaning. Return the
 most useful entries first and account for Core's eight-entry limit. System
 integrations decide whether summaries belong on the dashboard or full sheet.
-Build adoption against SDK 3.11 types and publish Core before dependent build pins;
+Build adoption against SDK 3.11 types (Core v0.26.0 or later);
 older supported hosts may show neutral fallback icons, so optional adoption alone
-does not require raising runtime floors. No published supporting tag exists yet.
+does not require raising runtime floors.
 
 The integration determines active states and numeric levels, and formats labels
 such as `Poisoned` or `Exhaustion 2`. Core renders the supplied presentation; it does
@@ -1098,7 +1106,8 @@ may ignore the marker; no rules or recorded faces change.
 
 `ChatCard.rolls` remains display-only formula/total summaries. They stay in
 card flags, never native ChatMessage rolls, and cannot animate dice. Native
-rolls take display precedence when both fields are present. Summary-only cards
+rolls take display precedence unless an explicit valid `result` is supplied
+(see below). Summary-only cards
 follow ordinary chat visibility, not native-roll placeholders.
 
 Evaluated rolls require JSON strings with class, formula, finite total,
@@ -1117,6 +1126,101 @@ See [ADR-0041](adr/0041-sdk-chat-card-roll-contract.md) for the contract decisio
 See [3D Dice Presentation](dice-presentation.md) and
 [ADR-0039](adr/0039-client-dice-presentation.md).
 
+
+### Computed results and post-roll grades
+
+ADR-0084 adds `ChatCard.result` and `diceAppearance` in SDK 3.12 / module-api 1.9 /
+UI 3.10 (**unreleased**). Modules can post one computed total and outcome while
+retaining original evaluated Rolls for 3D dice. Core does not calculate success,
+select percentile candidates or execute callbacks from chat metadata.
+
+`result` has a nonblank `label` (up to 160 characters), finite numeric `total`
+within safe-integer magnitude, optional `outcome: { label, tone? }` (label up to
+80; tone `neutral`, `success` or `failure`), and optional `breakdown` (up to 24
+entries). Each breakdown entry has a nonblank `label` (80), `value` (160), and
+optional `state: 'kept' | 'dropped'`. Text is escaped; arbitrary HTML/CSS is not
+supported. One valid result replaces native total boxes in SheetDelver chat and
+previews. Invalid stored result metadata falls back to legacy rendering. This
+does not change Foundry's own chat renderer or native Roll totals.
+
+Use an authorized **module server route** for graded checks:
+
+1. Validate the request and current Actor access, target and system options.
+2. Evaluate using `req.runtime.rolls.roll(formula, label, { displayChat: false })`.
+3. Inspect that evaluated result and calculate the grade in module code.
+4. Post once with `req.runtime.chat.card({ result, evaluatedRolls: draw.rolls },
+   { rollMode, speaker })` using the validated visibility/speaker context.
+
+For a normal `1d100`, the module's grading function receives `draw.total` and the
+validated target/difficulty. It returns the outcome label and optional tone for
+the same message. No generic `/api/actors/:id/roll` hook is required; that route
+continues to post ordinary rolls with their pre-roll label. Do not post there and
+then call the module route too. Never automatically retry a post after an
+ambiguous transport failure.
+
+For percentile bonus/penalty, evaluate one shared units die and all tens dice once.
+The following module-side example assumes the Actor, penalty selection, roll mode
+and speaker were already validated. It demonstrates one extra tens die, using
+the `1d10-1` digit convention; `grade` is the system's own function.
+
+```ts
+import type { RecordedDieAppearance } from '@sheet-delver/sdk';
+
+const draw = await req.runtime.rolls.roll('3d10', 'Skill check');
+if (draw.rolls?.length !== 1) throw new Error('Recorded dice unavailable');
+const recorded = JSON.parse(draw.rolls[0]);
+const die = recorded.terms?.[0];
+if (recorded.terms?.length !== 1 || die?.class !== 'Die' || die.faces !== 10
+    || !Array.isArray(die.results) || die.results.length !== 3
+    || die.results.some((r: { result: number }) => !Number.isInteger(r.result)
+      || r.result < 1 || r.result > 10)) throw new Error('Unexpected recorded dice');
+const digits = die.results.map((r: { result: number }) => r.result - 1);
+const [units, ...tens] = digits;
+const candidates = tens.map((value: number) => value * 10 + units || 100);
+const total = (penalty ? Math.max : Math.min)(...candidates);
+const kept = candidates.indexOf(total);
+const diceAppearance: RecordedDieAppearance[] = digits.map((_: number, dieIndex: number) => ({
+  rollIndex: 0, dieIndex, kind: dieIndex === 0 ? 'percentile-units' : 'percentile-tens', zeroFace: 1,
+}));
+await req.runtime.chat.card({
+  evaluatedRolls: draw.rolls, diceAppearance,
+  result: {
+    label: 'Skill check', total, outcome: grade(total),
+    breakdown: candidates.map((value: number, index: number) => ({
+      label: `Candidate ${index + 1}`, value: String(value),
+      state: index === kept ? 'kept' : 'dropped',
+    })),
+  },
+}, { rollMode, speaker });
+```
+
+With units 0 and tens 00/40, candidates are **100 and 40 before selection**.
+Repeating an expression rolls another die; formulas do not provide named sampled
+variables. Keep this pairing/selection logic in the system, not the Core parser.
+
+`diceAppearance` contains at most 24 unique references. `rollIndex` addresses one
+of at most 10 attached evaluated Rolls. `dieIndex` is the zero-based depth-first
+index of each recorded die result within that Roll, including dropped/inactive
+results: retained `roll.dice` first, then `terms` in order, recursively visiting
+recorded child Rolls. A native d100 result counts once before physical splitting.
+Only d10 results support `percentile-tens` / `percentile-units`. `zeroFace: 1`
+maps face 1 to digit 0 and face 10 to digit 9; `zeroFace: 10` maps face 10 to 0
+and leaves 1–9 unchanged. Hints change physical face labels, never the stored Roll.
+Never duplicate a shared units die for every candidate.
+
+Malformed SDK results/appearance references reject before dispatch. Invalid stored
+appearance hints fall back to original recorded faces. Existing self/blind/private
+visibility, history suppression and linked-stage timing apply unchanged. A manual
+result omits `evaluatedRolls` and `diceAppearance`: there is no physical roll to
+animate. Persist the grade/breakdown with the original message so later history
+needs no current module callback or rule recalculation.
+
+These new contracts need a supporting SDK build and, when required, module-api
+`>=1.9.0 <2.0.0` and UI `>=3.10.0 <4.0.0`. Core must publish before dependent
+module releases pin its tag. No application release is assigned yet. Older hosts
+may ignore the result and show separate native totals, so that fallback is not
+equivalent percentile presentation. See the executable
+[module-route fixture](../src/tests/unit/sdk/structured-roll-route.test.ts).
 
 ## Notifications and Chat Feedback
 

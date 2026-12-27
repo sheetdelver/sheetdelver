@@ -6,6 +6,7 @@ import type { RollResult } from '@sheet-delver/sdk/server';
 import { createMockModuleRuntime } from '@sheet-delver/sdk/testing';
 import { createChatCardMessage } from '@shared/sdk/chatCard';
 import { createChatRuntime } from '@server/shared/utils/moduleDocumentServices';
+import { run as runStructuredRoute } from './structured-roll-route.test';
 
 const evaluated = {
     class: 'Roll', formula: '1d6', total: 0, evaluated: true,
@@ -14,6 +15,7 @@ const evaluated = {
 const json = JSON.stringify(evaluated);
 
 export async function run() {
+    await runStructuredRoute();
     const sent: Record<string, unknown>[] = [];
     const client = {
         userId: 'player',
@@ -27,6 +29,9 @@ export async function run() {
         { title: 'Linked', evaluatedRolls: [json, json], diceSequence: 'linked' },
         { content: '<b>Body</b>', flavor: 'Test', rolls: [{ formula: 'Summary', total: 99 }], evaluatedRolls: [json, json] },
         { title: 'Empty', rolls: [], evaluatedRolls: [] },
+        { result: { label: 'Manual', total: 46, outcome: { label: 'Regular', tone: 'success' } } },
+        { evaluatedRolls: [json], result: { label: 'Successes', total: 1,
+            breakdown: [{ label: 'Die', value: '1', state: 'kept' }] } },
     ] satisfies ChatCard[]) {
         const original = structuredClone(card);
         const actual = await runtime.card(card) as Record<string, unknown>;
@@ -53,6 +58,14 @@ export async function run() {
         { evaluatedRolls: [JSON.stringify({ ...evaluated, terms: null })] },
         { evaluatedRolls: [json, 'bad second roll'] },
         { diceSequence: 'unknown', evaluatedRolls: [json] },
+        { result: { label: 'Bad', total: NaN } },
+        { result: { label: 'x'.repeat(161), total: 1 } },
+        { result: { label: 'Bad', total: 1, outcome: { label: 'x', tone: 'url(x)' } } },
+        { result: { label: 'Bad', total: 1, breakdown: Array(25).fill({ label: 'x', value: '1' }) } },
+        { result: { label: 'Bad', total: 1, breakdown: [{ label: 'x', value: {}, state: 'kept' }] } },
+        { diceAppearance: [{ rollIndex: 0, dieIndex: 0, kind: 'percentile-tens', zeroFace: 1 }], evaluatedRolls: [json] },
+        { diceAppearance: [{ rollIndex: 0, dieIndex: 0, kind: 'percentile-tens', zeroFace: 1 }] },
+        { diceAppearance: [{ rollIndex: 0, dieIndex: 0, kind: 'percentile-tens', zeroFace: 2 }] },
     ]) {
         const invalid = card as unknown as ChatCard;
         await assert.rejects(runtime.card(invalid), { code: 'validation', status: 400 });

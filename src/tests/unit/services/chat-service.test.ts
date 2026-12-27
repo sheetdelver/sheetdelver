@@ -207,7 +207,9 @@ async function runPrivateRollProjection() {
         const source = {
             author: 'p-author', timestamp: 100, content: 'SECRET result 17',
             flavor: 'SECRET flavor', speaker: { alias: 'SECRET speaker' },
-            flags: { private: 'SECRET flags' }, sound: 'SECRET.mp3',
+            flags: { private: 'SECRET flags', sheetDelver: { chatCard: { result: { label: 'SECRET check', total: 46,
+                outcome: { label: 'SECRET grade' }, breakdown: [{ label: 'SECRET candidate', value: '46', state: 'kept' }] } },
+                diceAppearance: [{ rollIndex: 0, dieIndex: 0, kind: 'percentile-tens', zeroFace: 1 }] } }, sound: 'SECRET.mp3',
             rolls: [JSON.stringify({ total: 17, formula: 'SECRET formula' })],
         };
         const docs = [

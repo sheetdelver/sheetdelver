@@ -31,6 +31,22 @@ export function run() {
     const summaryHtml = renderToStaticMarkup(React.createElement(ChatMessageCard, { message: summary }));
     assert.ok(summaryHtml.includes('Summary'));
     assert.ok(!summaryHtml.includes('<img'), 'summary formula remains escaped text');
+    const structured = { ...message, flags: { sheetDelver: { chatCard: { result: {
+        label: 'Percentile check', total: 46, outcome: { label: 'Regular success', tone: 'success' },
+        breakdown: [{ label: 'First tens', value: '40 + 6 = 46', state: 'kept' },
+            { label: 'Second tens', value: '70 + 6 = 76', state: 'dropped' }],
+    } } } } };
+    assert.deepEqual(messageRolls(structured), [{ formula: 'Percentile check', total: 46 }]);
+    const resultHtml = renderToStaticMarkup(React.createElement(ChatMessageCard, { message: structured }));
+    assert.ok(resultHtml.includes('Regular success') && resultHtml.includes('Roll breakdown') && resultHtml.includes('Dropped'));
+    assert.ok(!resultHtml.includes('1d6-1') && !resultHtml.includes('2d6'), 'one result replaces all native total boxes');
+    const hiddenResult = renderToStaticMarkup(React.createElement(ChatMessageCard, { message: { ...structured, isContentVisible: false } }));
+    for (const text of ['46', 'Regular success', 'First tens', 'Percentile']) assert.ok(!hiddenResult.includes(text));
+    const unsafe = structuredClone(structured);
+    unsafe.flags.sheetDelver.chatCard.result.outcome.label = '<img src=x onerror=bad()>';
+    assert.ok(!renderToStaticMarkup(React.createElement(ChatMessageCard, { message: unsafe })).includes('<img'));
+    unsafe.flags.sheetDelver.chatCard.result.total = Infinity;
+    assert.deepEqual(messageRolls(unsafe), messageRolls(message), 'invalid metadata falls back to original native rolls');
     const formatted = String(formatChatContent('[[/roll 1d20]] [[/r 2d6]] <img src="icons/test.webp" onerror="bad()">', 'https://foundry.example'));
     assert.ok(formatted.includes('data-formula="1d20"'));
     assert.ok(!formatted.includes('data-formula="oll 1d20"'));

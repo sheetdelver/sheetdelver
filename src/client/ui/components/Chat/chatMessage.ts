@@ -1,5 +1,11 @@
 import type { ChatMessageDto } from '@shared/contracts/chat';
 import { sanitizeRichHtml } from '@shared/security/safeHtml';
+import { readChatCardResult, record } from '@shared/contracts/rollPresentation';
+
+export function messageResult(message: ChatMessageDto) {
+    if (message.isContentVisible === false || (message.blind === true && message.isContentVisible !== true)) return null;
+    return readChatCardResult(record(record(record(message.flags)?.sheetDelver)?.chatCard)?.result);
+}
 
 export function messageId(message: ChatMessageDto): string {
     return message._id ?? message.id ?? '';
@@ -16,6 +22,8 @@ export function messageAuthor(message: ChatMessageDto): string {
 }
 export function messageRolls(message: ChatMessageDto): { formula: string; total: number }[] {
     if (message.isContentVisible === false) return [];
+    const result = messageResult(message);
+    if (result) return [{ formula: result.label, total: result.total }];
     const rolls = (Array.isArray(message.rolls) ? message.rolls : []).flatMap(value => {
         let roll: unknown = value;
         if (typeof value === 'string') { try { roll = JSON.parse(value); } catch { return []; } }

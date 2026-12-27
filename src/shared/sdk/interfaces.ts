@@ -322,6 +322,10 @@ export interface ChatCardButton {
 }
 
 export interface ChatCard {
+    /** One module-computed result, preferred over native total boxes when valid. */
+    result?: import('./roll-presentation').ChatCardResult;
+    /** Presentation roles bound to original evaluated d10 results; never new dice values. */
+    diceAppearance?: readonly import('./roll-presentation').RecordedDieAppearance[];
     title?: string;
     flavor?: string;
     /** Pre-rendered HTML/text body. */

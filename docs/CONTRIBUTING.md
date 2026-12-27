@@ -217,6 +217,16 @@ For the shorter end-to-end workflow, see [Module Authoring Guide](MODULE_AUTHORI
 
 ## SDK and Contract Versioning
 
+For structured roll presentation (ADR-0084), keep module-computed totals/grades
+separate from recorded dice. The shared chat validator and SDK mock must agree;
+the client revalidates persisted metadata. Test native/unmarked fallbacks, hidden
+results, manual cards, malformed references and one-evaluation/one-post module
+routes. Percentile pairing and grades belong in the module. Never re-evaluate
+chat formulas or derive authoritative values from browser physics. Run
+`structured-roll.browser.mjs` for actual percentile faces and responsive cards,
+and `configured-roll.browser.mjs` for marker keyboard/pending behavior and legacy
+dialogs. Both use isolated fixtures and local assets, not Foundry sessions.
+
 Sheet Delver maintains four independent version domains:
 
 - The root `package.json` version is the Sheet Delver application release.

@@ -320,6 +320,16 @@ On a same-world reconnect, `WorldBootstrapper.recover()` verifies world/system i
 
 ### 4.2 Dice Presentation Boundary
 
+ADR-0084 adds explicit module-computed result presentation. `ChatCard.result`
+travels in the original message flags, is validated before dispatch and at render,
+and supersedes native total boxes only when valid. Evaluated Rolls remain unchanged.
+Optional percentile appearance references map existing d10 results to tens/units
+labels through shared bounded traversal; no new outcomes are accepted. Modules
+evaluate silently, grade server-side, and post once through their request runtime.
+No actor-route callback, additional cache, socket, queue or retry is introduced.
+Hidden chat projections omit flags as before. Configured count markers extend
+presentation only. Contracts and recipe are in the module authoring guide.
+
 Decision record: [ADR-0039](adr/0039-client-dice-presentation.md).
 
 Dice UI and rendering helpers live under `src/client/ui/components/Dice/`;

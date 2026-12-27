@@ -18,7 +18,7 @@ Examples use abstract ids such as `<moduleId>`, `<actorId>`, and
 ## Shared component contracts (client SDK)
 
 The optional `ActorCardData.statuses` presentation contract adds named glyphs and
-a fixed `color` palette and bounded `section` headings in SDK 3.11 / UI API 3.9 (ADR-0083, unreleased).
+a fixed `color` palette and bounded `section` headings in SDK 3.11 / UI API 3.9 (ADR-0083, Core 0.26.0).
 The [dashboard status reference](MODULE_AUTHORING.md#optional-dashboard-status)
 lists the accepted values, icon-only display and older-host fallback. Existing
 card endpoints, opt-in and current OBSERVER-or-higher authorization are unchanged.
@@ -867,6 +867,17 @@ Pass `RollResult.rolls` as `evaluatedRolls` to `req.runtime.chat.card`, or as
 ChatMessage rolls; invalid card data fails before dispatch. Author, speaker,
 visibility and existing chat delivery remain unchanged. See the
 [authoring example](MODULE_AUTHORING.md#shared-dice-presentation).
+
+SDK 3.12 / module-api 1.9 / UI 3.10 (unreleased, ADR-0084) adds optional
+`ChatCard.result` for one module-computed total, outcome and kept/dropped breakdown,
+plus validated `diceAppearance` references for percentile tens/units. A valid result
+supersedes native boxes in SheetDelver while original evaluated Rolls drive animation.
+Modules grade after silent evaluation and before posting one card using the existing
+request runtime; the generic actor-roll endpoint gains no callback or new payload.
+Invalid SDK fields reject before dispatch; invalid stored flags use legacy display.
+See [computed results](MODULE_AUTHORING.md#computed-results-and-post-roll-grades)
+for bounds, references, visibility and the server-side recipe. Author/session/world
+authorization remains in the existing runtime and chat projection.
 
 Optional `ChatCard.diceSequence: 'linked'` (SDK 3.9 / UI 3.7) marks ordered top-level
 recorded Rolls as presentation stages. It serializes to
