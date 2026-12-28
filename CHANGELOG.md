@@ -1,6 +1,6 @@
 # Releases
 
-## Unreleased
+## 0.27.0
 - Separate computed roll results
 - Animate recorded percentile dice
 - Add configured count markers
