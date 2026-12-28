@@ -6,7 +6,7 @@ Welcome to **SheetDelver**! We appreciate your interest in contributing to this 
 
 Dashboard presentation extensions follow [ADR-0083](adr/0083-dashboard-indicator-icons.md):
 systems select meanings and ordering; Core owns bounded glyphs/colors and accessible
-rendering. SDK 3.11 / UI 3.9 additions are currently unreleased. Preserve the existing
+rendering. SDK 3.11 / UI 3.9 additions shipped in Core 0.26.0. Preserve the existing
 manifest opt-in, authorization and safe fallback; update the
 [authoring reference](MODULE_AUTHORING.md#optional-dashboard-status) with changes.
 
@@ -216,6 +216,16 @@ See `docs/MODULE_MANIFEST.md` for the full authoring reference including SDK sur
 For the shorter end-to-end workflow, see [Module Authoring Guide](MODULE_AUTHORING.md).
 
 ## SDK and Contract Versioning
+
+For structured roll presentation (ADR-0084), keep module-computed totals/grades
+separate from recorded dice. The shared chat validator and SDK mock must agree;
+the client revalidates persisted metadata. Test native/unmarked fallbacks, hidden
+results, manual cards, malformed references and one-evaluation/one-post module
+routes. Percentile pairing and grades belong in the module. Never re-evaluate
+chat formulas or derive authoritative values from browser physics. Run
+`structured-roll.browser.mjs` for actual percentile faces and responsive cards,
+and `configured-roll.browser.mjs` for marker keyboard/pending behavior and legacy
+dialogs. Both use isolated fixtures and local assets, not Foundry sessions.
 
 Sheet Delver maintains four independent version domains:
 

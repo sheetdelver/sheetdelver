@@ -34,6 +34,12 @@ fields and an explicit manual-result policy. Controls use accessible labels,
 help/errors and scoped focus/accent colors. There are no built-in d20 assumptions;
 Core does not interpret difficulty, bonus dice or success criteria.
 
+ADR-0084 adds optional `markers` inputs (SDK 3.12 / UI 3.10, unreleased): a count
+from zero to a declared maximum of 1–12, cumulative pips and a zero/reset option.
+Native radio navigation supports keyboard selection; values submit as numbers.
+Controls inherit dialog tokens and the existing pending/disabled behavior.
+Existing field kinds and legacy roll dialogs keep their behavior.
+
 Confirmation and configured/legacy rollers await returned promises, disable input
 and user dismissal while pending, and show safe inline rejection feedback. A ref
 guard prevents duplicate events before React rerenders; lifetime guards ignore
@@ -582,7 +588,7 @@ refreshes, including removal when a status or its permission disappears. See the
 [bounded authoring contract](MODULE_AUTHORING.md#optional-dashboard-status).
 
 ADR-0083 adds optional fixed-palette named-icon colors and additional glyphs
-(SDK 3.11 / UI API 3.9, unreleased). `display: 'indicator'` keeps the label only
+(SDK 3.11 / UI API 3.9, Core 0.26.0). `display: 'indicator'` keeps the label only
 for assistive technology and hover; existing badges stay labeled. Core owns the
 palette, icon components and neutral backing for contrast in both appearances.
 Optional bounded `section` headings place grouped indicators in titled blocks below

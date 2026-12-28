@@ -6,7 +6,7 @@ import type { RollMode } from '@shared/sdk';
 import { sanitizeRichHtml } from '@shared/security/safeHtml';
 import { SafeHtmlContent } from '../SafeHtmlContent';
 import { defaultChatStyles } from './chatStyles';
-import { formatChatContent, messageAuthor, messageId, messageRolls } from './chatMessage';
+import { formatChatContent, messageAuthor, messageId, messageRolls, messageResult } from './chatMessage';
 
 export interface ChatActions {
     onSend?: (message: string, options?: { rollMode?: RollMode; speaker?: string }) => void;
@@ -22,6 +22,7 @@ export function ChatMessageCard({ message, foundryUrl, styles, actions, controls
 }) {
     const s = { ...defaultChatStyles, ...styles };
     const rolls = messageRolls(message);
+    const result = messageResult(message);
     const hidden = message.isContentVisible === false;
     const click = (event: MouseEvent<HTMLDivElement>) => {
         if (hidden) return;
@@ -52,8 +53,20 @@ export function ChatMessageCard({ message, foundryUrl, styles, actions, controls
                 html={formatChatContent(rolls.length === 1 && message.content?.trim() === String(rolls[0].total) ? '' : message.content || '', foundryUrl, { roll: !!actions?.onSend, check: !!actions?.onRoll })} />
             {rolls.map((roll, index) => <div key={index} className={s.rollResult}>
                 <div className={s.rollFormula + ' !tracking-normal'}>{roll.formula}</div>
-                <div className={s.rollTotal}>{index === 0 && message.isCritical ? 'Critical Success! ' : index === 0 && message.isFumble ? 'Critical Failure! ' : ''}{roll.total}</div>
+                <div className={s.rollTotal}>{!result && index === 0 && message.isCritical ? 'Critical Success! ' : !result && index === 0 && message.isFumble ? 'Critical Failure! ' : ''}{roll.total}</div>
             </div>)}
+            {result?.outcome && <p className={'text-center font-semibold ' + (result.outcome.tone === 'success'
+                ? 'sd-ui-success' : result.outcome.tone === 'failure' ? 'sd-ui-danger' : 'sd-ui-muted')}>
+                {result.outcome.label}
+            </p>}
+            {!!result?.breakdown?.length && <details className="mt-2 text-sm">
+                <summary className="cursor-pointer">Roll breakdown</summary>
+                <ul className="mt-1 space-y-1">{result.breakdown.map((entry, index) => <li key={index}
+                    className={entry.state === 'dropped' ? 'sd-ui-muted' : undefined}>
+                    <span>{entry.label}: </span><span className={entry.state === 'dropped' ? 'line-through' : undefined}>{entry.value}</span>
+                    {entry.state && <span> · {entry.state === 'kept' ? 'Kept' : 'Dropped'}</span>}
+                </li>)}</ul>
+            </details>}
         </>}
     </article>;
 }

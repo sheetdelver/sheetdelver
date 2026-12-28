@@ -472,6 +472,15 @@ Existing modules and scaffolds that do not use that field retain their current
 minimums. See [Shared Dice Presentation](MODULE_AUTHORING.md#shared-dice-presentation)
 for posting recorded rolls without changing the display-summary contract.
 
+ADR-0084 introduces optional `ChatCard.result` and `diceAppearance` in SDK 3.12,
+module-api 1.9 and UI 3.10 (unreleased). Required adoption needs the corresponding
+`module-api` and `ui-extension-api` minimum ranges, plus a supporting published
+Core release/build pin; the application release is not assigned yet. Optional
+`markers` configured inputs require UI 3.10 or a number/choice fallback. Existing
+modules do not need to raise floors. These contracts add no manifest capability,
+permission, system-specific parser or roll-engine version change. See
+[computed results](MODULE_AUTHORING.md#computed-results-and-post-roll-grades).
+
 | Field | Required | Description |
 |---|---|---|
 | `id` | Yes | Lowercase system identifier. It should match Foundry's system id. |
@@ -489,7 +498,7 @@ for posting recorded rolls without changing the display-summary contract.
 | `compendiumPacks.categories` | No | Supported optional pack choices with defaults and structural checks; module-api 1.8.0. |
 | `settings` | No | Client setting declarations consumed by `useModuleSettings()`. |
 | `combatTracking.attributes` | No | Suggested read-only GM Combat Manager stats from prepared Actor paths. GM world/module selection overrides these defaults. |
-| `dashboardStatus` | No | `true` enables optional status entries (including validated native artwork paths) from `getActorCardData`. Absent/false produces no status UI. Optional named-icon colors in SDK 3.11 / UI 3.9 (unreleased) use the same opt-in; see [authoring](MODULE_AUTHORING.md#optional-dashboard-status). |
+| `dashboardStatus` | No | `true` enables optional status entries (including validated native artwork paths) from `getActorCardData`. Absent/false produces no status UI. Optional named-icon colors in SDK 3.11 / UI 3.9 (Core 0.26.0) use the same opt-in; see [authoring](MODULE_AUTHORING.md#optional-dashboard-status). |
 | `trust.tier` | No | `first-party`, `verified-third-party`, or `unverified`. |
 | `permissions` | No | Operator-facing declarations for requested capabilities. These do not grant privileges. |
 | `aliases` | No | Legacy native matching aliases, ignored when `foundry.systems` is explicit. |

@@ -1,3 +1,5 @@
+import { record, readDiceAppearance } from '@shared/contracts/rollPresentation';
+import { readRecordedDice, validDiceReferences } from '@shared/contracts/recordedDice';
 import { LiveChatInbox } from '../../context/liveChatInbox';
 
 export interface DicePresentation {
@@ -23,104 +25,50 @@ function recordedStage(dice: string[], results: number[]): DicePresentationStage
         notation: `${groups.flatMap(([die, faces]) => faces.map(() => die)).join('+')}@${groups.flatMap(([, faces]) => faces).join(',')}` };
 }
 
-const supportedFaces = new Set([2, 4, 6, 8, 10, 12, 20, 100]);
-const maxTraversalNodes = 1000;
-const maxNestingDepth = 16;
-const record = (value: unknown): Record<string, unknown> | null =>
-    value !== null && typeof value === 'object' && !Array.isArray(value)
-        ? value as Record<string, unknown> : null;
-
 /** Display recorded faces only. Never interpret a formula or evaluate a new roll. */
 export function toDicePresentation(value: unknown): DicePresentation | null {
     const message = record(value);
     const id = message?._id ?? message?.id;
     if (!message || typeof id !== 'string' || message.isContentVisible === false
         || (message.blind !== undefined && typeof message.blind !== 'boolean')
-        || (message.blind && message.isContentVisible !== true) || !Array.isArray(message.rolls)
-        || !message.rolls.length || message.rolls.length > 10) return null;
-    // A GM's blind roll can have the author as its sole recipient without being a Self roll.
+        || (message.blind && message.isContentVisible !== true)) return null;
     if (!message.blind && typeof message.author === 'string' && Array.isArray(message.whisper)
         && message.whisper.length > 0 && message.whisper.every(id => id === message.author)) return null;
+    const recorded = readRecordedDice(message.rolls);
+    if (!recorded?.length) return null;
+    const flags = record(record(message.flags)?.sheetDelver);
+    const appearance = flags?.diceAppearance === undefined ? [] : readDiceAppearance(flags.diceAppearance);
+    // Unsupported or corrupt hints fall back to original recorded dice, never supplied faces.
+    const hints = appearance && validDiceReferences(appearance, recorded) ? appearance : [];
     const dice: string[] = [];
     const results: number[] = [];
-    const ancestors = new Set<object>();
-    let nodes = 0;
-
-    function enter(value: unknown, depth: number): Record<string, unknown> | null {
-        const node = record(value);
-        if (!node || ++nodes > maxTraversalNodes || depth > maxNestingDepth || ancestors.has(node)) return null;
-        ancestors.add(node);
-        return node;
-    }
-
-    function visitRoll(value: unknown, depth: number): boolean {
-        const roll = enter(value, depth);
-        if (!roll) return false;
-        try {
-            if (roll.evaluated !== true || !Array.isArray(roll.terms) || roll.terms.length > 100) return false;
-            // Serialized Roll.dice is retained _dice, not the runtime getter's aggregate of all terms.
-            if (roll.dice !== undefined) {
-                if (!Array.isArray(roll.dice) || roll.dice.length > 100
-                    || !roll.dice.every(die => record(die)?.class === 'Die' && visitTerm(die, depth))) return false;
-            }
-            return roll.terms.every(term => visitTerm(term, depth));
-        } finally {
-            ancestors.delete(roll);
-        }
-    }
-
-    function visitTerm(value: unknown, depth: number): boolean {
-        const term = enter(value, depth);
-        if (!term) return false;
-        try {
-            if (term.evaluated === false) return false;
-            if (term.class === 'NumericTerm' || term.class === 'OperatorTerm') return true;
-            if (term.class === 'ParentheticalTerm') {
-                return term.evaluated === true && typeof term.term === 'string' && visitRoll(term.roll, depth + 1);
-            }
-            if (term.class === 'PoolTerm' || term.class === 'DicePool'
-                || term.class === 'FunctionTerm' || term.class === 'MathTerm') {
-                if (term.evaluated !== true || !Array.isArray(term.rolls) || !term.rolls.length
-                    || term.rolls.length > 100 || !Array.isArray(term.terms)
-                    || term.terms.length !== term.rolls.length || !term.terms.every(term => typeof term === 'string')) return false;
-                return term.rolls.every(roll => visitRoll(roll, depth + 1));
-            }
-            if (term.class !== 'Die' || !supportedFaces.has(term.faces as number)
-                || !Array.isArray(term.results) || !term.results.length || term.results.length > 24) return false;
-            for (const rawResult of term.results) {
-                if (++nodes > maxTraversalNodes) return false;
-                const result = record(rawResult)?.result;
-                if (typeof result !== 'number' || !Number.isInteger(result) || result < 1
-                    || result > (term.faces as number)) return false;
-                if (results.length + (term.faces === 100 ? 2 : 1) > 24) return false;
-                if (term.faces === 100) {
-                    // Upstream uses 100 for the "00" face and 10 for the "0" face.
-                    dice.push('1d100', '1d10');
-                    results.push(Math.floor((result % 100) / 10) * 10 || 100, result % 10 || 10);
-                } else {
-                    dice.push(`1d${term.faces}`);
-                    results.push(result);
-                }
-            }
-            return true;
-        } finally {
-            ancestors.delete(term);
-        }
-    }
-
     const stages: DicePresentationStage[] = [];
-    for (const roll of message.rolls) {
-        const start = dice.length;
-        if (!visitRoll(roll, 0)) return null;
-        if (dice.length > start) stages.push(recordedStage(dice.slice(start), results.slice(start)));
+    let stageStart = 0;
+    for (let index = 0; index < recorded.length; index++) {
+        const die = recorded[index];
+        const hint = hints.find(entry => entry.rollIndex === die.rollIndex && entry.dieIndex === die.dieIndex);
+        if (hint) {
+            const digit = (die.value - hint.zeroFace + 10) % 10;
+            dice.push(hint.kind === 'percentile-tens' ? '1d100' : '1d10');
+            results.push(hint.kind === 'percentile-tens' ? digit * 10 || 100 : digit || 10);
+        } else if (die.faces === 100) {
+            dice.push('1d100', '1d10');
+            results.push(Math.floor((die.value % 100) / 10) * 10 || 100, die.value % 10 || 10);
+        } else {
+            dice.push(`1d${die.faces}`);
+            results.push(die.value);
+        }
+        if (recorded[index + 1]?.rollIndex !== die.rollIndex) {
+            stages.push(recordedStage(dice.slice(stageStart), results.slice(stageStart)));
+            stageStart = dice.length;
+        }
     }
-    const linked = record(record(message.flags)?.sheetDelver)?.diceSequence === 'linked';
-    return dice.length ? {
+    return {
         id, ...recordedStage(dice, results),
-        ...(linked && stages.length > 1 ? { stages } : {}),
+        ...(flags?.diceSequence === 'linked' && stages.length > 1 ? { stages } : {}),
         ...(typeof message.author === 'string' ? { authorId: message.author } : {}),
         ...(message.blind || (Array.isArray(message.whisper) && message.whisper.length) ? { privateRoll: true } : {}),
-    } : null;
+    };
 }
 
 /** Only live create hints may become animations, never an initial history read. */

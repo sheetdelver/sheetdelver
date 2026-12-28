@@ -1,6 +1,6 @@
 # ADR-0083: Dashboard indicator icons
 
-**Status:** Implemented — isolated verification and operator visual acceptance; publication pending
+**Status:** Completed — published in Core 0.26.0 with isolated verification and operator visual acceptance
 **Date:** 2026-12-12
 
 ---
@@ -18,7 +18,7 @@ asset validation or let modules inject CSS/SVG to work around that boundary.
 Optional plain-text `section` headings (trimmed, at most 40 characters) group entries
 in titled blocks below stats. Ungrouped statuses retain their position near the
 name. Normalization applies the global eight-entry budget before grouping, and
-headings are escaped text. This addition shares the same unreleased SDK/UI increment.
+headings are escaped text. This addition shares the same SDK/UI increment.
 
 Add general-purpose named icons and a fixed optional `color` palette to the
 existing status contract. Core owns glyph rendering, contrast backing and
@@ -36,10 +36,9 @@ remain escaped plain text, visible on hover and available to screen readers.
 ## Compatibility and delivery
 
 Baseline Core 0.25.0: SDK **3.10.0 → 3.11.0**, UI API **3.8.0 → 3.9.0**.
-Module-api **1.8.0** and roll-engine-api **1.0.0** are unchanged. Application
-release target is 0.26.0; package metadata remains 0.25.0 until release preparation. These optional
-contract additions are unreleased. Publish Core before pinning adopting module
-builds to its release. Older hosts retain neutral fallback icons and accessible
+Module-api **1.8.0** and roll-engine-api **1.0.0** are unchanged. These optional
+contracts shipped in Core 0.26.0. On December 20 the release record, local tag
+v0.26.0 and PR #71 squash c2ae224c were verified. Module builds can pin that tag. Older hosts retain neutral fallback icons and accessible
 labels; optional adoption does not itself raise runtime compatibility floors.
 
 D&D adoption is separate module-owned work on its existing feature branch.

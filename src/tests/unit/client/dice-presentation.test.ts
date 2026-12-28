@@ -61,6 +61,29 @@ export function run() {
         { class: 'Die', faces: 20, results: [{ result: 17 }] },
         { class: 'Die', faces: 6, results: [{ result: 5 }] },
     ] }] })?.notation, '1d6+1d6+1d20@2,5,17');
+    const percentile = {
+        _id: 'digits', rolls: [{ evaluated: true, terms: [{ class: 'Die', faces: 10,
+            results: [{ result: 1 }, { result: 5 }, { result: 1, active: false }] }] }],
+        flags: { sheetDelver: { diceAppearance: [
+            { rollIndex: 0, dieIndex: 0, kind: 'percentile-units', zeroFace: 1 },
+            { rollIndex: 0, dieIndex: 1, kind: 'percentile-tens', zeroFace: 1 },
+            { rollIndex: 0, dieIndex: 2, kind: 'percentile-tens', zeroFace: 1 },
+        ], chatCard: { result: { label: 'Bonus', total: 40 } } } },
+    };
+    assert.equal(toDicePresentation(percentile)?.notation, '1d10+1d100+1d100@10,40,100', 'shared units appears only once; dropped dice still animate');
+    assert.equal(toDicePresentation(percentile)?.physicalDiceCount, 3);
+    const nativeDigits = structuredClone(percentile);
+    nativeDigits.rolls[0].terms[0].results = [{ result: 10 }, { result: 4 }, { result: 10 }];
+    nativeDigits.flags.sheetDelver.diceAppearance.forEach(hint => { hint.zeroFace = 10; });
+    assert.equal(toDicePresentation(nativeDigits)?.notation, toDicePresentation(percentile)?.notation);
+    for (const malformed of [[{ ...percentile.flags.sheetDelver.diceAppearance[0], dieIndex: 20 }],
+        [{ ...percentile.flags.sheetDelver.diceAppearance[0], zeroFace: 0 }],
+        Array(25).fill(percentile.flags.sheetDelver.diceAppearance[0])]) {
+        assert.equal(toDicePresentation({ ...percentile, flags: { sheetDelver: { diceAppearance: malformed } } })?.notation,
+            '1d10+1d10+1d10@1,5,1', 'corrupt appearance cannot fabricate a face');
+    }
+    assert.equal(toDicePresentation({ ...percentile, isContentVisible: false }), null);
+    assert.equal(toDicePresentation({ ...percentile, blind: true }), null);
     const selfInbox = new LiveDiceInbox();
     selfInbox.created('roll-1', 0);
     assert.deepEqual(selfInbox.consume([selfRoll], 1), [], 'live self rolls never enter the renderer queue');

@@ -12,6 +12,7 @@ interface RollFieldBase {
     help?: string;
 }
 export type RollInputField =
+    | (RollFieldBase & { kind: 'markers'; max: number; defaultValue: number })
     | (RollFieldBase & RollNumberConstraints & { kind: 'number'; defaultValue: number })
     | (RollFieldBase & { kind: 'checkbox'; defaultValue: boolean })
     | (RollFieldBase & { kind: 'select' | 'choice'; defaultValue: string; options: readonly { value: string; label: string }[] });

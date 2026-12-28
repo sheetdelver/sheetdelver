@@ -63,6 +63,7 @@ export type {
 } from './interfaces';
 
 export { BaseSystemAdapter } from './base';
+export type { ChatCardResult, RecordedDieAppearance } from './roll-presentation';
 export type { NativePackageRequirement, NativeSystemRequirements } from '../contracts/systemRequirements';
 
 // ---------------------------------------------------------------------------

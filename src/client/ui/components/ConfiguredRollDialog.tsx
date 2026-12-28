@@ -35,7 +35,7 @@ function RollSession(props: ConfiguredRollDialogProps) {
         setAttempted(true);
         if (!configuration || manualError || Object.values(errors).some(Boolean)) return;
         const parsed: RollInputValues = Object.fromEntries(fields.map(field => [field.id,
-            field.kind === 'number' ? Number(values[field.id]) : values[field.id]]));
+            field.kind === 'number' || field.kind === 'markers' ? Number(values[field.id]) : values[field.id]]));
         void action.run(() => props.onConfirm(isManual && manualPolicy?.kind === 'total'
             ? { kind: 'manual', values: parsed, rollingMode, total: Number(total) }
             : { kind: 'roll', values: parsed, rollingMode }));

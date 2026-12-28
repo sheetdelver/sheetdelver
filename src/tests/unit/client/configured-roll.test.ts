@@ -10,6 +10,14 @@ export function run() {
         { id: 'push', label: 'Push', kind: 'checkbox', defaultValue: false },
     ];
     assert.ok(validRollConfiguration(fields, { kind: 'disabled' }));
+    const markers: RollInputField = { kind: 'markers', id: 'bonus', label: 'Bonus dice', max: 2, defaultValue: 0 };
+    assert.ok(validRollConfiguration([markers], { kind: 'disabled' }));
+    for (const value of [0, 1, 2, '2']) assert.equal(rollFieldError(markers, value), null);
+    for (const value of [-1, 3, 1.5, '', false, Infinity]) assert.ok(rollFieldError(markers, value));
+    for (const bad of [{ ...markers, max: 13 }, { ...markers, max: 0 }, { ...markers, max: 1.5 },
+        { ...markers, defaultValue: 3 }, { ...markers, defaultValue: '0' }]) {
+        assert.equal(validRollConfiguration([bad] as RollInputField[], { kind: 'disabled' }), false);
+    }
     assert.ok(validRollConfiguration([], { kind: 'total', min: -10, max: 100, integer: true }));
     for (const value of ['', ' ', 'NaN', 'Infinity', '-1', '1.5', '6', false, null]) assert.ok(numberError(value, fields[0] as Extract<RollInputField, { kind: 'number' }>), String(value));
     assert.equal(numberError('0', { min: 0, max: 5 }), null);

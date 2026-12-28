@@ -1,5 +1,11 @@
 # Releases
 
+## Unreleased
+- Separate computed roll results
+- Animate recorded percentile dice
+- Add configured count markers
+- SDK 3.11.0 → 3.12.0; module-api 1.8.0 → 1.9.0; UI 3.9.0 → 3.10.0
+
 ## 0.26.1
 - Patch HTML parsing dependencies
 - Patch semantic-version parsing dependencies

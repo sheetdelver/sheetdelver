@@ -1,5 +1,21 @@
 # 3D Dice Presentation
 
+## Structured module results (ADR-0084, unreleased)
+
+Optional `ChatCard.result` (SDK 3.12 / module-api 1.9 / UI 3.10) displays one
+computed total, a system-supplied grade and a collapsible kept/dropped breakdown.
+The original evaluated Rolls remain the only animation evidence. Optional
+`diceAppearance` references can label recorded d10s as percentile tens or units,
+with explicit zero-face mapping; they cannot provide new rolled values. A shared
+units die animates once. Existing native d100 splitting and unmarked messages keep
+their behavior. Invalid stored appearance uses original faces; unsupported terms
+still skip animation and release chat normally. Manual results animate nothing.
+
+Both log and preview use the shared chat card. Visibility, live-create admission,
+duplicate suppression, world/session reset, self-roll exclusion and settlement
+timing remain unchanged. No module lifecycle callback or browser-derived game
+result is involved. See the [authoring contract and recipe](MODULE_AUTHORING.md#computed-results-and-post-roll-grades).
+
 Enable **3D dice** in the dice tray. The preference is off by default and saved
 in this browser. Open **Settings > Chat & Rolls** using the gear in the bottom menu for
 chat notifications, dice appearance, sound, and behavior preferences. No Foundry plugin or open Foundry
