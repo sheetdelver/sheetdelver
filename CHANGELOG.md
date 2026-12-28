@@ -1,6 +1,6 @@
 # Releases
 
-## Unreleased
+## 0.27.1
 - Accept native multipart versions
 - Preserve native system identity
 - Accept mixed-case setting namespaces
