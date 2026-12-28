@@ -34,7 +34,7 @@ fields and an explicit manual-result policy. Controls use accessible labels,
 help/errors and scoped focus/accent colors. There are no built-in d20 assumptions;
 Core does not interpret difficulty, bonus dice or success criteria.
 
-ADR-0084 adds optional `markers` inputs (SDK 3.12 / UI 3.10, unreleased): a count
+ADR-0084 adds optional `markers` inputs (SDK 3.12 / UI 3.10, Core 0.27.0): a count
 from zero to a declared maximum of 1–12, cumulative pips and a zero/reset option.
 Native radio navigation supports keyboard selection; values submit as numbers.
 Controls inherit dialog tokens and the existing pending/disabled behavior.

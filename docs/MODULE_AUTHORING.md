@@ -14,10 +14,9 @@ storage directories retain their existing names. Legacy manifests remain support
 
 ## Contract baseline and compatibility
 
-The release baseline is Core **0.26.1**, which includes shared system UI and
-dashboard indicator sections. ADR-0084 adds structured roll results and marker
-inputs on the development branch; these additions are **not yet released**.
-Application metadata remains 0.26.1 until release preparation.
+The release baseline is Core **0.27.0**, which includes shared system UI,
+dashboard indicator sections, structured roll results and configured marker inputs.
+ADR-0084 records the structured-roll contracts and their acceptance evidence.
 
 An optional runtime fallback does not make new exported types available to an old
 compiler toolchain. Build an adopting module against an SDK containing its imports,
@@ -25,7 +24,7 @@ then test the packaged fallback against the intended older host. Pin CI/release 
 a published supporting Core tag before publishing the module; its runtime floor
 can remain lower when the fallback is verified. Keep these two decisions separate.
 
-| Contract | Core 0.26.1 | ADR-0084 development (unreleased) |
+| Contract | Previous Core 0.26.1 | Core 0.27.0 |
 | --- | --- | --- |
 | SDK | 3.11.0 | 3.12.0 |
 | `module-api` | 1.8.0 | 1.9.0 |
@@ -404,7 +403,7 @@ optional help at most 500. Core renders text, never HTML or executable schemas.
   matching `defaultValue`. Values are nonempty strings up to 80 characters;
   option labels follow the label limit.
 - `checkbox`: boolean `defaultValue`.
-- `markers` (SDK 3.12 / UI 3.10, unreleased): integer `max` from 1–12 and numeric
+- `markers` (SDK 3.12 / UI 3.10, Core 0.27.0): integer `max` from 1–12 and numeric
   integer `defaultValue` from 0–max. Renders cumulative pips with a zero/reset
   choice. Native radios support arrow keys and announce the selected count.
   Submits a number, shares the pending/disabled state and accepts scoped tokens.
@@ -1130,7 +1129,7 @@ See [3D Dice Presentation](dice-presentation.md) and
 ### Computed results and post-roll grades
 
 ADR-0084 adds `ChatCard.result` and `diceAppearance` in SDK 3.12 / module-api 1.9 /
-UI 3.10 (**unreleased**). Modules can post one computed total and outcome while
+UI 3.10 (Core **0.27.0**). Modules can post one computed total and outcome while
 retaining original evaluated Rolls for 3D dice. Core does not calculate success,
 select percentile candidates or execute callbacks from chat metadata.
 
@@ -1225,8 +1224,8 @@ animate. Persist the grade/breakdown with the original message so later history
 needs no current module callback or rule recalculation.
 
 These new contracts need a supporting SDK build and, when required, module-api
-`>=1.9.0 <2.0.0` and UI `>=3.10.0 <4.0.0`. Core must publish before dependent
-module releases pin its tag. No application release is assigned yet. Older hosts
+`>=1.9.0 <2.0.0` and UI `>=3.10.0 <4.0.0`. Core **0.27.0** supplies these contracts; dependent
+modules can pin its published tag and validate their adoption. Older hosts
 may ignore the result and show separate native totals, so that fallback is not
 equivalent percentile presentation. See the executable
 [module-route fixture](../src/tests/unit/sdk/structured-roll-route.test.ts).

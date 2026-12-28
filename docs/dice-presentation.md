@@ -1,6 +1,6 @@
 # 3D Dice Presentation
 
-## Structured module results (ADR-0084, unreleased)
+## Structured module results (ADR-0084, Core 0.27.0)
 
 Optional `ChatCard.result` (SDK 3.12 / module-api 1.9 / UI 3.10) displays one
 computed total, a system-supplied grade and a collapsible kept/dropped breakdown.

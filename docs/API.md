@@ -868,7 +868,7 @@ ChatMessage rolls; invalid card data fails before dispatch. Author, speaker,
 visibility and existing chat delivery remain unchanged. See the
 [authoring example](MODULE_AUTHORING.md#shared-dice-presentation).
 
-SDK 3.12 / module-api 1.9 / UI 3.10 (unreleased, ADR-0084) adds optional
+SDK 3.12 / module-api 1.9 / UI 3.10 (Core 0.27.0, ADR-0084) adds optional
 `ChatCard.result` for one module-computed total, outcome and kept/dropped breakdown,
 plus validated `diceAppearance` references for percentile tens/units. A valid result
 supersedes native boxes in SheetDelver while original evaluated Rolls drive animation.

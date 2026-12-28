@@ -473,9 +473,9 @@ minimums. See [Shared Dice Presentation](MODULE_AUTHORING.md#shared-dice-present
 for posting recorded rolls without changing the display-summary contract.
 
 ADR-0084 introduces optional `ChatCard.result` and `diceAppearance` in SDK 3.12,
-module-api 1.9 and UI 3.10 (unreleased). Required adoption needs the corresponding
+module-api 1.9 and UI 3.10 (Core 0.27.0). Required adoption needs the corresponding
 `module-api` and `ui-extension-api` minimum ranges, plus a supporting published
-Core release/build pin; the application release is not assigned yet. Optional
+Core release/build pin (Core 0.27.0 supplies these contracts). Optional
 `markers` configured inputs require UI 3.10 or a number/choice fallback. Existing
 modules do not need to raise floors. These contracts add no manifest capability,
 permission, system-specific parser or roll-engine version change. See

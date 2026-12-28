@@ -1,6 +1,6 @@
 # ADR-0084: Structured roll results and recorded dice presentation
 
-**Status:** Implemented — isolated and local Foundry 14 CoC7 acceptance passed; publication pending
+**Status:** Completed — published in Core 0.27.0; isolated and local Foundry 14 CoC7 acceptance passed
 **Date:** 2026-12-20
 **Scope:** Core SDK chat result presentation, percentile dice appearance, configured count inputs
 **Baseline:** Core 0.26.0; SDK 3.11.0; module-api 1.8.0; UI 3.9.0; roll-engine-api 1.0.0
@@ -81,12 +81,11 @@ verification and must not be inferred from server fixtures.
 
 ## Compatibility and release
 
-Additive implemented contracts (unreleased): SDK 3.11.0 → 3.12.0; module-api 1.8.0 → 1.9.0
+Additive contracts published in Core 0.27.0: SDK 3.11.0 → 3.12.0; module-api 1.8.0 → 1.9.0
 (chat card posting fields); UI 3.9.0 → 3.10.0 (rendering and marker inputs).
 Roll-engine-api remains 1.0.0: evaluation and parser behavior do not change.
-Application metadata is 0.26.1 after merging the published dependency patch;
-the next application release is not selected. Publish Core before modules require
-the new presentation. Older hosts may ignore result/appearance flags and display
+Core 0.27.0 was published on December 28, 2026. Modules requiring the new
+presentation can now pin that supporting release and validate their adoption. Older hosts may ignore result/appearance flags and display
 native boxes; that is not equivalent percentile UX and must be documented.
 
 Update MODULE_AUTHORING, MODULE_MANIFEST, API, UI, CONTRIBUTING, architecture and
@@ -192,3 +191,17 @@ browser closed, and the review services stopped; the user's Foundry stayed runni
 No password was used or set and no production configuration changed. Foundry 13
 and other systems were not live-tested in this checkpoint. Publication and remote
 CI remain separate; no commit, push, tag or release was performed.
+
+## Publication — December 28, 2026
+
+[PR #72](https://github.com/sheetdelver/sheetdelver/pull/72) was squash-merged as
+05f6d8f1 after all five checks passed. The user prepared and published
+[Core 0.27.0](https://github.com/sheetdelver/sheetdelver/releases/tag/v0.27.0),
+whose tag resolves to bea94315; release workflow 52233517334 succeeded. The feature
+branch was removed locally and remotely. Application metadata and changelog match
+the release. Earlier unreleased/pending statements above are dated history.
+
+This closes the selected Core scope. CoC7's adoption, published-toolchain pin and
+module publication remain separately owned. Foundry 13 and other systems were
+not live-tested during this checkpoint; publication does not extend the recorded
+acceptance evidence. No rules deferrals are reopened.
