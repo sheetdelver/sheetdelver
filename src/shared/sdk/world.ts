@@ -1,3 +1,5 @@
+import { isNativeVersionRange } from '../contracts/nativeVersions';
+
 /** JSON-only native world-setting contract. Client preferences are a separate API. */
 export interface WorldValueSchema {
     type: 'boolean' | 'number' | 'string' | 'object' | 'array' | 'null';
@@ -22,6 +24,7 @@ export type WorldSettingResult =
 export interface ModuleWorldIdentity {
     instanceId: string;
     worldId: string;
+    /** Exact native Foundry ID, including case; never the integration package slug. */
     systemId: string;
     systemVersion: string;
     foundryGeneration: number;
@@ -68,9 +71,9 @@ export function validateWorldSettings(value: unknown, systemIds: string[]): stri
     if (!Array.isArray(value) || value.length > 64) return ['worldSettings must be a bounded array'];
     const keys = new Set<string>();
     const errors: string[] = [];
-    const range = (input: unknown) => typeof input === 'string' && /^(?:(?:>=|<=|>|<|=)?\d+\.\d+\.\d+\s*)+$/.test(input);
+    const range = isNativeVersionRange;
     for (const row of value as WorldSettingDeclaration[]) {
-        if (!row || typeof row.key !== 'string' || !/^[a-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(row.key)
+        if (!row || typeof row.key !== 'string' || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(row.key)
             || !systemIds.includes(row.key.split('.')[0]) || keys.has(row.key)) {
             errors.push('worldSettings requires unique exact native-system keys'); continue;
         }

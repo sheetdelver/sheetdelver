@@ -560,6 +560,22 @@ dependencies.
 
 ## Module world context and maintenance
 
+Native Foundry version checks use the [numeric native-version policy](MODULE_MANIFEST.md#native-version-comparison),
+not SheetDelver's release SemVer validator. Settings/defaults, prerequisites and
+migrations accept variable numeric components, retain exact observed metadata and
+leave unsupported labels unavailable. Application/SDK version contracts are unchanged.
+
+Native system identity is preserved from the accepted world snapshot through
+bootstrap/recovery, preparation, module world context and Actor API responses.
+Integration selection may compare IDs without case for compatibility; it does
+not rewrite setting namespaces. Manifest validation and world-context validation
+both require exact declared native setting keys. Compendium persistence alone
+retains the historical lowercase shard namespace so existing caches remain
+readable and native ingress invalidates the same shards; pack IDs/UUIDs retain
+case. Combat display preferences also retain their historical storage key, while
+module suggestions resolve through the selected integration rather than assuming
+its package ID equals the lowercased native ID.
+
 The server SDK's read-only world clock uses the existing SettingStore's observed
 `core.time`, reconciliation state and per-key revision. It has its own revision
 fence and the world context's retirement lifetime; clock-only changes do not

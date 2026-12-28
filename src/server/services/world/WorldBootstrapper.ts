@@ -55,6 +55,7 @@ import {
 export interface WorldBootstrapperDeps {
     verifyServiceAccount?: (snapshot: WorldBootstrapSnapshot, transport: WorldBootstrapTransport) => void;
     configureWorldContext?: (snapshot: WorldBootstrapSnapshot, moduleInfo: SystemModuleInfo | undefined, epoch: number) => void;
+    getFoundryUrl?: () => string;
     checkDataCompatibility?: (systemId: string, prepare: () => Promise<void>) => Promise<void>;
     loadAdapter?: (systemId: string) => Promise<SystemAdapter | null>;
     getBootstrapSnapshot?: (transport: WorldBootstrapTransport) => Promise<WorldBootstrapSnapshot | null>;
@@ -193,8 +194,8 @@ export class WorldBootstrapper {
         });
         this.configureWorldContext = deps.configureWorldContext ?? ((snapshot, info, epoch) => {
             const data = snapshot.gameData;
-            moduleWorldContext.configure((transportUrl()), {
-                worldId: data.world!.id!, systemId: data.system!.id!.toLowerCase(), systemVersion: data.system?.version ?? '',
+            moduleWorldContext.configure((deps.getFoundryUrl ?? transportUrl)(), {
+                worldId: data.world!.id!, systemId: data.system!.id!, systemVersion: data.system?.version ?? '',
                 foundryGeneration: data.release?.generation ?? 0, foundryBuild: String(data.release?.build ?? ''), runtimeEpoch: epoch,
             }, info?.worldSettings, data);
         });
@@ -449,7 +450,7 @@ export class WorldBootstrapper {
             this.verifyServiceAccount(snapshot, transport);
             this.activeTransport = transport;
             const nextWorldId = snapshot?.gameData?.world?.id;
-            const nextSystemId = snapshot?.gameData?.system?.id?.toLowerCase();
+            const nextSystemId = snapshot?.gameData?.system?.id;
             const nextSystemVersion = snapshot?.gameData?.system?.version ?? null;
             if (!previousWorldId || !nextWorldId || !previousSystemId || !nextSystemId) {
                 throw new Error('Stable world/system identity unavailable during recovery');
@@ -600,7 +601,7 @@ export class WorldBootstrapper {
 
             const sysInfo = this.getSystem();
             if (sysInfo?.id) {
-                const sysId = sysInfo.id.toLowerCase();
+                const sysId = sysInfo.id;
                 const registered = this.getRegisteredModules();
                 const moduleInfo = this.selectAvailableIntegration(registered, sysId, snapshot.gameData);
                 this.activeModuleId = moduleInfo?.id;
@@ -722,34 +723,34 @@ export class WorldBootstrapper {
         systemId: string,
         epoch: number,
     ): Promise<SystemAdapter | null> {
-        const normalizedSystemId = systemId.trim().toLowerCase();
-        if (!normalizedSystemId) {
+        const nativeSystemId = systemId.trim();
+        if (!nativeSystemId) {
             this.clearActiveAdapter('empty-system-id');
             return null;
         }
 
-        if (this.activeSystemId === normalizedSystemId && this.activeAdapter) {
+        if (this.activeSystemId?.toLowerCase() === nativeSystemId.toLowerCase() && this.activeAdapter) {
             return this.activeAdapter;
         }
 
         try {
-            const adapter = await this.loadAdapter(normalizedSystemId);
+            const adapter = await this.loadAdapter(nativeSystemId);
             this.assertCurrentEpoch(epoch);
-            this.activeSystemId = normalizedSystemId;
+            this.activeSystemId = nativeSystemId;
             this.activeAdapter = adapter;
 
             if (adapter) {
-                logger.info(`WorldBootstrapper | Loaded active adapter: ${normalizedSystemId}`);
+                logger.info(`WorldBootstrapper | Loaded active adapter: ${nativeSystemId}`);
             } else {
-                logger.warn(`WorldBootstrapper | No active adapter available for ${normalizedSystemId}`);
+                logger.warn(`WorldBootstrapper | No active adapter available for ${nativeSystemId}`);
             }
 
             return adapter;
         } catch (error) {
             if (error instanceof StaleWorldBootstrapError) throw error;
-            this.activeSystemId = normalizedSystemId;
+            this.activeSystemId = nativeSystemId;
             this.activeAdapter = null;
-            logger.error(`WorldBootstrapper | Failed to load active adapter for ${normalizedSystemId}: ${getErrorMessage(error)}`);
+            logger.error(`WorldBootstrapper | Failed to load active adapter for ${nativeSystemId}: ${getErrorMessage(error)}`);
             return null;
         }
     }

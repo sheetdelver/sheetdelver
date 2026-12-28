@@ -103,6 +103,27 @@ export async function run(): Promise<void> {
         await Promise.resolve(); assert.equal(drained, false); release(); await sent; await draining;
         gate.release('job'); assert.throws(() => gate.assertOpen(captured), /unavailable/, 'retired callbacks cannot replay after reopening');
 
+        for (const milestone of ['1', 'V1.2', 'v0.3.0', '9.2', '1.2.3.4.5']) {
+            const native = fixture(path.join(root, `native-${milestone}`));
+            const old = path.join(native.root, 'migrations/1.0.0');
+            const destination = path.join(native.root, `migrations/${milestone}`);
+            fs.renameSync(old, destination);
+            fs.writeFileSync(path.join(native.root, 'migration.json'), JSON.stringify({ schemaVersion: 'sheet-delver-migrations.v1',
+                systemVersions: { [milestone]: `migrations/${milestone}` } }));
+            const definitionFile = path.join(destination, 'definition.json');
+            const definition = JSON.parse(fs.readFileSync(definitionFile, 'utf8'));
+            definition.dataReadVersion = `=${milestone}`;
+            definition.steps[0].systemVersion = `=${milestone}`;
+            fs.writeFileSync(definitionFile, JSON.stringify(definition));
+            const parsed = discoverMigrations(native.root, native.info)!;
+            assert.equal(applicableMigrationSteps(parsed, milestone, 14).length, 1);
+            assert.throws(() => applicableMigrationSteps(parsed, 'latest', 14), /unreadable/);
+            assert.throws(() => applicableMigrationSteps(parsed, `${milestone}.0`, 14), /declared data-read support/);
+            definition.dataReadVersion = '>=latest';
+            fs.writeFileSync(definitionFile, JSON.stringify(definition));
+            assert.throws(() => discoverMigrations(native.root, native.info), /Invalid migration definition/);
+        }
+
         const candidate = fixture(path.join(root, 'candidate'));
         const catalog = discoverMigrations(candidate.root, candidate.info)!;
         assert.throws(() => applicableMigrationSteps(catalog, '4.1.2', 14), error => {
@@ -256,9 +277,10 @@ export async function run(): Promise<void> {
         const sourceActor = { _id: 'canonical', id: 'canonical', name: 'Actor', type: 'character', system: { first: uuid1, second: uuid2 }, items: [], effects: [], derived: {}, img: '' };
         const detailService = createActorService({ normalizeActors: async () => [], getPreparedActor: () => structuredClone(sourceActor), config: {} as any });
         let readable = true;
-        const client = { userId: 'role1', getSystem: async () => ({ id: '' }), getActor: async () => readable ? structuredClone(sourceActor) : null, resolveUrl: (s: string) => s, url: 'http://offline.invalid' } as any;
+        const client = { userId: 'role1', getSystem: async () => ({ id: 'CoC7' }), getActor: async () => readable ? structuredClone(sourceActor) : null, resolveUrl: (s: string) => s, url: 'http://offline.invalid' } as any;
         const detail = await detailService.getActorById(client, 'canonical');
         assert.ok('system' in detail);
+        assert.equal(detail.foundrySystemId, 'CoC7', 'actor detail preserves the native ID even with the generic adapter');
         assert.deepEqual(detail.system, sourceActor.system, 'canonical UUIDs never replaced with labels');
         assert.deepEqual(detail.referenceLabels, { [uuid1]: 'Same Name' }, 'private cached pack cannot supply presentation labels');
         assert.deepEqual(sourceActor.system, { first: uuid1, second: uuid2 }, 'source/editor round trip remains lossless');

@@ -189,7 +189,7 @@ export function createCombatService(deps: CombatServiceDeps) {
         currentSubject();
         const systemInfo = await client.getSystem();
         currentSubject();
-        const adapter = await getAdapter(systemInfo.id.toLowerCase());
+        const adapter = await getAdapter(systemInfo.id);
         const subject = currentSubject();
         const visible = combatStore.list({ subject });
         const skipDefeated = isSkipDefeatedEnabled();
@@ -553,7 +553,7 @@ export function createCombatService(deps: CombatServiceDeps) {
         const systemInfo = await client.getSystem();
         const afterSystem = checkManagedOwner();
         if (afterSystem) return afterSystem;
-        const adapter = await getAdapter(systemInfo.id.toLowerCase());
+        const adapter = await getAdapter(systemInfo.id);
         const afterAdapter = checkManagedOwner();
         if (afterAdapter) return afterAdapter;
 

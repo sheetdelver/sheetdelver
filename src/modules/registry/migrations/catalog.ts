@@ -1,3 +1,4 @@
+import { isNativeVersionRange, nativeVersionParts, matchesNativeVersion } from '@shared/contracts/nativeVersions';
 import { declaredNativeSystemIds } from '@shared/contracts/systemRequirements';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,9 +60,7 @@ function read(root: string, relative: string): string {
 function exactKeys(value: object, allowed: string[]): void {
     if (Object.keys(value).some(key => !allowed.includes(key))) throw new Error('Unknown migration declaration field');
 }
-function range(value: unknown): value is string {
-    return typeof value === 'string' && /^(?:(?:>=|<=|>|<|=)?\d+\.\d+\.\d+\s*)+$/.test(value);
-}
+const range = isNativeVersionRange;
 const ID = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/;
 export interface ResolvedMigrationStep extends MigrationStep {
     milestone: string;
@@ -93,7 +92,7 @@ export function discoverMigrations(root: string, info: SystemModuleInfo, source 
     const steps: ResolvedMigrationStep[] = [];
     const definitions: ResolvedMigrationCatalog['definitions'] = [];
     for (const [milestone, directory] of Object.entries(catalog.systemVersions)) {
-        if (!/^\d+\.\d+\.\d+$/.test(milestone) || directory !== `migrations/${milestone}`) throw new Error('Migration directory must name its native system milestone');
+        if (!nativeVersionParts(milestone) || milestone.trim() !== milestone || directory !== `migrations/${milestone}`) throw new Error('Migration directory must name its native system milestone');
         const definition = JSON.parse(read(root, `${directory}/definition.json`)) as MigrationDefinition;
         exactKeys(definition, ['schemaVersion', 'dataReadVersion', 'steps']);
         if (definition.schemaVersion !== MIGRATION_DEFINITION_SCHEMA || !range(definition.dataReadVersion)
@@ -186,9 +185,8 @@ export class NativeMigrationCompatibilityError extends Error {
     constructor(message: string, readonly nextStep: string) { super(message); this.name = 'NativeMigrationCompatibilityError'; }
 }
 export function applicableMigrationSteps(catalog: ResolvedMigrationCatalog, systemVersion: string, generation: number): ResolvedMigrationStep[] {
-    const matches = (constraint: string) => resolveModuleCompatibility({ coreVersion: systemVersion,
-        requiredCoreVersion: constraint, providedApiContracts: {} }).compatible;
-    if (!/^v?\d+\.\d+\.\d+$/i.test(systemVersion.trim())) throw new NativeMigrationCompatibilityError(
+    const matches = (constraint: string) => matchesNativeVersion(systemVersion, constraint);
+    if (!nativeVersionParts(systemVersion)) throw new NativeMigrationCompatibilityError(
         `Foundry reported ${systemVersion ? `an unreadable native system version (${systemVersion})` : 'no native system version'}. World data has not been checked.`,
         'Launch the intended world in Foundry, then reconnect SheetDelver and retry world preparation. If the version is still missing or unreadable, report the system manifest version and this message.');
     if (!catalog.definitions.some(row => matches(row.definition.dataReadVersion))) throw new NativeMigrationCompatibilityError(

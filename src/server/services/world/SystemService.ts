@@ -462,7 +462,7 @@ export class SystemService extends EventEmitter {
         // SystemService facade for routes that need adapter-provided data.
         const requestedSystemId = systemId?.toLowerCase();
         const active = worldBootstrapper.getActiveAdapter();
-        if (active && (!requestedSystemId || worldBootstrapper.getActiveSystemId() === requestedSystemId)) {
+        if (active && (!requestedSystemId || worldBootstrapper.getActiveSystemId()?.toLowerCase() === requestedSystemId)) {
             return active;
         }
 

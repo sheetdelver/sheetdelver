@@ -53,15 +53,38 @@ This fragment complements the required title and entry points. New scaffolds use
 ID. `foundry.systems` is a nonempty list of alternatives. Only the active matching
 system is checked. Explicit declarations replace `id`/`aliases` for native matching;
 legacy manifests without these fields keep ID/alias matching. Native system matching
-is case-insensitive, while native module IDs preserve their exact package identity.
+is case-insensitive for integration selection. Native IDs in world/package
+snapshots, preparation context and setting keys retain their original case.
+Native module IDs preserve their exact package identity.
 
 Each list is bounded to 64 entries and rejects duplicates; a native module cannot
 be both required and optional. Entries accept `id`, optional `minimumVersion`,
 `purpose` (up to 512 characters) and `referenceURL` (HTTP/S without credentials).
-The minimum accepts one to four numeric components, such as `2.3` or `4.1.2`.
-There is no upper cap. Unknown/custom versions cannot satisfy an explicit minimum;
+The minimum is a string of numeric components, such as `1`, `2.3`, `4.1.2`, or
+`1.2.3.4.5`; an optional `v`/`V` prefix is accepted. There is no upper version cap.
+Unknown/custom versions cannot satisfy an explicit minimum;
 without a minimum, a known enabled package does not need version ordering.
 Reference URLs are operator guidance, never automatic fetch/install instructions.
+
+### Native version comparison
+
+Foundry's [system manifest guide](https://foundryvtt.com/article/system-development/)
+allows numeric or string versions; it does not require three-part SemVer.
+Core compares the numeric subset using period-separated parts, consistent with
+Foundry's [comparison API](https://foundryvtt.com/api/functions/foundry.utils.isNewerVersion.html).
+Extra parts are significant: `1.2.0` is newer than `1.2`, not equal. A `v`/`V`
+prefix is a Core comparison convenience; observed metadata is never rewritten.
+
+Native prerequisites, world-setting/default ranges and migration milestones/ranges
+share this comparison. Versions are bounded to 128 characters and 32 nonnegative,
+safe-integer components. Ranges use whitespace-separated `=`, `>`, `>=`, `<` or
+`<=` comparisons (a bare version means equality), at most 32 comparisons and 1024
+characters. For example, `>=9.2 <9.3` includes `9.2` and `9.2.1`.
+Wildcards, OR, caret/tilde ranges and opaque/prerelease labels are unsupported;
+unknown observed versions do not satisfy a declared minimum or range. This is a
+bounded compatibility policy, not an implementation of every ordering Foundry
+permits for arbitrary strings. SheetDelver application and SDK/API compatibility
+continue to use their separate three-part release contracts.
 
 Installing or enabling an integration in Setup or an unrelated world is allowed.
 Runtime use requires a matching native system and available required packages.
@@ -483,7 +506,7 @@ permission, system-specific parser or roll-engine version change. See
 
 | Field | Required | Description |
 |---|---|---|
-| `id` | Yes | Lowercase system identifier. It should match Foundry's system id. |
+| `id` | Yes | Lowercase SheetDelver package identifier. Declare the native system separately in `foundry.systems`; its ID may differ and contain uppercase letters. |
 | `title` | Yes | Human-readable display name. |
 | `kind` | New manifests | `system`; absent retains legacy behavior. Plugins are unsupported. |
 | `foundry` | With `kind` | Native system alternatives and required/optional modules; see above. |
@@ -508,7 +531,7 @@ permission, system-specific parser or roll-engine version change. See
 | `compiledStyles` | No | Reserved packager output. Authors must not set this in source manifests. |
 
 Core matches native system IDs against explicit `foundry.systems`, or legacy
-`id`/`aliases` when that declaration is absent, using lowercase ID normalization. Titles and directory names do not supply
+`id`/`aliases` when that declaration is absent, using case-insensitive comparison. This does not rewrite native identity or setting keys. Titles and directory names do not supply
 undeclared aliases. Local UI generation uses `manifest.ui`, including documented
 extensionless resolution; it does not guess an entry from conventional filenames.
 Missing required fields or entries fail validation.
@@ -1284,6 +1307,12 @@ SDK 3.3.0/module-api 1.5.0. Released Core 0.19.1 provides SDK 3.4.0/module-api
 1.6.0 for bounded migration relations; client APIs use ui-extension-api 3.2.0.
 See [schemas and complete examples](MODULE_MIGRATIONS.md). Existing `settings` remain browser preferences;
 adapter initialization remains read-only.
+
+Setting keys use the exact declared native namespace, including case:
+`CoC7.developmentEnabled` belongs to `foundry.systems: [{ "id": "CoC7" }]`.
+Neither the lowercase integration ID `coc7` nor a case-folded alias grants access
+to that setting namespace. Keep the native spelling in the manifest even though
+integration selection also accepts legacy case-insensitive callers.
 
 Migration maps and logic paths belong outside `info.json`. The conventional
 root `migration.json` maps native game-system version milestones to directories

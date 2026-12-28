@@ -1,3 +1,4 @@
+import { nativeVersionParts, compareNativeVersions } from './nativeVersions';
 import type { FoundryPackageDescriptor, FoundryPackageSnapshot } from '../sdk/packages';
 
 /** Foundry prerequisites, never dependencies on other SheetDelver integrations. */
@@ -42,14 +43,6 @@ export function isNativePackageId(value: unknown): value is string {
     return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(value);
 }
 
-// Foundry packages also use two-part numeric releases. Unordered custom labels
-// remain unknown; they must never be guessed newer than a declared minimum.
-function versionParts(value: unknown): number[] | null {
-    if (typeof value !== 'string' || !/^\d+(?:\.\d+){0,3}$/.test(value)) return null;
-    const parts = value.split('.').map(Number);
-    return parts.every(Number.isSafeInteger) ? parts : null;
-}
-
 function safeReference(value: unknown): boolean {
     if (typeof value !== 'string' || value.length > 2048 || value.trim() !== value || /[\x00-\x20\x7f]/.test(value)) return false;
     try {
@@ -77,7 +70,7 @@ export function validateNativeSystemRequirements(value: unknown): string[] {
             if (!isNativePackageId(entry.id)) errors.push(`${path}.id must be a valid native package ID`);
             else if (seen.has(field === 'foundry.systems' ? entry.id.toLowerCase() : entry.id)) errors.push(`${path}.id duplicates ${entry.id}`);
             else seen.add(field === 'foundry.systems' ? entry.id.toLowerCase() : entry.id);
-            if (entry.minimumVersion !== undefined && !versionParts(entry.minimumVersion)) errors.push(`${path}.minimumVersion must be a numeric release, such as 4.1.2`);
+            if (entry.minimumVersion !== undefined && (typeof entry.minimumVersion !== 'string' || !nativeVersionParts(entry.minimumVersion))) errors.push(`${path}.minimumVersion must be a numeric release, such as 4.1.2`);
             if (entry.purpose !== undefined && (typeof entry.purpose !== 'string' || !entry.purpose.trim() || entry.purpose.length > 512 || /[\x00-\x1f\x7f]/.test(entry.purpose))) errors.push(`${path}.purpose must be nonempty plain text up to 512 characters`);
             if (entry.referenceURL !== undefined && !safeReference(entry.referenceURL)) errors.push(`${path}.referenceURL must be an HTTP(S) reference without credentials`);
         }
@@ -125,16 +118,9 @@ function inspectRequirement(requirement: NativePackageRequirement, kind: 'system
     let state: NativeRequirementState = !inventoryKnown ? 'unknown' : !observed ? 'missing'
         : observed.enabled === false ? 'disabled' : observed.enabled !== true ? 'unknown' : 'available';
     if (state === 'available' && requirement.minimumVersion) {
-        const minimum = versionParts(requirement.minimumVersion);
-        const actual = versionParts(observed?.version);
-        if (!minimum || !actual) state = 'unknown';
-        else {
-            for (let i = 0; i < Math.max(minimum.length, actual.length); i++) {
-                if ((actual[i] ?? 0) === (minimum[i] ?? 0)) continue;
-                if ((actual[i] ?? 0) < (minimum[i] ?? 0)) state = 'below-minimum';
-                break;
-            }
-        }
+        const compared = compareNativeVersions(observed?.version, requirement.minimumVersion);
+        if (compared === null) state = 'unknown';
+        else if (compared < 0) state = 'below-minimum';
     }
     const remediation = state === 'missing' ? `Install ${requirement.id} in Foundry, enable it for this world if needed, then recheck.`
         : state === 'disabled' ? `Enable ${requirement.id} in Foundry for this world, then recheck.`

@@ -1,4 +1,5 @@
 import { run as runModuleLifecycleRecovery } from './modules/module-lifecycle-recovery.test';
+import { run as runNativeVersions } from './modules/native-versions.test';
 import { run as runMaintenanceNavigation } from './security/maintenance-navigation.test';
 import path from 'node:path';
 import { resolveDataDir, initDataDir } from '../../server/core/paths';
@@ -205,6 +206,7 @@ async function runAllUnitTests() {
     initDataDir(resolveDataDir(['--data-dir', testDataDir]));
 
     runFoundryUrl();
+    runNativeVersions();
     runFullStackRestart();
     runNextDevHmr();
     runMaintenanceNavigation();

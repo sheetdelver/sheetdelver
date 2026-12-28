@@ -181,6 +181,13 @@ export function run(): void {
     const filePath = path.join(testDir, 'gm-combat-stats.json');
     try {
         const first = new CombatStatPreferenceStore(filePath);
+        for (const nativeId of ['CoC7', 'Mixed_System-2', `System${'X'.repeat(90)}`]) {
+            first.set('native-id-world', nativeId, [hp]);
+            assert.deepEqual(new CombatStatPreferenceStore(filePath).get('native-id-world', nativeId), [hp]);
+        }
+        for (const nativeId of ['../CoC7', 'CoC7.bad', 'CoC7/bad', 'CoC7\\bad', ' CoC7', 'X'.repeat(129)]) {
+            assert.throws(() => first.set('native-id-world', nativeId, [hp]), /Invalid combat-stat preference scope/);
+        }
         assert.equal(first.get('world-one', 'test-system'), null);
         first.set('world-one', 'test-system', [{ ...hp, showInRoster: true, editable: true, health: true }]);
         first.set('world-two', 'test-system', [ac]);

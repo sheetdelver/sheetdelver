@@ -63,6 +63,12 @@ normal recovery observes new content. Missing optional providers degrade only th
 relevant supplemental content. Admin selections are world/integration-scoped;
 modules consume the current SDK readers, not their own copies of host preferences.
 
+Test native identity with mixed-case IDs as well as lowercase ones. SheetDelver
+package slugs and native Foundry system IDs are different contracts: preserve the
+native spelling through bootstrap, settings, preparation and API projections.
+Case-insensitive integration selection must not grant a lowercase setting alias.
+Include refresh/reconnect and existing-cache checks when changing these paths.
+
 Review contracts and examples in [Module Authoring](MODULE_AUTHORING.md),
 [Module Manifest](MODULE_MANIFEST.md) and [UI](UI.md). This branch's SDK changes
 include optional dashboard status, direct/awaited rich-text editing, explicit
@@ -431,3 +437,8 @@ closeout. Use [AGENTS.md](../AGENTS.md) for the repository workflow.
   run `npx tsx src/tests/unit/docs/adr-metadata.test.ts`.
 - State the reviewed/updated guides, check results and remaining documentation
   work in the handoff. Unrelated deferred features stay deferred.
+
+When testing native versions, include single-, two- and multi-part values, optional
+`v`/`V` prefixes and unsupported labels. Preserve Foundry's extra-component ordering
+(`1.2.0 > 1.2`) and verify application/SDK SemVer validation remains separate. See
+[the native-version policy](MODULE_MANIFEST.md#native-version-comparison).

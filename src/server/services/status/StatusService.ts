@@ -157,7 +157,7 @@ export function createStatusService(deps: StatusServiceDeps) {
             }
 
             if (system.id && worldWorkGate.isOpen()) {
-                const sid = String(system.id).toLowerCase();
+                const sid = String(system.id);
                 const adapter = await getAdapter(sid);
                 const configurableAdapter = adapter as unknown as { getConfig?: () => unknown };
                 if (configurableAdapter && typeof configurableAdapter.getConfig === 'function') {

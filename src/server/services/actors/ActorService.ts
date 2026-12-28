@@ -154,7 +154,7 @@ export function createActorService(deps: ActorServiceDeps) {
     // Actor list projection: owned/read-only partition + normalized payload.
     const listActors = async (client: ActorServiceClientLike): Promise<ActorListPayload> => {
         const systemInfo = await client.getSystem();
-        const adapter = await getAdapter(systemInfo.id.toLowerCase());
+        const adapter = await getAdapter(systemInfo.id);
         if (!adapter) throw new Error(`Adapter for ${systemInfo.id} not found`);
 
         const rawActors = await client.getActors();
@@ -217,7 +217,7 @@ export function createActorService(deps: ActorServiceDeps) {
     // Actor card projections used by dashboard card views.
     const getActorCards = async (client: ActorServiceClientLike): Promise<ActorCardsPayload> => {
         const systemInfo = await client.getSystem();
-        const adapter = await getAdapter(systemInfo.id.toLowerCase());
+        const adapter = await getAdapter(systemInfo.id);
         return buildActorCards(await client.getActors(), adapter, client, systemInfo.id);
     };
 
@@ -234,7 +234,7 @@ export function createActorService(deps: ActorServiceDeps) {
         }
 
         const systemInfo = await client.getSystem();
-        const adapter = await getAdapter(systemInfo.id.toLowerCase());
+        const adapter = await getAdapter(systemInfo.id);
         const preparedActorId = actor._id || actor.id || actorId;
         return buildActorCardProjection(getPreparedActor(preparedActorId), adapter, statusesAllowed(systemInfo.id, client, preparedActorId));
     };
@@ -281,7 +281,7 @@ export function createActorService(deps: ActorServiceDeps) {
         let resolvedActor = { ...preparedActor, referenceLabels } as ActorProjection;
 
         const systemInfo = await client.getSystem();
-        const adapter = await getAdapter(systemInfo.id.toLowerCase())
+        const adapter = await getAdapter(systemInfo.id)
             ?? await getMatchingAdapter(resolvedActor as ActorDocument);
 
         if (!adapter) throw new Error(`Adapter for ${systemInfo.id} not found`);
@@ -306,7 +306,7 @@ export function createActorService(deps: ActorServiceDeps) {
             // whether that system's module is enabled. The client
             // uses this to stay subscribed to moduleStateChanged events even when
             // the module is disabled and systemId falls back to 'generic'.
-            foundrySystemId: systemInfo.id.toLowerCase(),
+            foundrySystemId: systemInfo.id,
             debugLevel: deps.config.debug?.level ?? 1
         };
     };
@@ -363,7 +363,7 @@ export function createActorService(deps: ActorServiceDeps) {
         const actor = getPreparedActor(actorId);
 
         const systemInfo = await client.getSystem();
-        const adapter = await getAdapter(systemInfo.id.toLowerCase());
+        const adapter = await getAdapter(systemInfo.id);
         if (!adapter) throw new Error(`Adapter ${systemInfo.id} not found`);
 
         if (type === 'use-item') {

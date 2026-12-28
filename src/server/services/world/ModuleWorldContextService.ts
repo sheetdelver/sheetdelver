@@ -3,14 +3,14 @@ import { EventEmitter } from 'node:events';
 import { settingStore, type SettingStore } from '@server/core/documents/primary/settings/SettingStore';
 import { freezeWorldValue, isWorldValue, validateWorldSettings, type ModuleWorldContext, type ModuleWorldSnapshot,
     type ModuleWorldIdentity, type WorldClockSnapshot, type WorldSettingDeclaration, type WorldSettingResult } from '@shared/sdk/world';
-import { resolveModuleCompatibility } from '@modules/registry/lifecycle/compatibilityResolver';
+import { matchesNativeVersion } from '@shared/contracts/nativeVersions';
 import { compendiumStore } from '@server/core/compendium/CompendiumStore';
 import { FoundryPackageService } from './FoundryPackageService';
 import type { GameData } from '@server/core/world/types';
 import { SdkError } from '@shared/sdk/errors';
 
 export function versionMatches(version: string, range: string): boolean {
-    return resolveModuleCompatibility({ coreVersion: version, requiredCoreVersion: range, providedApiContracts: {} }).compatible;
+    return matchesNativeVersion(version, range);
 }
 
 /** Cloned immutable snapshots, never raw Setting rows. Epoch handles retire on configure/clear. */

@@ -12,6 +12,8 @@ import { actorStore } from '@server/core/documents/primary/actors/ActorStore';
 import { userPresence } from '@server/core/documents/primary/users/UserPresence';
 import { moduleWorldContext } from '@server/services/world/ModuleWorldContextService';
 import type { WorldBootstrapperDeps } from '@server/services/world/WorldBootstrapper';
+import { settingStore } from '@server/core/documents/primary/settings/SettingStore';
+import type { WorldSettingDeclaration } from '@shared/sdk/world';
 
 // These pre-existing tests isolate bootstrap ordering. Role/catalog policy has
 // separate production-boundary regressions; do not infer native authority here.
@@ -20,7 +22,7 @@ class WorldBootstrapper extends HostWorldBootstrapper {
         super({ verifyServiceAccount: () => {}, checkDataCompatibility: async (_id, prepare) => prepare(),
             getBootstrapSnapshot: async transport => transport.getBootstrapSnapshot ? transport.getBootstrapSnapshot() : createBootstrapSnapshot(),
             configureWorldContext: (snapshot, _info, epoch) => moduleWorldContext.configure('http://offline.invalid', {
-                worldId: snapshot.gameData.world?.id ?? 'fixture', systemId: snapshot.gameData.system?.id?.toLowerCase() ?? 'fixture',
+                worldId: snapshot.gameData.world?.id ?? 'fixture', systemId: snapshot.gameData.system?.id ?? 'fixture',
                 systemVersion: snapshot.gameData.system?.version ?? '1.0.0', foundryGeneration: 14, foundryBuild: '367', runtimeEpoch: epoch,
             }), ...deps });
     }
@@ -123,9 +125,9 @@ async function runActiveAdapterLoadAndReuse() {
 
     assert.equal(await bootstrapper.loadActiveAdapter(' Shadowdark '), shadowdark);
     assert.equal(await bootstrapper.loadActiveAdapter('shadowdark'), shadowdark);
-    assert.deepEqual(calls, ['shadowdark']);
+    assert.deepEqual(calls, ['Shadowdark']);
     assert.equal(bootstrapper.getActiveAdapter(), shadowdark);
-    assert.equal(bootstrapper.getActiveSystemId(), 'shadowdark');
+    assert.equal(bootstrapper.getActiveSystemId(), 'Shadowdark');
 }
 
 async function runActiveAdapterClearAndReload() {
@@ -212,7 +214,7 @@ async function runBootstrapOrderingAndReadyCallback() {
                 world: moduleWorldContext.snapshot(),
                 contextRevision: moduleWorldContext.snapshot().identity.contextRevision,
                 worldEpoch: 0,
-                systemId: 'syntheticsystem',
+                systemId: 'SyntheticSystem',
                 systemVersion: '5.2.0',
                 moduleId: 'syntheticsystem',
                 moduleVersion: '1.3.0',
@@ -231,9 +233,9 @@ async function runBootstrapOrderingAndReadyCallback() {
 
     assert.deepEqual(order, [
         'seed-metadata',
-        'sync:syntheticsystem',
+        'sync:SyntheticSystem',
         'seed',
-        'load-adapter:syntheticsystem',
+        'load-adapter:SyntheticSystem',
         'context:syntheticsystem',
         'adapter-initialize',
         'prepare-actors',
@@ -302,7 +304,7 @@ async function runBootstrapAcceptsSnapshotBeforeServiceWork() {
         'seed-users:1',
         'seed-metadata',
         'seed-docs',
-        'load-adapter:syntheticsystem',
+        'load-adapter:SyntheticSystem',
         'active:SyntheticSystem',
         'ready:SyntheticSystem',
     ]);
@@ -344,7 +346,7 @@ async function runBootstrapRejectsUnsupportedGenerationBeforeStoreSeeding() {
         'seed-users:1',
         'seed-metadata',
         'seed-docs',
-        'load-adapter:syntheticsystem',
+        'load-adapter:SyntheticSystem',
         'active:SyntheticSystem',
     ]);
     assert.equal(bootstrapper.isReady(), true);
@@ -801,7 +803,65 @@ async function runDeclaredNativeIdentity() {
     finally { host.reset('test-complete'); }
 }
 
+async function runNativeSettingIdentityThroughBootstrap() {
+    for (const nativeId of ['CoC7', 'Mixed_System-2', 'dnd5e']) {
+        const snapshot = createBootstrapSnapshot(14);
+        snapshot.gameData.system = { id: nativeId, version: '9.2' };
+        snapshot.gameData.modules = [];
+        const key = `${nativeId}.developmentEnabled`;
+        const declaration: WorldSettingDeclaration = { key, scope: 'world', systemVersion: '>=9.2 <10',
+            schema: { type: 'boolean' }, affectsPreparation: true, exposure: 'authenticated',
+            default: { value: false, source: 'synthetic native registration fixture', systemVersion: '>=9.2 <10' } };
+        let preparedId = '';
+        let initialized = 0;
+        const host = new WorldBootstrapper({
+            // Exercise the production configure callback, not the test wrapper's substitute.
+            configureWorldContext: undefined,
+            getFoundryUrl: () => 'http://offline.invalid',
+            getBootstrapSnapshot: async () => snapshot, seedWorldSnapshot: () => {}, seedUserSnapshot: async () => {},
+            seedPackMetadata: () => {}, seedDocuments: async () => {
+                await settingStore.seed(async () => [{ _id: 'native', key, value: 'false' },
+                    { _id: 'wrong-owner', key: 'other.developmentEnabled', value: 'true' }]);
+            },
+            getSystem: () => snapshot.gameData.system, getCurrentWorldId: () => snapshot.gameData.world.id,
+            getRegisteredModules: () => [{ id: 'sd-fixture', title: 'Fixture', kind: 'system',
+                foundry: { systems: [{ id: nativeId }] }, worldSettings: [declaration], manifest: { ui: 'ui.js', logic: 'logic.js' } }],
+            createCompendiumService: () => ({}) as any,
+            loadAdapter: async id => { assert.equal(id, nativeId); return { ...adapter(id), initialize: async () => { initialized++; } }; },
+            createModuleRuntime: async id => { assert.equal(id, 'sd-fixture'); return {} as ModuleRuntime; },
+            prepareActors: (_adapter, context) => { preparedId = context.systemId; return { prepared: 0, failed: 0 }; },
+            rebuildPreparedActors: () => ({ prepared: 0, failed: 0 }),
+            reconcileDocuments: async () => () => {}, markLifecycleActive,
+        });
+        try {
+            const transport = { isConnected: true } as any;
+            assert.equal((await host.bootstrap(transport)).ready, true);
+            assert.equal(host.getActiveSystemId(), nativeId);
+            assert.equal(preparedId, nativeId);
+            const handle = moduleWorldContext.handle();
+            assert.equal(handle.snapshot().identity.systemId, nativeId);
+            assert.deepEqual(handle.settings.get(key), { status: 'world', value: false });
+            assert.deepEqual(moduleWorldContext.project(1).settings[key], { status: 'world', value: false });
+            assert.deepEqual(handle.settings.get('other.developmentEnabled'), { status: 'unavailable', reason: 'undeclared' });
+            if (nativeId !== nativeId.toLowerCase()) {
+                assert.deepEqual(handle.settings.get(key.toLowerCase()), { status: 'unavailable', reason: 'undeclared' });
+                settingStore.upsert({ _id: 'wrong-case', key: `${nativeId.toLowerCase()}.developmentEnabled`, value: 'true' });
+                assert.deepEqual(moduleWorldContext.refresh().changedKeys, [], 'a lowercase lookalike cannot replace a native setting');
+            }
+            const revision = handle.snapshot().identity.contextRevision;
+            settingStore.upsert({ _id: 'native', key, value: 'true' });
+            assert.deepEqual(moduleWorldContext.refresh(), { changedKeys: [key], affectsPreparation: true, dependenciesChanged: false });
+            assert.deepEqual(handle.settings.get(key), { status: 'world', value: true });
+            assert.throws(() => handle.assertRevision(revision), /changed/);
+            assert.equal((await host.recover(transport)).ready, true);
+            assert.equal(initialized, 1, 'same native world recovery retains its adapter');
+            assert.equal(handle.snapshot().identity.systemId, nativeId);
+        } finally { host.reset('native-setting-test'); settingStore.clear('native-setting-test'); }
+    }
+}
+
 export async function run() {
+    await runNativeSettingIdentityThroughBootstrap();
     await runDeclaredNativeIdentity();
     await runCompendiumRefreshFailureAndPackScope();
     let clock = 0; const timingLogs: string[] = [];

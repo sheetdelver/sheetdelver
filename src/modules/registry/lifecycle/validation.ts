@@ -58,7 +58,7 @@ export function validateModuleInfoShape(info: unknown): ModuleValidationResult {
     }
     errors.push(...validateCompendiumRequirements(candidate.compendiumPacks, candidate.foundry));
     const nativeIds = declaredNativeSystemIds({ ...candidate, id: candidate.id ?? '' });
-    errors.push(...validateWorldSettings(candidate.worldSettings, [...new Set([...nativeIds, ...nativeIds.map(id => id.toLowerCase())]) ]));
+    errors.push(...validateWorldSettings(candidate.worldSettings, nativeIds));
     if ('migrations' in candidate || 'migration' in candidate) errors.push('Migration maps/entries belong in migration.json, not info.json');
 
     if (candidate.kind !== undefined && candidate.kind !== 'system') errors.push('Manifest kind must be system; SheetDelver plugins are not supported');
