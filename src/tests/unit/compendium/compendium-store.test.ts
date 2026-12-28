@@ -35,6 +35,7 @@ export async function run() {
     await runClearAndReplacementSemantics();
     await runSeedPackMetadataFromGameData();
     await runManifestAndPackRowRoundTrip();
+    await runMixedCaseNativeNamespace();
     await runScopedQueries();
     await runFindDocument();
     await runLegacyPackKeyCompatibility();
@@ -410,6 +411,19 @@ async function runManifestAndPackRowRoundTrip() {
 
     assert.equal((await store.getManifest('synthetic-system'))?.packs['synthetic.items'].rowCount, 2);
     assert.equal((await store.getPackRows('synthetic-system', 'synthetic.items'))?.[0]?.name, 'Torch');
+}
+
+async function runMixedCaseNativeNamespace() {
+    const cache = new MemoryPackCache();
+    const store = new CompendiumStore(cache);
+    // Simulate an existing cache written by a pre-fix host.
+    await store.setManifest({ ...createManifest(), systemId: 'coc7' });
+    await store.setPackRows('coc7', 'CoC7.Items', itemRows());
+    assert.ok(await store.getManifest('CoC7'), 'the existing lowercase cache remains readable');
+    assert.equal((await store.getPackRows('CoC7', 'CoC7.Items'))?.[0]?.name, 'Torch');
+    assert.equal(await store.getPackRows('CoC7', 'coc7.items'), null, 'native pack IDs are not case-folded');
+    await store.invalidatePackContent('CoC7', 'CoC7.Items');
+    assert.equal(await store.getPackRows('coc7', 'CoC7.Items'), null, 'native ingress invalidates the historical cache key');
 }
 
 async function runScopedQueries() {

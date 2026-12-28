@@ -11,6 +11,8 @@ import type { SystemModuleInfo } from '@modules/registry/core/types';
 import { createScopedCompendiumPacks } from '@server/shared/utils/createModuleRuntime';
 import type { CompendiumStore } from '@server/core/compendium/CompendiumStore';
 import { moduleWorldContext } from '@server/services/world/ModuleWorldContextService';
+import { combatStatDisplayService } from '@server/services/combats/CombatStatDisplayService';
+import { projectNativePackages } from '@server/services/world/FoundryPackageService';
 
 export async function run() {
     const before = { plugins: new Map(pluginMap), adapters: new Map(adapterInstances), lifecycle: lifecycleStore.modules,
@@ -35,7 +37,14 @@ export async function run() {
         assert.equal((await getAdapter('coc7'))?.systemId, 'generic', 'unknown native prerequisites do not execute code');
         assert.equal(imports, 0);
         worldStateStore.seed(data());
+        const packages = projectNativePackages(data());
+        assert.equal(packages.status === 'ready' && packages.system.id, 'CoC7');
         assert.equal((await getAdapter('coc7'))?.systemId, 'coc7', 'native ID resolves a differently named integration');
+        assert.equal((await getAdapter('CoC7'))?.systemId, 'coc7', 'mixed-case native input uses the same selected integration');
+        info.combatTracking = { attributes: [{ key: 'hp', label: 'HP', path: 'system.hp', kind: 'number' }] };
+        const preferences = await combatStatDisplayService.resolve({ getSystem: async () => ({ id: 'CoC7' }) } as never);
+        assert.deepEqual(preferences?.suggestions, info.combatTracking.attributes,
+            'combat suggestions resolve the selected package rather than guessing its ID from native casing');
         assert.equal((await getAdapter('sd-fixture'))?.systemId, 'generic', 'package identity cannot widen declared native systems');
         assert.equal((await getAdapter('wrong-world'))?.systemId, 'generic', 'aliases cannot widen explicit matching');
         assert.equal(resolveCurrentSystemPresentation('coc7')?.info.id, 'sd-fixture');
@@ -45,11 +54,11 @@ export async function run() {
         info.compendiumPacks = { packs: [{ id: 'rules.items', type: 'Item', hydrate: true }] };
         let packNamespace = '';
         const packStore = { findAll: async (system: string) => { packNamespace = system; return []; } } as unknown as CompendiumStore;
-        moduleWorldContext.configure('http://localhost:30000', { worldId: 'fixture-world', systemId: 'coc7', systemVersion: '1.0.1',
+        moduleWorldContext.configure('http://localhost:30000', { worldId: 'fixture-world', systemId: 'CoC7', systemVersion: '1.0.1',
             foundryGeneration: 14, foundryBuild: '371', runtimeEpoch: 1 });
         const packs = await createScopedCompendiumPacks(info.id, { packStore });
         await packs.findAll('Item');
-        assert.equal(packNamespace, 'coc7', 'pack reads use native hydration namespace, not integration dataStore identity');
+        assert.equal(packNamespace, 'CoC7', 'pack reads use native hydration namespace, not integration dataStore identity');
         const availableImports = imports;
         worldStateStore.seed(data(false));
         assert.equal((await getAdapter('coc7'))?.systemId, 'generic', 'already cached code cannot bypass new prerequisite failure');

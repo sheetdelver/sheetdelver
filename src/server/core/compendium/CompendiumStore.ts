@@ -130,11 +130,13 @@ function parseCompendiumUuid(uuid: string): { packId: string; documentId: string
 // two never collide and `DataStore.keys()` cannot observe pack shards or the manifest.
 const COMPENDIUM_NS = 'compendiums';
 function packNamespaceFor(systemId: string): string {
-    return `${systemId}/${COMPENDIUM_NS}`;
+    // Preserve the historical on-disk shard namespace. Native IDs and pack UUIDs
+    // retain their case everywhere else; this is a persistence key only.
+    return `${systemId.toLowerCase()}/${COMPENDIUM_NS}`;
 }
 
 function manifestKeyFor(systemId: string): string {
-    return `manifest-${systemId}`;
+    return `manifest-${systemId.toLowerCase()}`;
 }
 
 function shardKeyFor(packId: string): string {

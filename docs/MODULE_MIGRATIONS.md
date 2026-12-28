@@ -135,10 +135,17 @@ Do not treat generic Core fixtures as module compliance or migration-release app
 ## Rule inputs
 
 `info.json.worldSettings` is separate from browser-local `settings`. Declare exact
-native-system keys, `scope: "world"`, a compared-triple `systemVersion` range,
+native-system keys, `scope: "world"`, a native-version `systemVersion` range,
 `schema`, `affectsPreparation` and `exposure` (`server`, `authenticated`, `gm`).
 Only the module's native namespace is accepted; arbitrary core/package keys are
-not grants. A proven optional default supplies `{ value, source, systemVersion }`.
+not grants. The namespace is case-sensitive: `CoC7.developmentEnabled` requires
+the declared native ID `CoC7`; a package slug or lowercase alias is not equivalent.
+A proven optional default supplies `{ value, source, systemVersion }`.
+Setting/default ranges and migration milestones/data-read/step ranges use the
+[native version policy](MODULE_MANIFEST.md#native-version-comparison), accepting
+one or more numeric parts and optional `v`/`V` prefixes. Do not pad a native
+`9.2` to `9.2.0`: Foundry treats the additional part as newer. Catalog directories
+still exactly match their declared milestone and retain path-confinement checks.
 Unknown defaults stay unavailable. Schemas support JSON type, nullable, enum,
 numeric minimum/maximum and string maxLength. Values are bounded JSON, not code.
 

@@ -103,7 +103,7 @@ async function resolveCompendiumPackScope(moduleId: string): Promise<CompendiumP
     return {
         // Pack shards are owned by the native system; module-owned dataStore
         // remains scoped to the integration's package ID.
-        systemId: nativeId.toLowerCase(),
+        systemId: nativeId,
         packs: config?.packs ?? [],
     };
 }

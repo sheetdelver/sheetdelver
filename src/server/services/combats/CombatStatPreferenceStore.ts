@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { CombatManagerSelectedStatDto } from '@shared/contracts/combatManager';
 import { parseCombatStatSelection } from '@shared/contracts/combatStatAttributes';
 import { getConfigDir, writeOwnerOnlyFileAtomicSync } from '@core/paths';
-import { parseModuleId } from '@shared/security/moduleId';
+import { isNativePackageId } from '@shared/contracts/systemRequirements';
 import { validInitiativeFallback } from './CombatInitiativeFormula';
 
 interface PreferenceEntry {
@@ -27,7 +27,9 @@ export class CombatStatPreferenceLimitError extends Error {
 }
 
 function validateScope(worldId: string, moduleId: string): void {
-    if (!WORLD_ID_PATTERN.test(worldId) || !parseModuleId(moduleId)) {
+    // Despite the legacy field name this is a native-system preference key,
+    // not a SheetDelver package slug (native IDs may include underscores).
+    if (!WORLD_ID_PATTERN.test(worldId) || !isNativePackageId(moduleId)) {
         throw new Error('Invalid combat-stat preference scope');
     }
 }

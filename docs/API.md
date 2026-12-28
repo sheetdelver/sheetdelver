@@ -749,6 +749,11 @@ registry state, runtime lookup, and admin operations. Module and asset files
 must be regular files whose lexical and physical paths remain beneath the exact
 configured module directory; path-like IDs and symlink escapes are rejected.
 
+These package slugs are distinct from native Foundry system IDs. Native identity
+in world/package context and Actor `foundrySystemId` preserves case, such as
+`CoC7`. Legacy integration lookup is case-insensitive; native world-setting keys
+must match the declared namespace exactly and are never case-folded.
+
 ### `POST /api/modules/:id/ui-error`
 
 Auth: valid player session.
@@ -1323,6 +1328,11 @@ server contract changes. See [Notifications and Chat](NOTIFICATIONS.md).
 <a id="module-world-context-and-maintenance-apis-unreleased"></a>
 
 ## Module world-context and maintenance APIs
+
+Native Foundry version checks use the [numeric native-version policy](MODULE_MANIFEST.md#native-version-comparison),
+not SheetDelver's release SemVer validator. Settings/defaults, prerequisites and
+migrations accept variable numeric components, retain exact observed metadata and
+leave unsupported labels unavailable. Application/SDK version contracts are unchanged.
 
 Dashboard Actor card payloads may include `statuses` under the optional
 `info.json.dashboardStatus` declaration (SDK 3.9 / UI 3.7). Core bounds and filters

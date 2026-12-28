@@ -1,5 +1,11 @@
 # Releases
 
+## Unreleased
+- Accept native multipart versions
+- Preserve native system identity
+- Accept mixed-case setting namespaces
+- Resolve combat integration metadata
+
 ## 0.27.0
 - Separate computed roll results
 - Animate recorded percentile dice

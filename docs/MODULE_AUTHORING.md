@@ -1325,6 +1325,12 @@ use `runtime.world`; UI uses authorized prepared data or `useWorldSetting` from
 before prepared rebuilds, and fence setting-dependent actions with their context
 revision. Keep unavailable results distinct from stored and registered defaults.
 
+Preserve the native system ID's case. For example, a package named `coc7` can
+declare `foundry.systems: [{ "id": "CoC7" }]` and the setting key
+`CoC7.developmentEnabled`. `runtime.world.snapshot().identity.systemId` remains
+`CoC7`; do not derive setting keys from the package slug or lowercase the native
+ID. Case-insensitive integration selection is separate from exact setting access.
+
 For time-dependent server actions (SDK 3.9 / module-api 1.8), read
 `runtime.world?.clock.snapshot()`. Proceed only with a `status: 'ready'` result,
 and use its recorded `seconds` according to the system's rules. Retain its opaque
@@ -1656,6 +1662,11 @@ This corrects Core behavior without a new SDK/API signature or module version
 floor; on older hosts, consumers must safely tolerate per-surface event identities.
 
 ### Native system version policy
+
+Native Foundry version checks use the [numeric native-version policy](MODULE_MANIFEST.md#native-version-comparison),
+not SheetDelver's release SemVer validator. Settings/defaults, prerequisites and
+migrations accept variable numeric components, retain exact observed metadata and
+leave unsupported labels unavailable. Application/SDK version contracts are unchanged.
 
 Use minimum-only native `systemVersion` and `dataReadVersion` declarations for
 current admission. Keep exact versions in verification records, not as expiry

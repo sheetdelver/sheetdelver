@@ -9,7 +9,7 @@ import { combatStore } from '@server/core/documents/primary/combats/CombatStore'
 import { userStore } from '@server/core/documents/primary/users/UserStore';
 import { worldStateStore } from '@server/core/world/WorldStateStore';
 import { worldBootstrapper } from '@server/services/world';
-import { listModules } from '@modules/registry/server';
+import { resolveCurrentSystemPresentation } from '@modules/registry/core/systemResolution';
 import { combatStatPreferenceStore } from './CombatStatPreferenceStore';
 import { combatManagerPreferenceEvents } from './CombatManagerPreferenceEvents';
 import { CombatManagerError, requireCombatManagerSubject } from './CombatManagerAccess';
@@ -167,6 +167,8 @@ export function resolveCombatStatSelection(saved: CombatManagerSelectedStatDto[]
 async function activeScope(client: CombatClientLike): Promise<{ worldId: string; moduleId: string } | null> {
     const worldId = worldStateStore.getWorld()?.id;
     if (!worldId) return null;
+    // Historical preference files call the case-folded native-system key
+    // "moduleId". Keep that storage identity; do not use it as a package ID.
     return { worldId, moduleId: (await client.getSystem()).id.toLowerCase() };
 }
 
@@ -177,7 +179,7 @@ async function resolve(client: CombatClientLike): Promise<CombatManagerStatPrefe
 }
 
 function resolveScope(scope: { worldId: string; moduleId: string }): CombatManagerStatPreferencesDto {
-    const info = listModules({ includeExperimental: true }).find(row => row.info.id === scope.moduleId)?.info;
+    const info = resolveCurrentSystemPresentation(scope.moduleId)?.info;
     const suggestions = parseCombatStatAttributes(info?.combatTracking?.attributes, 16) ?? [];
     const saved = combatStatPreferenceStore.get(scope.worldId, scope.moduleId);
     return { ...resolveCombatStatSelection(saved, suggestions), suggestions, available: [],
@@ -189,6 +191,7 @@ export function captureManagerScope(client: CombatClientLike) {
     const userId = client.userId;
     const worldId = worldStateStore.getCurrentWorldId();
     const epoch = worldBootstrapper.getRuntimeEpoch();
+    const nativeSystemId = worldStateStore.getSystem()?.id;
     requireCombatManagerSubject(userId);
     return (moduleId: string) => {
         if (client.userId !== userId || !userId || !userStore.get(userId) || userStore.get(userId)?.banned) {
@@ -197,6 +200,7 @@ export function captureManagerScope(client: CombatClientLike) {
         const subject = requireCombatManagerSubject(userId);
         if (!worldId || !worldStateStore.isReady() || !combatStore.isReady() || !actorStore.isReady()
             || worldStateStore.getCurrentWorldId() !== worldId || worldBootstrapper.getRuntimeEpoch() !== epoch
+            || worldStateStore.getSystem()?.id !== nativeSystemId
             || worldStateStore.getSystem()?.id?.toLowerCase() !== moduleId
             || (client as CombatClientLike & { isConnected?: boolean }).isConnected === false) {
             throw new CombatManagerError('World changed or is unavailable; retry after reconnecting', 503);

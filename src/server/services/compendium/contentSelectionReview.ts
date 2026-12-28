@@ -16,7 +16,7 @@ export function contentSelectionReview(moduleId: string) {
     let identity;
     try { identity = moduleWorldContext.snapshot().identity; } catch { return null; }
     const scope = currentContentScope(moduleId);
-    if (identity.worldId !== scope.worldId || identity.systemId.toLowerCase() !== nativeId!.toLowerCase()) return null;
+    if (identity.worldId !== scope.worldId || identity.systemId !== nativeId) return null;
     const result = selectedCompendiumContent(config, scope);
     const owner = JSON.stringify([scope, identity.instanceId, identity.runtimeEpoch, selected.plugin.source, selected.plugin.directory, selected.plugin.revision]);
     const revision = createHash('sha256').update(JSON.stringify([owner, identity.contextRevision, config, result.storageRevision])).digest('hex');

@@ -30,6 +30,22 @@ export function run() {
         foundry: { systems: [{ id: 'shadowdark', minimumVersion: '4.0.0' }], modules: { optional: [{ id: 'art' }] } },
         compatibility: { apiContracts: { 'module-api': '>=1.8.0 <2.0.0' } } };
     assert.deepEqual(validateModuleInfoShape(explicitSystem), { valid: true, errors: [] });
+    // Native namespaces are not SheetDelver's lowercase package IDs.
+    for (const nativeId of ['CoC7', 'Mixed_System-2', 'dnd5e']) {
+        const nativeSettings = { ...explicitSystem, id: 'sd-fixture',
+            foundry: { systems: [{ id: nativeId }] }, worldSettings: [{
+                key: `${nativeId}.developmentEnabled`, scope: 'world', systemVersion: '>=1.0.0 <2.0.0',
+                schema: { type: 'boolean' }, affectsPreparation: true, exposure: 'authenticated',
+            }] };
+        assert.deepEqual(validateModuleInfoShape(nativeSettings), { valid: true, errors: [] });
+        for (const key of ['sd-fixture.developmentEnabled', 'other.developmentEnabled', `${nativeId}/bad.flag`,
+            ...(nativeId !== nativeId.toLowerCase() ? [`${nativeId.toLowerCase()}.developmentEnabled`] : [])]) {
+            assert.equal(validateModuleInfoShape({ ...nativeSettings,
+                worldSettings: [{ ...nativeSettings.worldSettings[0], key }] }).valid, false, key);
+        }
+        assert.equal(validateModuleInfoShape({ ...nativeSettings,
+            worldSettings: [...nativeSettings.worldSettings, ...nativeSettings.worldSettings] }).valid, false);
+    }
     for (const invalid of [
         { ...explicitSystem, kind: 'plugin' }, { ...explicitSystem, kind: undefined },
         { ...explicitSystem, foundry: undefined }, { ...explicitSystem, dependencies: ['another-system'] },
