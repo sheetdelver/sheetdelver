@@ -1,6 +1,6 @@
 # ADR-0084: Structured roll results and recorded dice presentation
 
-**Status:** Implemented — Core isolated verification passed; module adoption and native acceptance pending
+**Status:** Implemented — isolated and local Foundry 14 CoC7 acceptance passed; publication pending
 **Date:** 2026-12-20
 **Scope:** Core SDK chat result presentation, percentile dice appearance, configured count inputs
 **Baseline:** Core 0.26.0; SDK 3.11.0; module-api 1.8.0; UI 3.9.0; roll-engine-api 1.0.0
@@ -72,8 +72,8 @@ verification and must not be inferred from server fixtures.
   zero conventions, shared units and linked-stage regression coverage.
 - C3: Module-route grading recipe and executable integration fixture. Cover zero
   candidates before selection, one evaluation and one post, unchanged recorded
-  Rolls, manual results and a non-percentile pool. CoC7 repository adoption is a
-  separate scoped branch approval; do not alter the user's working checkout.
+  Rolls, manual results and a non-percentile pool. CoC7 repository adoption needs
+  separate user authorization; granted December 27 on its existing working branch.
 - C4: Optional count markers; keyboard, zero/reset, bounds, pending state and
   compatibility with existing controls. Isolated light/dark/mobile render review.
 - C5: Full relevant suites and type checks; public authoring/API/UI/manifest/
@@ -84,7 +84,7 @@ verification and must not be inferred from server fixtures.
 Additive implemented contracts (unreleased): SDK 3.11.0 → 3.12.0; module-api 1.8.0 → 1.9.0
 (chat card posting fields); UI 3.9.0 → 3.10.0 (rendering and marker inputs).
 Roll-engine-api remains 1.0.0: evaluation and parser behavior do not change.
-Application metadata stays 0.26.0 until separately authorized release preparation;
+Application metadata is 0.26.1 after merging the published dependency patch;
 the next application release is not selected. Publish Core before modules require
 the new presentation. Older hosts may ignore result/appearance flags and display
 native boxes; that is not equivalent percentile UX and must be documented.
@@ -129,3 +129,66 @@ CoC7 application adoption and live grading remain unverified. The fixture gradin
 examples are not a Core implementation of CoC7 rules. System repositories remain
 untouched; their adoption requires separately scoped work. Application version,
 commits, push, PR and release preparation are not part of this checkpoint.
+
+## Resumption — December 27, 2026
+
+The Core implementation was committed as d7749396 and the user opened PR #72.
+Its failed CI gate was the dependency audit, before type checks or tests ran.
+Core 0.26.1 was published through PR #73 and merged into this branch as 01efaf6c;
+the only conflict was resolved by retaining both release and unreleased changelog
+sections. SDK/API additions and their unreleased status are unchanged. The initial
+0.26.0 baseline above remains historical; current package metadata is 0.26.1.
+At resumption, CoC7's working branch was separate and unmodified. The user then
+authorized adoption and testing on its existing `cursor/coc7-rules-coverage`
+checkout, without a new branch or worktree. Native acceptance remains required
+before claiming the reported workflow verified end to end.
+
+After that merge, a clean dependency install and full audit reported zero findings.
+The full unit/client suites, type check, lint and ADR metadata check passed again.
+The isolated structured-roll browser fixture passed light/dark and narrow/wide
+layouts, marker keyboard selection, one displayed total and actual recorded
+percentile faces. No native Foundry session was used. Authoring and the decision
+index now distinguish the 0.26.1 release baseline from these unreleased contracts;
+remaining dashboard introduction references correctly identify published 0.26.0.
+
+### CoC7 adoption acceptance — December 27
+
+CoC7 ADR-0005 owns the module implementation, rule choices and compatibility
+changes. All dossier percentile checks now use the public request runtime to
+evaluate once, grade, and post one result with the original recorded dice.
+Manual checks attach no dice; blind non-GM HTTP responses omit the outcome.
+Damage/gain remain on their existing route. No CoC7 rules were added to Core.
+
+Module source suites, TypeScript, compliance/bundles, isolated packaging and all
+49 release-helper tests passed. Its real route accepts Core evaluator recordings.
+The dossier browser fixture passed both host appearances at 320/1440 widths.
+Core's structured-roll browser harness now optionally accepts a system fixture
+message via `SD_STRUCTURED_ROLL_MESSAGE`; absent it, the original system-neutral
+fixture is unchanged. CoC7's actual serialized message passed the one-total,
+grade, kept/dropped and physical 3D face checks in both themes and narrow/wide
+layouts. No application or Foundry service was started or modified.
+
+These fixtures complete isolated application adoption, not native acceptance.
+The local Foundry service was stopped at inspection. Live chat delivery and
+visibility through a connected sandbox remain open. CoC7's development toolchain
+pin names the supporting Core merge; that commit must be pushed before remote
+module CI, and a supporting published Core tag selected before module release.
+
+### Connected sandbox acceptance — December 27
+
+The user started the local CoC7 world and authorized passwordless ptest access.
+The isolated review host on 8100/8101 connected only to localhost:30000, Foundry
+14.371 / CoC7 9.2. Six non-GM checks passed through the actual sheet, module route,
+Core chat service and native persisted messages: public normal, two bonus dice,
+two penalty dice, blind, private manual, and self with bonus/penalty cancellation.
+One computed total and grade accompanied recorded 3D dice; blind callers received
+only acknowledgement and hidden chat without animation; manual input attached
+no dice. Module ADR-0005 records the percentile outcomes and independent oracle.
+
+The Actor before/after snapshots matched exactly. Native Foundry readback verified
+all six posts and their visibility/recording metadata. Only those six test messages
+were deleted, with zero remaining. Both test sessions were logged out, the owned
+browser closed, and the review services stopped; the user's Foundry stayed running.
+No password was used or set and no production configuration changed. Foundry 13
+and other systems were not live-tested in this checkpoint. Publication and remote
+CI remain separate; no commit, push, tag or release was performed.

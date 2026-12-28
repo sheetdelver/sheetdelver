@@ -878,6 +878,9 @@ Invalid SDK fields reject before dispatch; invalid stored flags use legacy displ
 See [computed results](MODULE_AUTHORING.md#computed-results-and-post-roll-grades)
 for bounds, references, visibility and the server-side recipe. Author/session/world
 authorization remains in the existing runtime and chat projection.
+Module routes must separately redact their HTTP response for blind non-GM callers;
+posting a private card does not make a returned JSON total or grade private.
+Resolve this from the request access context, not request-body role flags.
 
 Optional `ChatCard.diceSequence: 'linked'` (SDK 3.9 / UI 3.7) marks ordered top-level
 recorded Rolls as presentation stages. It serializes to

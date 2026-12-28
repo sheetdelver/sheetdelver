@@ -14,10 +14,10 @@ storage directories retain their existing names. Legacy manifests remain support
 
 ## Contract baseline and compatibility
 
-The release baseline is Core **0.26.0**, which includes shared system UI and
+The release baseline is Core **0.26.1**, which includes shared system UI and
 dashboard indicator sections. ADR-0084 adds structured roll results and marker
 inputs on the development branch; these additions are **not yet released**.
-Application metadata remains 0.26.0 until release preparation.
+Application metadata remains 0.26.1 until release preparation.
 
 An optional runtime fallback does not make new exported types available to an old
 compiler toolchain. Build an adopting module against an SDK containing its imports,
@@ -25,7 +25,7 @@ then test the packaged fallback against the intended older host. Pin CI/release 
 a published supporting Core tag before publishing the module; its runtime floor
 can remain lower when the fallback is verified. Keep these two decisions separate.
 
-| Contract | Core 0.26.0 | ADR-0084 development (unreleased) |
+| Contract | Core 0.26.1 | ADR-0084 development (unreleased) |
 | --- | --- | --- |
 | SDK | 3.11.0 | 3.12.0 |
 | `module-api` | 1.8.0 | 1.9.0 |
@@ -1150,6 +1150,15 @@ Use an authorized **module server route** for graded checks:
 3. Inspect that evaluated result and calculate the grade in module code.
 4. Post once with `req.runtime.chat.card({ result, evaluatedRolls: draw.rolls },
    { rollMode, speaker })` using the validated visibility/speaker context.
+5. Apply visibility to the route's HTTP response as well. For `blindroll` when
+   `req.getAccessContext().isGM` is false, return only an acknowledgement (for
+   example `{ ok: true, hidden: true }`), without the total, grade, candidate faces
+   or outcome-bearing flavor. Chat projection does not redact a module's separate
+   JSON response. Use Core's caller context, never a client-supplied GM flag.
+
+The sheet should consume the authorized server grade after submission. Do not
+pregrade a blind check into a local badge or notification while waiting for the
+response; a hidden acknowledgement should produce only a delivery notice.
 
 For a normal `1d100`, the module's grading function receives `draw.total` and the
 validated target/difficulty. It returns the outcome label and optional tone for
@@ -1166,7 +1175,7 @@ the `1d10-1` digit convention; `grade` is the system's own function.
 ```ts
 import type { RecordedDieAppearance } from '@sheet-delver/sdk';
 
-const draw = await req.runtime.rolls.roll('3d10', 'Skill check');
+const draw = await req.runtime.rolls.roll('3d10', 'Skill check', { displayChat: false });
 if (draw.rolls?.length !== 1) throw new Error('Recorded dice unavailable');
 const recorded = JSON.parse(draw.rolls[0]);
 const die = recorded.terms?.[0];

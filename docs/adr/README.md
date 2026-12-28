@@ -1,12 +1,14 @@
 # Core decision and completion index
 
-## Current work — December 20, 2026
+## Current work — December 27, 2026
 
 [ADR-0084: Structured roll results](0084-structured-roll-results.md) separates
 module-computed chat totals/grades from recorded dice animation, adds bounded
 percentile appearance references and optional count markers. SDK 3.11 → 3.12,
 module-api 1.8 → 1.9 and UI 3.9 → 3.10 are unreleased; roll-engine-api remains 1.0.
-Core metadata stays 0.26.0. CoC7 adoption and native acceptance remain separate.
+Core metadata is 0.26.1 after merging the published dependency patch from PR #73.
+CoC7 adoption and local Foundry 14 acceptance passed; publication remains pending.
+Module ADR-0005 owns its rules and detailed evidence; other systems were not live-tested.
 
 ## Dashboard closeout — December 20, 2026
 

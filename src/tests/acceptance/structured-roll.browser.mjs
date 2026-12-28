@@ -8,6 +8,10 @@ import tailwind from '@tailwindcss/postcss';
 const root = process.cwd(), require = createRequire(root + '/package.json');
 const { chromium } = await import(process.env.SD_PLAYWRIGHT_MODULE || 'playwright');
 const output = mkdtempSync('/tmp/sd-structured-roll-');
+// A system's isolated route fixture may supply its actual serialized message.
+// The default fixture remains independent of any installed system module.
+const suppliedMessage = process.env.SD_STRUCTURED_ROLL_MESSAGE
+    ? JSON.parse(readFileSync(process.env.SD_STRUCTURED_ROLL_MESSAGE, 'utf8')) : null;
 const css = await postcss([tailwind({ base: root })]).process(readFileSync('src/app/globals.css', 'utf8'), { from: resolve('src/app/globals.css') });
 const bundle = await require('esbuild').build({ stdin: { resolveDir: root, loader: 'tsx', contents: `
 import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
@@ -19,7 +23,8 @@ import {defaultDiceBehavior} from './src/client/ui/components/Dice/behavior';
 import {defaultDiceAppearance} from './src/client/ui/components/Dice/appearance';
 const queue=new DicePresentationQueue(),behavior={...defaultDiceBehavior,lowEffects:true,displayDurationMs:5000};
 queue.configure(true,behavior,'player');window.boxes=[];window.trace=[];
-const message={_id:'percentile',author:'player',user:'Investigator',isRoll:true,isContentVisible:true,
+const suppliedMessage=${JSON.stringify(suppliedMessage)};
+const message=suppliedMessage??{_id:'percentile',author:'player',user:'Investigator',isRoll:true,isContentVisible:true,
 rolls:[{evaluated:true,terms:[{class:'Die',faces:10,results:[7,5,8,6].map(result=>({result}))}],formula:'4d10',total:26}],
 flags:{sheetDelver:{chatCard:{result:{label:'Spot Hidden',total:46,outcome:{label:'Regular success',tone:'success'},breakdown:[
 {label:'Units',value:'6'},{label:'Candidate 1',value:'40 + 6 = 46',state:'kept'},{label:'Candidate 2',value:'70 + 6 = 76',state:'dropped'},{label:'Candidate 3',value:'50 + 6 = 56',state:'dropped'}]}},
