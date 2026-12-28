@@ -142,11 +142,22 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   an already-closed ADR. Update architecture/API/SDK/module-authoring docs when
   their contracts change; keep module-only documentation module-owned.
 - Documentation is part of the same implementation and release closeout, not a
-  later cleanup. For SDK/API changes, check MODULE_AUTHORING.md, MODULE_MANIFEST.md,
-  API.md, UI.md and architecture.md against the actual exports and contract constants.
-  Update examples, lifecycle/authorization behavior, compatibility floors and links
-  where affected; explicitly record unaffected guides in the handoff. Never leave
-  shipped APIs labeled upcoming or recommend temporary compatibility reductions.
+  later cleanup. For every feature, fix, removal or behavior change, identify the
+  affected public guides and update them before requesting merge/release. Check
+  documented defaults, examples, permissions, error behavior and setup steps against
+  the final implementation and tests, not the original plan. Include CONTRIBUTING,
+  configuration, deployment and troubleshooting guides when their workflows change.
+- For SDK/API changes, check MODULE_AUTHORING.md, MODULE_MANIFEST.md, API.md,
+  UI.md, architecture.md and relevant feature guides against actual exports,
+  validators and contract constants. Document compatibility floors, fallbacks and
+  module publication order; verify examples use the supported public contracts.
+  Record unaffected guides explicitly. Never recommend temporary compatibility
+  reductions or treat an ADR/changelog entry as a substitute for consumer guidance.
+- Before requesting merge/release, review the final code diff alongside its docs,
+  run relevant documentation checks and search affected guides for obsolete names,
+  versions and instructions. Record each affected guide as updated, checked and
+  unaffected, or still pending with a concrete reason. Do not claim documentation
+  complete while a known mismatch remains; preserve working links and legacy anchors.
 - Keep README focused on features, requirements and entry links. Put deployment,
   security and architecture detail in their guides. Treat screenshots as versioned
   evidence: review affected images after UI changes, record capture context, and
@@ -157,9 +168,24 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   current ADR summaries, audit indexes, deferred dispositions and the handoff with
   verified release evidence. Preserve dated history and distinguish publication,
   automated checks, operator acceptance and unperformed native verification.
+- Treat release documentation as two explicit checkpoints. Before publication,
+  keep implemented-but-unreleased APIs clearly identified and prepare the exact
+  release wording. After verifying the published tag, commit and release workflow,
+  reconcile public guide baselines, compatibility tables, feature introduction
+  versions, examples/toolchain pins and current ADR summaries with that release.
+  Search the affected scope for stale "unreleased", "upcoming", "publication
+  pending" and "release not assigned" claims. Preserve dated history and stable
+  anchor names; do not blindly replace version strings or rewrite old evidence.
+  Core publication does not establish dependent module publication or new native
+  acceptance. These checks do not grant permission to edit main, another repository,
+  commit or push: obtain any missing scoped approval and record pending corrections
+  in the handoff instead of silently skipping them.
 - Every handoff must state which public guides were checked/updated, documentation
-  checks run, and any unresolved documentation or screenshot work. A feature is not
-  documented merely because its ADR or ignored audit mentions it.
+  checks run, and any unresolved documentation or screenshot work. Include the
+  verified code/release baseline, current publication state and exact remaining
+  files/actions with their approval status. Replace obsolete current-state claims;
+  keep historical evidence separately labeled. A feature is not documented merely
+  because its ADR or ignored audit mentions it.
 - Core ADR metadata is CI-enforced by
   `src/tests/unit/docs/adr-metadata.test.ts`. Every numbered `docs/adr/` file
   must have top-level `**Status:**` before its first `---` divider. The value
